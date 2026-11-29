@@ -1,0 +1,161 @@
+[DOCUMENT]
+TITLE: Tool Requirements - Message Codec Generator
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the requirements of the message codec generator: the development tool that
+generates the message codec (docs/requirements/sw_codec.sdoc) from the DBC file
+icd/central_vehicle_computer.dbc (ADR 0011). The generator runs on a developer's machine and in CI.
+It is not part of the central computer and is not built or run on the target.
+
+The generated codec must meet the SW_CODEC requirements. The tests of the generator compare its output
+for BRAKE_STATUS with the hand-written reference codec, character for character.
+
+All requirements in this document are tagged "derived": they come from ADR 0011 rather than from a
+system requirement.
+<<<
+
+[REQUIREMENT]
+UID: TOOL_CODEGEN_001
+STATUS: Draft
+TAGS: generator, derived
+TITLE: Input
+STATEMENT: The generator shall read the DBC file with the cantools library, at the version pinned in the repository, and shall not parse the DBC itself.
+RATIONALE: cantools is an existing, tested DBC parser. Pinning one version keeps the output the same on every machine and in CI.
+VERIFICATION: Inspection
+
+[REQUIREMENT]
+UID: TOOL_CODEGEN_002
+STATUS: Draft
+TAGS: generator, derived
+TITLE: Output
+STATEMENT: The generator shall write the codec to include/comm/message_codec.hpp and src/comm/message_codec.cpp. Each file shall start with a comment naming the DBC file it was generated from and saying that it must not be edited by hand.
+RATIONALE: The generated files are committed (ADR 0011). The comment stops a reader from fixing the generated code instead of the DBC or the generator.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_CODEGEN_003
+STATUS: Draft
+TAGS: generator, derived
+TITLE: Contents
+STATEMENT: For each message in the DBC, the generator shall emit a struct with one field for each signal other than the alive counter and the CRC, a constant holding the message identifier, a decode function and an encode function.
+RATIONALE: This is the codec interface decided in ADR 0011. The alive counter and the CRC belong to the E2E layer (ADR 0007).
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_CODEGEN_004
+STATUS: Draft
+TAGS: generator, derived
+TITLE: Field types
+STATEMENT: The generator shall emit a field of type bool for a signal of length 1 with no value table, an enum class for a signal with a value table, and float for any other signal. It shall wrap a field in std::optional when the DBC range of the signal is narrower than its raw range, or when its value table does not name every raw value.
+RATIONALE: Only a field that can receive an invalid value needs a way to report it, as in the reference codec for BRAKE_STATUS.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_CODEGEN_005
+STATUS: Draft
+TAGS: generator, derived
+TITLE: Names
+STATEMENT: The generator shall name a struct S followed by the message name in UpperCamelCase, and a field by the signal name in lowerCamelCase followed by the unit of the signal, if the DBC gives one, in UpperCamelCase. It shall stop with an error when a unit cannot be part of a C++ identifier.
+RATIONALE: The names follow docs/coding-guidelines.md, and a physical value carries its unit in its name, as brakePressureBar does.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_CODEGEN_006
+STATUS: Draft
+TAGS: generator, derived
+TITLE: Code quality
+STATEMENT: The generated code shall follow docs/coding-guidelines.md, compile without warnings under the warning flags of the project, and allocate no memory.
+RATIONALE: The generated codec runs on the target like the rest of the code (ADR 0005).
+VERIFICATION: Test, Inspection
+
+[REQUIREMENT]
+UID: TOOL_CODEGEN_007
+STATUS: Draft
+TAGS: generator, derived
+TITLE: Supported DBC features
+STATEMENT: The generator shall support 11-bit identifiers, 8-byte messages, little-endian unsigned signals, scale, offset and value tables. It shall stop with an error naming the message and the signal when the DBC uses any other feature.
+RATIONALE: These are the features the DBC uses. Supporting more would be untested code; stopping makes sure a new feature is never ignored silently.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_CODEGEN_008
+STATUS: Draft
+TAGS: generator, derived
+TITLE: E2E signals
+STATEMENT: The generator shall stop with an error naming the message when a message does not have an AliveCounter signal at start bit 48 with length 4 and a Crc signal at start bit 56 with length 8.
+RATIONALE: The E2E layer writes and checks these signals at fixed positions (ADR 0007), and the codec leaves them untouched. A message without them, or with them elsewhere, would not be protected.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_CODEGEN_009
+STATUS: Draft
+TAGS: generator, derived
+TITLE: Range limits
+STATEMENT: The generator shall stop with an error naming the message and the signal when the minimum or maximum the DBC gives for a signal does not convert to a whole raw value.
+RATIONALE: Decode checks the range on the raw value. A limit between two raw values would make that check differ from the range in the DBC.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_CODEGEN_010
+STATUS: Draft
+TAGS: generator, derived
+TITLE: Errors
+STATEMENT: When the generator stops with an error, it shall exit with a non-zero status and shall not write or change any output file.
+RATIONALE: A partly written codec could be committed by mistake, and CI must see the failure.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_CODEGEN_011
+STATUS: Draft
+TAGS: generator, derived
+TITLE: Reproducible output
+STATEMENT: Given the same DBC file and the same cantools version, the generator shall produce byte-identical output on every run.
+RATIONALE: CI compares the output with the committed files. Output that changes from run to run, for example with dates or with an unstable order, would fail that check for no reason.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_CODEGEN_012
+STATUS: Draft
+TAGS: generator, derived
+TITLE: CI check
+STATEMENT: CI shall run the generator and fail when its output differs from the committed codec files.
+RATIONALE: A change to the DBC must reach the code. The check catches a forgotten run of the generator and a hand edit of the generated files.
+VERIFICATION: Demonstration
