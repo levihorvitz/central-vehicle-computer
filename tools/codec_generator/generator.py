@@ -6,7 +6,10 @@ import re
 
 import cantools
 
-_E2E_SIGNALS = ("AliveCounter", "Crc")
+_E2E_LAYOUT = {"AliveCounter": (48, 4), "Crc": (56, 8)}
+_E2E_SIGNALS = tuple(_E2E_LAYOUT)
+_MAX_STANDARD_ID = 0x7FF
+_PAYLOAD_LENGTH = 8
 _UNIT = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 _WHOLE_RAW_TOLERANCE = 1e-6
 _INDENT = "    "
@@ -143,7 +146,11 @@ class _Message:
 
 def generate(dbc_path: pathlib.Path, source_name: str) -> GeneratedCodec:
     """Returns the codec for the DBC at dbc_path. source_name is the DBC path written in the generated comment."""
-    database = cantools.database.load_file(str(dbc_path))
+    return generate_from_database(cantools.database.load_file(str(dbc_path)), source_name)
+
+
+def generate_from_database(database, source_name: str) -> GeneratedCodec:
+    """Returns the codec for a database loaded by cantools."""
     messages = [_message(message) for message in database.messages]
     comment = f"// Generated from {source_name}. Do not edit by hand.\n"
     codec = GeneratedCodec(header=comment + _header(messages), source=comment + _source(messages))
@@ -155,13 +162,34 @@ def generate(dbc_path: pathlib.Path, source_name: str) -> GeneratedCodec:
 
 
 def _message(message) -> _Message:
+    if message.is_extended_frame or message.frame_id > _MAX_STANDARD_ID:
+        raise GeneratorError(f"{message.name}: only 11-bit identifiers are supported")
+    if message.length != _PAYLOAD_LENGTH:
+        raise GeneratorError(f"{message.name}: only {_PAYLOAD_LENGTH}-byte messages are supported")
+    if message.is_multiplexed():
+        raise GeneratorError(f"{message.name}: multiplexed messages are not supported")
+    _check_e2e(message)
     signals = tuple(_signal(message.name, signal) for signal in message.signals if signal.name not in _E2E_SIGNALS)
     struct = "S" + "".join(word.capitalize() for word in message.name.split("_"))
     return _Message(struct=struct, frame_id=message.frame_id, signals=signals)
 
 
+def _check_e2e(message) -> None:
+    signals = {signal.name: signal for signal in message.signals}
+    for name, (start, length) in _E2E_LAYOUT.items():
+        signal = signals.get(name)
+        if signal is None or signal.start != start or signal.length != length:
+            raise GeneratorError(
+                f"{message.name}: {name} must be at start bit {start} with length {length} (ADR 0007)"
+            )
+
+
 def _signal(message_name: str, signal) -> _Signal:
     where = f"{message_name}.{signal.name}"
+    if signal.byte_order != "little_endian":
+        raise GeneratorError(f"{where}: only little-endian (Intel) signals are supported")
+    if signal.is_signed or signal.is_float:
+        raise GeneratorError(f"{where}: only unsigned integer signals are supported")
     scale = float(signal.scale)
     offset = float(signal.offset)
     full_raw_max = (1 << signal.length) - 1
