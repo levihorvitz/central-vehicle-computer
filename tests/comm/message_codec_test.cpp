@@ -103,6 +103,16 @@ TEST(MessageCodecTest, RoundsBrakePressureToTheNearestRawValue) {
     EXPECT_EQ(payload[1], 0x7B);  // raw 123
 }
 
+// SW_CODEC_002
+TEST(MessageCodecTest, RoundsBrakePressureHalfwayValuesToEven) {
+    // 0.05 and 0.25 bar are exactly 0.5 and 2.5 raw; cantools rounds them to 0 and 2.
+    TPayload payload{};
+    ASSERT_EQ(encode(SBrakeStatus{false, false, false, 0.05F}, payload), EEncodeResult::kOk);
+    EXPECT_EQ(payload[1], 0x00);  // raw 0
+    ASSERT_EQ(encode(SBrakeStatus{false, false, false, 0.25F}, payload), EEncodeResult::kOk);
+    EXPECT_EQ(payload[1], 0x02);  // raw 2
+}
+
 // SW_CODEC_003, SW_CODEC_004
 TEST(MessageCodecTest, AcceptsBrakePressureAtTheTopOfTheRange) {
     SBrakeStatus message{};
