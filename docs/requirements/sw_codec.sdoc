@@ -77,8 +77,8 @@ UID: SW_CODEC_002
 STATUS: Draft
 TAGS: codec
 TITLE: Physical values
-STATEMENT: Decoding shall convert a raw value to the physical value equal to the raw value multiplied by the scale, plus the offset. Encoding shall convert a physical value to the raw value nearest to the physical value minus the offset, divided by the scale. The scale and offset are those the DBC defines for the signal.
-RATIONALE: Managers and the dashboard work in physical units such as rpm, degC and bar. Rounding to the nearest raw value keeps the encoding error within half a step.
+STATEMENT: Decoding shall convert a raw value to the physical value equal to the raw value multiplied by the scale, plus the offset. Encoding shall compute the physical value minus the offset, divided by the scale, in single-precision floating point, and convert the result to the nearest raw value, rounding a result exactly halfway between two raw values to the even one. The scale and offset are those the DBC defines for the signal.
+RATIONALE: Managers and the dashboard work in physical units such as rpm, degC and bar. Rounding to the nearest raw value keeps the encoding error within half a step. Rounding halfway results to even is the IEEE 754 default and what cantools does, so the codec reproduces the payloads cantools computes from the DBC.
 VERIFICATION: Test
 RELATIONS:
 - TYPE: Parent
