@@ -92,7 +92,8 @@ EEncodeResult encode(const SBrakeStatus& message, TPayload& payload) noexcept {
     setRaw(frame, kBrakePedalPressed, static_cast<std::uint64_t>(message.brakePedalPressed));
     setRaw(frame, kAbsActive, static_cast<std::uint64_t>(message.absActive));
     setRaw(frame, kAbsFault, static_cast<std::uint64_t>(message.absFault));
-    setRaw(frame, kBrakePressure, static_cast<std::uint64_t>(std::lround(brakePressureBar / kBrakePressureScale)));
+    // std::lrint rounds halfway values to even in the default rounding mode, as cantools does.
+    setRaw(frame, kBrakePressure, static_cast<std::uint64_t>(std::lrint(brakePressureBar / kBrakePressureScale)));
 
     storeIntel(frame, payload);
     return EEncodeResult::kOk;
