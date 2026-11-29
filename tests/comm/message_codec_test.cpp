@@ -13,10 +13,16 @@
 
 using cvc::comm::decode;
 using cvc::comm::EEncodeResult;
+using cvc::comm::EEngineState;
 using cvc::comm::encode;
+using cvc::comm::EVehicleState;
 using cvc::comm::kCounterByte;
 using cvc::comm::kCrcByte;
 using cvc::comm::SBrakeStatus;
+using cvc::comm::SEngineStatus;
+using cvc::comm::SLightCommand;
+using cvc::comm::SLightStatus;
+using cvc::comm::SVehicleState;
 using cvc::comm::TMessageId;
 using cvc::comm::TPayload;
 using cvc::test::allocationCount;
@@ -43,8 +49,21 @@ namespace {
 constexpr TPayload kPayloadBraking{0x05, 0xD2, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00};
 // Brake pedal pressed, ABS active, ABS fault, 250 bar (the top of the range).
 constexpr TPayload kPayloadAtPressureLimit{0x07, 0xC4, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00};
+// 3000 rpm, 90 degC, engine running.
+constexpr TPayload kPayloadEngineRunning{0xE0, 0x2E, 0x82, 0x01, 0x00, 0x00, 0x00, 0x00};
+// 0 rpm, -40 degC (the bottom of the coolant range), engine off.
+constexpr TPayload kPayloadEngineCold{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+// 0 rpm, 215 degC (the top of the coolant range), engine off.
+constexpr TPayload kPayloadEngineHot{0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00};
+// Brake lights on, low beam off, brake light bulb fault.
+constexpr TPayload kPayloadLightStatus{0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+// Brake lights requested.
+constexpr TPayload kPayloadLightCommand{0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+// Vehicle state Limited.
+constexpr TPayload kPayloadVehicleLimited{0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
 constexpr SBrakeStatus kBraking{true, false, true, 123.4F};
+constexpr SEngineStatus kEngineRunning{3000.0F, 90.0F, EEngineState::kRunning};
 
 void expectBraking(const SBrakeStatus& message) {
     EXPECT_TRUE(message.brakePedalPressed);
@@ -163,18 +182,133 @@ TEST(MessageCodecTest, ClearsUnusedBitsAndKeepsTheAliveCounterAndCrc) {
     EXPECT_EQ(payload, expected);
 }
 
+// SW_CODEC_001, SW_CODEC_002
+TEST(MessageCodecTest, DecodesEngineStatus) {
+    SEngineStatus message{};
+    decode(kPayloadEngineRunning, message);
+    ASSERT_TRUE(message.engineSpeedRpm.has_value());
+    EXPECT_FLOAT_EQ(*message.engineSpeedRpm, 3000.0F);
+    EXPECT_FLOAT_EQ(message.coolantTempDegC, 90.0F);
+    ASSERT_TRUE(message.engineState.has_value());
+    EXPECT_EQ(*message.engineState, EEngineState::kRunning);
+}
+
+// SW_CODEC_001, SW_CODEC_002
+TEST(MessageCodecTest, EncodesEngineStatus) {
+    TPayload payload{};
+    EXPECT_EQ(encode(kEngineRunning, payload), EEncodeResult::kOk);
+    EXPECT_EQ(payload, kPayloadEngineRunning);
+}
+
+// SW_CODEC_002, SW_CODEC_003, SW_CODEC_004
+TEST(MessageCodecTest, AppliesTheCoolantTemperatureOffsetAcrossTheWholeRange) {
+    SEngineStatus message{};
+    decode(kPayloadEngineCold, message);
+    EXPECT_FLOAT_EQ(message.coolantTempDegC, -40.0F);
+    decode(kPayloadEngineHot, message);
+    EXPECT_FLOAT_EQ(message.coolantTempDegC, 215.0F);
+
+    TPayload payload{};
+    ASSERT_EQ(encode(SEngineStatus{0.0F, -40.0F, EEngineState::kOff}, payload), EEncodeResult::kOk);
+    EXPECT_EQ(payload, kPayloadEngineCold);
+    ASSERT_EQ(encode(SEngineStatus{0.0F, 215.0F, EEngineState::kOff}, payload), EEncodeResult::kOk);
+    EXPECT_EQ(payload, kPayloadEngineHot);
+}
+
+// SW_CODEC_003
+TEST(MessageCodecTest, ReportsEngineSpeedAboveTheRangeAndUnnamedEngineStateAsInvalid) {
+    // 32001 raw is 8000.25 rpm; 3 has no name in the value table of EngineState.
+    const TPayload payload{0x01, 0x7D, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00};
+    SEngineStatus message = kEngineRunning;
+    decode(payload, message);
+    EXPECT_FALSE(message.engineSpeedRpm.has_value());
+    EXPECT_FALSE(message.engineState.has_value());
+}
+
+// SW_CODEC_004
+TEST(MessageCodecTest, RejectsCoolantTemperatureOutsideTheRange) {
+    // 215.04 and -40.04 both round to a valid raw value: the range applies to the physical value.
+    const std::array<float, 3> values{215.04F, -40.04F, std::numeric_limits<float>::quiet_NaN()};
+    for (const float value : values) {
+        SCOPED_TRACE(value);
+        TPayload payload = filledWith(0xA5);
+        EXPECT_EQ(encode(SEngineStatus{3000.0F, value, EEngineState::kRunning}, payload), EEncodeResult::kInvalidValue);
+        EXPECT_EQ(payload, filledWith(0xA5));
+    }
+}
+
+// SW_CODEC_004
+TEST(MessageCodecTest, RejectsMissingOrUnnamedEngineState) {
+    const std::array<std::optional<EEngineState>, 2> states{std::nullopt, static_cast<EEngineState>(3U)};
+    for (const std::optional<EEngineState>& state : states) {
+        TPayload payload = filledWith(0xA5);
+        EXPECT_EQ(encode(SEngineStatus{3000.0F, 90.0F, state}, payload), EEncodeResult::kInvalidValue);
+        EXPECT_EQ(payload, filledWith(0xA5));
+    }
+}
+
+// SW_CODEC_001
+TEST(MessageCodecTest, DecodesAndEncodesLightStatus) {
+    SLightStatus message{};
+    decode(kPayloadLightStatus, message);
+    EXPECT_TRUE(message.brakeLightsOn);
+    EXPECT_FALSE(message.lowBeamOn);
+    EXPECT_TRUE(message.brakeLightBulbFault);
+
+    TPayload payload{};
+    EXPECT_EQ(encode(SLightStatus{true, false, true}, payload), EEncodeResult::kOk);
+    EXPECT_EQ(payload, kPayloadLightStatus);
+}
+
+// SW_CODEC_001
+TEST(MessageCodecTest, DecodesAndEncodesLightCommand) {
+    SLightCommand message{};
+    decode(kPayloadLightCommand, message);
+    EXPECT_TRUE(message.brakeLightsRequest);
+
+    TPayload payload{};
+    EXPECT_EQ(encode(SLightCommand{true}, payload), EEncodeResult::kOk);
+    EXPECT_EQ(payload, kPayloadLightCommand);
+}
+
+// SW_CODEC_001
+TEST(MessageCodecTest, DecodesAndEncodesVehicleState) {
+    SVehicleState message{};
+    decode(kPayloadVehicleLimited, message);
+    EXPECT_EQ(message.vehicleState, EVehicleState::kLimited);
+
+    TPayload payload{};
+    EXPECT_EQ(encode(SVehicleState{EVehicleState::kLimited}, payload), EEncodeResult::kOk);
+    EXPECT_EQ(payload, kPayloadVehicleLimited);
+}
+
+// SW_CODEC_004
+TEST(MessageCodecTest, RejectsAnUnnamedVehicleState) {
+    TPayload payload = filledWith(0xA5);
+    EXPECT_EQ(encode(SVehicleState{static_cast<EVehicleState>(4U)}, payload), EEncodeResult::kInvalidValue);
+    EXPECT_EQ(payload, filledWith(0xA5));
+}
+
 // SW_CODEC_006
-TEST(MessageCodecTest, BrakeStatusHasTheIdentifierFromTheDbc) {
+TEST(MessageCodecTest, MessagesHaveTheIdentifiersFromTheDbc) {
+    EXPECT_EQ(SEngineStatus::kId, TMessageId{0x100});
     EXPECT_EQ(SBrakeStatus::kId, TMessageId{0x110});
+    EXPECT_EQ(SLightStatus::kId, TMessageId{0x120});
+    EXPECT_EQ(SLightCommand::kId, TMessageId{0x200});
+    EXPECT_EQ(SVehicleState::kId, TMessageId{0x210});
 }
 
 // SW_CODEC_007
 TEST(MessageCodecTest, DoesNotAllocate) {
-    SBrakeStatus message{};
+    SBrakeStatus brakeStatus{};
+    SEngineStatus engineStatus{};
     TPayload payload{};
     const auto before = allocationCount();
-    decode(kPayloadBraking, message);
-    const EEncodeResult result = encode(kBraking, payload);
+    decode(kPayloadBraking, brakeStatus);
+    const EEncodeResult brakeResult = encode(kBraking, payload);
+    decode(kPayloadEngineRunning, engineStatus);
+    const EEncodeResult engineResult = encode(kEngineRunning, payload);
     EXPECT_EQ(allocationCount(), before);
-    EXPECT_EQ(result, EEncodeResult::kOk);
+    EXPECT_EQ(brakeResult, EEncodeResult::kOk);
+    EXPECT_EQ(engineResult, EEncodeResult::kOk);
 }

@@ -16,7 +16,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install cantools
-        run: pip install cantools
+        run: pip install -r requirements-dev.txt
 
       # Fails if the file does not load, if signals overlap,
       # or if a signal does not fit in its message.

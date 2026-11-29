@@ -1,0 +1,29 @@
+name: Codec generator
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  codegen:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the development dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Test the generator
+        working-directory: tools
+        run: python -m unittest discover -s codec_generator/tests -t .
+
+      # Fails if the committed codec differs from what the generator produces (TOOL_CODEGEN_012).
+      - name: Check that the committed codec is up to date
+        run: |
+          PYTHONPATH=tools python -m codec_generator
+          git diff --exit-code -- include/comm/message_codec.hpp src/comm/message_codec.cpp
