@@ -47,6 +47,17 @@ void setRaw(std::uint64_t& frame, const SSignalLayout& signal, std::uint64_t raw
     frame |= (raw & signal.mask) << signal.startBit;
 }
 
+[[nodiscard]]
+float toPhysical(std::uint64_t raw, float scale, float offset) noexcept {
+    return static_cast<float>(raw) * scale + offset;
+}
+
+[[nodiscard]]
+std::uint64_t toRaw(float physical, float scale, float offset) noexcept {
+    // std::lrint rounds halfway values to even in the default rounding mode, as cantools does.
+    return static_cast<std::uint64_t>(std::lrint((physical - offset) / scale));
+}
+
 constexpr SSignalLayout kAliveCounter{48U, 0xFU};
 constexpr SSignalLayout kCrc{56U, 0xFFU};
 constexpr std::uint64_t kE2eBits = placedMask(kAliveCounter) | placedMask(kCrc);
@@ -56,6 +67,7 @@ constexpr SSignalLayout kAbsActive{1U, 0x1U};
 constexpr SSignalLayout kAbsFault{2U, 0x1U};
 constexpr SSignalLayout kBrakePressure{8U, 0xFFFU};
 constexpr float kBrakePressureScale = 0.1F;
+constexpr float kBrakePressureOffset = 0.0F;
 constexpr float kBrakePressureMin = 0.0F;
 constexpr float kBrakePressureMax = 250.0F;
 constexpr std::uint64_t kBrakePressureRawMax = 2500U;
@@ -71,7 +83,7 @@ void decode(const TPayload& payload, SBrakeStatus& message) noexcept {
 
     const std::uint64_t brakePressureRaw = getRaw(frame, kBrakePressure);
     if (brakePressureRaw <= kBrakePressureRawMax) {
-        message.brakePressureBar = static_cast<float>(brakePressureRaw) * kBrakePressureScale;
+        message.brakePressureBar = toPhysical(brakePressureRaw, kBrakePressureScale, kBrakePressureOffset);
     } else {
         message.brakePressureBar = std::nullopt;
     }
@@ -92,8 +104,7 @@ EEncodeResult encode(const SBrakeStatus& message, TPayload& payload) noexcept {
     setRaw(frame, kBrakePedalPressed, static_cast<std::uint64_t>(message.brakePedalPressed));
     setRaw(frame, kAbsActive, static_cast<std::uint64_t>(message.absActive));
     setRaw(frame, kAbsFault, static_cast<std::uint64_t>(message.absFault));
-    // std::lrint rounds halfway values to even in the default rounding mode, as cantools does.
-    setRaw(frame, kBrakePressure, static_cast<std::uint64_t>(std::lrint(brakePressureBar / kBrakePressureScale)));
+    setRaw(frame, kBrakePressure, toRaw(brakePressureBar, kBrakePressureScale, kBrakePressureOffset));
 
     storeIntel(frame, payload);
     return EEncodeResult::kOk;
