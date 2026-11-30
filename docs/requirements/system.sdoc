@@ -136,7 +136,7 @@ VERIFICATION: Test
 [REQUIREMENT]
 UID: SYS_LIGHT_001
 STATUS: Draft
-TAGS: vehicle_state
+TAGS: lighting
 TITLE: Brake lights on
 STATEMENT: The system shall turn on the brake lights within 40 ms of the brake pedal being pressed.
 RATIONALE: A driver behind needs the earliest possible warning.
@@ -145,7 +145,7 @@ VERIFICATION: Test
 [REQUIREMENT]
 UID: SYS_LIGHT_002
 STATUS: Draft
-TAGS: vehicle_state
+TAGS: lighting
 TITLE: Brake lights off
 STATEMENT: The system shall turn off the brake lights within 40 ms of the brake pedal being released.
 RATIONALE: Lights left on after braking mislead the driver behind.
