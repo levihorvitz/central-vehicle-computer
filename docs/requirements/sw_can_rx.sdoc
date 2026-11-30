@@ -46,8 +46,9 @@ once per cycle. The document also states how the loss of the bus interface is re
 side sees it first: the receive thread or a send from the logic thread.
 
 Frames are sent directly from the logic thread, as SW_CAN_015 allows; there is no transmit queue.
-The bus is opened before the receive thread starts and closed after it stops. The E2E check and
-decoding happen in the logic thread after a frame leaves the queue and are not covered here.
+The bus is opened before the receive thread starts and closed after it stops. After a frame leaves the
+queue, the receive dispatcher hands it to the component that registered its identifier. The E2E
+check and decoding happen in that component and are not covered here.
 Reopening the bus after the interface is lost belongs to the hardware stage and is not covered here.
 
 Each requirement links to the system requirements it serves with a Parent relation.
@@ -202,4 +203,87 @@ TAGS: can_rx, derived
 TITLE: Lost status is kept
 STATEMENT: Once the interface status is Lost, it shall stay Lost until the system restarts.
 RATIONALE: Derived. Reopening the bus is not supported in this stage, so a status that returned to Available would be wrong.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_CANRX_013
+STATUS: Draft
+TAGS: can_rx
+TITLE: Dispatch by identifier
+STATEMENT: In each cycle, the receive dispatcher shall put every frame it takes from the receive queue (SW_CANRX_005) whose identifier is registered into the identifier queue of that identifier, in the order taken, with its identifier, DLC, data and timestamp unchanged. Frames shall stay in an identifier queue until the component that registered the identifier takes them out.
+RATIONALE: One thread takes frames out of the receive queue, but each manager needs only the messages of its unit. Keeping the order lets the E2E check see every alive counter in sequence.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_001
+- TYPE: Parent
+  VALUE: SYS_MON_003
+- TYPE: Parent
+  VALUE: SYS_VEH_001
+
+[REQUIREMENT]
+UID: SW_CANRX_014
+STATUS: Draft
+TAGS: can_rx
+TITLE: Dispatch before managers
+STATEMENT: In each cycle, the receive dispatcher shall finish dispatching before any manager runs.
+RATIONALE: A frame taken out of the receive queue must be usable in the same cycle. The worst-case reaction of two cycles in ADR 0008 counts on it.
+VERIFICATION: Test, Inspection
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_LIGHT_001
+- TYPE: Parent
+  VALUE: SYS_STATE_003
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_CANRX_015
+STATUS: Draft
+TAGS: can_rx, derived
+TITLE: Identifier registration
+STATEMENT: Before dispatching starts, a component shall be able to register an identifier with the receive dispatcher. Registration shall report failure without side effects for an identifier that is already registered, for an identifier above 0x7FF, when 32 identifiers are already registered, or after dispatching has started.
+RATIONALE: Derived. Each identifier has a single reader, so the frames of one message are never split between components. 32 covers the about ten periodic messages of the full system (ADR 0008) and the eight OBD-II response identifiers 0x7E8 to 0x7EF, with margin. A fixed table set before the loop starts allocates nothing while running (ADR 0005).
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_CANRX_016
+STATUS: Draft
+TAGS: can_rx
+TITLE: Identifier queue capacity
+STATEMENT: Each identifier queue shall hold at least 4 frames.
+RATIONALE: The units and the central computer each run every 20 ms without a common clock, so two frames of one message can arrive in one cycle. After an overrun a cycle is skipped (SW_SCHED_006), and up to three frames can be waiting. Keeping only the newest frame would make the skipped alive counters look like lost messages.
+VERIFICATION: Test, Analysis
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_003
+
+[REQUIREMENT]
+UID: SW_CANRX_017
+STATUS: Draft
+TAGS: can_rx
+TITLE: Full identifier queue
+STATEMENT: When an identifier queue is full, the receive dispatcher shall discard the new frame, leave the frames already in the queue unchanged, and add one to that identifier's count of discarded frames. The logic thread shall be able to read this count at any time.
+RATIONALE: The same policy as the receive queue (SW_CANRX_004). A full identifier queue means its component is not taking its frames. The count makes that visible, and the E2E check reports the gap as lost messages.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_003
+
+[REQUIREMENT]
+UID: SW_CANRX_018
+STATUS: Draft
+TAGS: can_rx, derived
+TITLE: Unregistered identifier
+STATEMENT: The receive dispatcher shall discard a frame whose identifier is not registered and add one to a count of unregistered frames. The logic thread shall be able to read this count at any time.
+RATIONALE: Derived. On the real vehicle the bus carries many messages the system does not use, and on vcan0 a misconfigured unit could send an unknown identifier. Discarding them protects every component; counting them makes an unexpected identifier visible.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_CANRX_019
+STATUS: Draft
+TAGS: can_rx, derived
+TITLE: No allocation while dispatching
+STATEMENT: Once dispatching has started, neither the receive dispatcher nor the identifier queues shall allocate memory.
+RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005). Dispatching runs inside the cycle.
 VERIFICATION: Test
