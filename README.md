@@ -34,7 +34,7 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 | 40 system requirements, managed in StrictDoc | Communication layer: bus interface, I/O threads, E2E codec |
 | Software architecture and ADRs 0001–0007 | Shared buffer |
 | Cyclic scheduler: 11 software requirements, 18 unit tests | Manager base class and fault mechanism |
-| Communication matrix (ICD) v0.1.0 for engine, brakes and lighting | Engine, brakes, lighting and vehicle managers |
+| Communication matrix (ICD) v1.0.0 for engine, brakes and lighting | Engine, brakes, lighting and vehicle managers |
 | CI: build and tests with AddressSanitizer, UBSan and ThreadSanitizer; requirements and ICD checks | Simulated units and terminal dashboard |
 
 Later phases: full simulation with built-in test and fault injection (`v0.2.0`), then the real car with GPS time and a hardware watchdog (`v1.0.0`). Work is tracked on the project board.

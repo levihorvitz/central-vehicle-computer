@@ -15,7 +15,7 @@ The `VERSION` line in the DBC file follows semantic versioning:
 
 | Change | Version part | Example |
 | --- | --- | --- |
-| A signal or message is removed, moved, resized or rescaled | Major | `0.1.0` to `1.0.0` |
+| A signal or message is removed, moved, resized or rescaled, or a message ID is changed | Major | `0.1.0` to `1.0.0` |
 | A new message or a new signal in free bits | Minor | `0.1.0` to `0.2.0` |
 | Comments or attributes only | Patch | `0.1.0` to `0.1.1` |
 

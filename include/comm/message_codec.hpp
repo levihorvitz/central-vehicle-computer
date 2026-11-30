@@ -21,7 +21,7 @@ enum class EEngineState : std::uint8_t {
 
 // [SW_CODEC_001] [SW_CODEC_006]
 struct SEngineStatus {
-    static constexpr TMessageId kId = 0x100U;
+    static constexpr TMessageId kId = 0x300U;
     std::optional<float> engineSpeedRpm{};
     float coolantTempDegC{};
     std::optional<EEngineState> engineState{};
@@ -36,7 +36,7 @@ EEncodeResult encode(const SEngineStatus& message, TPayload& payload) noexcept;
 
 // [SW_CODEC_001] [SW_CODEC_006]
 struct SBrakeStatus {
-    static constexpr TMessageId kId = 0x110U;
+    static constexpr TMessageId kId = 0x100U;
     bool brakePedalPressed{};
     bool absActive{};
     bool absFault{};
@@ -52,7 +52,7 @@ EEncodeResult encode(const SBrakeStatus& message, TPayload& payload) noexcept;
 
 // [SW_CODEC_001] [SW_CODEC_006]
 struct SLightStatus {
-    static constexpr TMessageId kId = 0x120U;
+    static constexpr TMessageId kId = 0x310U;
     bool brakeLightsOn{};
     bool lowBeamOn{};
     bool brakeLightBulbFault{};
@@ -67,7 +67,7 @@ EEncodeResult encode(const SLightStatus& message, TPayload& payload) noexcept;
 
 // [SW_CODEC_001] [SW_CODEC_006]
 struct SLightCommand {
-    static constexpr TMessageId kId = 0x200U;
+    static constexpr TMessageId kId = 0x110U;
     bool brakeLightsRequest{};
 };
 
@@ -87,7 +87,7 @@ enum class EVehicleState : std::uint8_t {
 
 // [SW_CODEC_001] [SW_CODEC_006]
 struct SVehicleState {
-    static constexpr TMessageId kId = 0x210U;
+    static constexpr TMessageId kId = 0x200U;
     EVehicleState vehicleState{};
 };
 

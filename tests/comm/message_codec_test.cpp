@@ -291,11 +291,11 @@ TEST(MessageCodecTest, RejectsAnUnnamedVehicleState) {
 
 // SW_CODEC_006
 TEST(MessageCodecTest, MessagesHaveTheIdentifiersFromTheDbc) {
-    EXPECT_EQ(SEngineStatus::kId, TMessageId{0x100});
-    EXPECT_EQ(SBrakeStatus::kId, TMessageId{0x110});
-    EXPECT_EQ(SLightStatus::kId, TMessageId{0x120});
-    EXPECT_EQ(SLightCommand::kId, TMessageId{0x200});
-    EXPECT_EQ(SVehicleState::kId, TMessageId{0x210});
+    EXPECT_EQ(SEngineStatus::kId, TMessageId{0x300});
+    EXPECT_EQ(SBrakeStatus::kId, TMessageId{0x100});
+    EXPECT_EQ(SLightStatus::kId, TMessageId{0x310});
+    EXPECT_EQ(SLightCommand::kId, TMessageId{0x110});
+    EXPECT_EQ(SVehicleState::kId, TMessageId{0x200});
 }
 
 // SW_CODEC_007
