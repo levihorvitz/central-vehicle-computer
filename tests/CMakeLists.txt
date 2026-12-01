@@ -25,6 +25,7 @@ gtest_discover_tests(core_tests)
 
 add_executable(comm_tests
     comm/can_bus_contract_test.cpp
+    comm/can_rx_dispatcher_test.cpp
     comm/can_rx_queue_test.cpp
     comm/can_rx_thread_test.cpp
     comm/crc8_test.cpp
