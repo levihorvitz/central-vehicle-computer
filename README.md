@@ -27,15 +27,19 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 
 ## Status
 
-**Phase 1 — working skeleton** (milestone `v0.1.0`), in progress.
+**Phase 1 — working skeleton** (milestone `v0.1.0`), in progress. The brake lights chain runs end to end on `vcan0`: a simulated brake unit, the central computer and a simulated lighting unit, each its own process.
 
 | Done | Next |
 | --- | --- |
-| 40 system requirements, managed in StrictDoc | Communication layer: bus interface, I/O threads, E2E codec |
-| Software architecture and ADRs 0001–0007 | Shared buffer |
-| Cyclic scheduler: 11 software requirements, 18 unit tests | Manager base class and fault mechanism |
-| Communication matrix (ICD) v1.0.0 for engine, brakes and lighting | Engine, brakes, lighting and vehicle managers |
-| CI: build and tests with AddressSanitizer, UBSan and ThreadSanitizer; requirements and ICD checks | Simulated units and terminal dashboard |
+| 40 system requirements and 87 software requirements across 9 components, managed in StrictDoc with traceability | Vehicle manager: Normal, Limited and Safe states |
+| Software architecture and ADRs 0001–0011 | Fault mechanism (debounce, severity, latching) and built-in test |
+| Cyclic scheduler at 50 Hz with timing statistics and overrun handling | Event entries of the shared buffer |
+| Communication layer: SocketCAN bus, receive thread with a lock-free queue, receive dispatcher, E2E protection, message codec generated from the DBC | Engine manager and the remaining units |
+| Shared buffer (status entries); manager base with E2E checks and silent-unit detection | Web dashboard |
+| Brakes and lighting managers: brake lights follow the pedal, and turn on when the brake unit falls silent | |
+| Simulated brake and lighting units, terminal dashboard | |
+| Communication matrix (ICD) v1.0.0 for engine, brakes and lighting | |
+| 232 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD and generated code | |
 
 Later phases: full simulation with built-in test and fault injection (`v0.2.0`), then the real car with GPS time and a hardware watchdog (`v1.0.0`). Work is tracked on the project board.
 
@@ -66,15 +70,29 @@ strictdoc server .                     # browse the requirements at http://127.0
 cantools dump icd/central_vehicle_computer.dbc      # the communication matrix, with bit layouts
 ```
 
+## Demo
+
+The brake lights chain on `vcan0`, after `scripts/setup_vcan.sh`. Run each line in its own terminal, the brake unit last:
+
+```bash
+./build/apps/central_vehicle_computer
+./build/apps/simulated_lighting_unit
+./build/apps/terminal_dashboard
+./build/apps/simulated_brakes_unit     # space: press or release the pedal, s: stop or resume sending, q: quit
+```
+
+Pressing space turns the brake lights on and off. Pressing `s` silences the brake unit: the central computer no longer knows the pedal state, so it turns the brake lights on until the unit reports again. Details: [docs/design/simulation_and_dashboard.md](docs/design/simulation_and_dashboard.md).
+
 ## Repository layout
 
 ```
-apps/            Executables (central vehicle computer, scheduler demo)
+apps/            Executables: central vehicle computer, simulated units, terminal dashboard, scheduler demo
 docs/            Architecture, ADRs, requirements, design notes, ICD rules, guidelines
 icd/             Communication matrix (DBC)
-include/         Public headers, by area (core, app)
+include/         Public headers, by area (core, comm, shared_buffer, managers, simulation, dashboard, app)
 src/             Implementation, by area
 tests/           Unit tests, fakes and test support
+tools/           Code generator: message codec from the DBC
 .github/         CI workflows and issue templates
 ```
 
