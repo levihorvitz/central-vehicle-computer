@@ -1,0 +1,52 @@
+#include "simulation/simulated_brakes_unit.hpp"
+
+#include "comm/can_frame.hpp"
+#include "comm/message_codec.hpp"
+
+namespace cvc::simulation {
+
+CSimulatedBrakesUnit::CSimulatedBrakesUnit(comm::ICanBus& bus) noexcept : bus_(bus), e2e_(comm::SBrakeStatus::kId) {}
+
+void CSimulatedBrakesUnit::setPedalPressed(bool pressed) noexcept {
+    pedalPressed_ = pressed;
+}
+
+bool CSimulatedBrakesUnit::pedalPressed() const noexcept {
+    return pedalPressed_;
+}
+
+void CSimulatedBrakesUnit::setSending(bool sending) noexcept {
+    sending_ = sending;
+}
+
+bool CSimulatedBrakesUnit::isSending() const noexcept {
+    return sending_;
+}
+
+std::uint64_t CSimulatedBrakesUnit::failedSends() const noexcept {
+    return failedSends_;
+}
+
+void CSimulatedBrakesUnit::step() noexcept {
+    if (!sending_) {
+        return;
+    }
+
+    comm::SBrakeStatus message;
+    message.brakePedalPressed = pedalPressed_;
+    message.brakePressureBar = pedalPressed_ ? kPressedPressureBar : 0.0F;
+
+    comm::SCanFrame frame;
+    frame.id = comm::SBrakeStatus::kId;
+    frame.dlc = comm::kMaxCanDlc;
+    if (comm::encode(message, frame.data) != comm::EEncodeResult::kOk) {
+        ++failedSends_;
+        return;
+    }
+    e2e_.protect(frame.data);
+    if (bus_.send(frame) != comm::ESendResult::kAccepted) {
+        ++failedSends_;
+    }
+}
+
+}  // namespace cvc::simulation

@@ -60,6 +60,16 @@ target_include_directories(manager_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(manager_tests PRIVATE cvc_managers GTest::gtest_main)
 gtest_discover_tests(manager_tests)
 
+add_executable(simulation_tests
+    dashboard/terminal_dashboard_test.cpp
+    fakes/fake_can_bus.cpp
+    simulation/simulated_brakes_unit_test.cpp
+    simulation/simulated_lighting_unit_test.cpp
+)
+target_include_directories(simulation_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(simulation_tests PRIVATE cvc_simulation cvc_dashboard GTest::gtest_main)
+gtest_discover_tests(simulation_tests NO_PRETTY_VALUES)
+
 add_executable(socketcan_tests
     comm/can_bus_contract_test.cpp
     comm/socket_can_bus_test.cpp

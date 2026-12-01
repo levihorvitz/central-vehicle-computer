@@ -1,0 +1,31 @@
+# Detailed design — Simulated car and terminal dashboard
+
+The simulated units and the terminal dashboard are the test environment around the central computer: each runs as its own process on `vcan0`, exactly as a real unit would sit on the bus (`docs/architecture.md`). They are development tools, so they have no software requirements; their behaviour follows the ICD (`icd/central_vehicle_computer.dbc`).
+
+## Processes
+
+| Executable | Sends | Receives | Terminal |
+| --- | --- | --- | --- |
+| `simulated_brakes_unit` | BRAKE_STATUS every 20 ms | — | space: press or release the pedal; `s`: stop or resume sending; `q`: quit |
+| `simulated_lighting_unit` | LIGHT_STATUS every 20 ms | LIGHT_COMMAND | prints each change of the brake lights |
+| `terminal_dashboard` | — | BRAKE_STATUS, LIGHT_COMMAND, LIGHT_STATUS | redraws 10 times per second |
+| `central_vehicle_computer` | LIGHT_COMMAND every 20 ms | BRAKE_STATUS, LIGHT_STATUS | summary on exit |
+
+Each takes the CAN interface as its only argument (default `vcan0`).
+
+## Simulated units
+
+`CSimulatedBrakesUnit` and `CSimulatedLightingUnit` (`include/simulation/`, namespace `cvc::simulation`) are `ITask`s run by `CCyclicScheduler` every 20 ms, with the same `ICanBus`, codec and E2E components as the central computer. The logic has no terminal I/O, so it is unit tested with `CFakeCanBus`.
+
+- **Brakes unit:** each step encodes BRAKE_STATUS (pedal; 40 bar when pressed, 0 when released), adds the E2E counter and CRC, and sends it. Stopping the sending makes the unit silent, which shows the central computer's reaction: the pedal becomes unknown and the brake lights turn on.
+- **Lighting unit:** each step reads up to 64 waiting frames without waiting (receive timeout 0), applies every LIGHT_COMMAND that passes the E2E check, then sends LIGHT_STATUS with its brake lights. Without commands it keeps the last commanded state.
+
+The keyboard of the brakes unit is read in the cycle, from a terminal in non-canonical mode without echo, so a key press needs no Enter. The previous terminal mode is restored on exit.
+
+## Terminal dashboard
+
+`CTerminalDashboard` (`include/dashboard/`, namespace `cvc::dashboard`) keeps the last decoded content and receive time of each message it shows, and renders a text table into a fixed buffer. A message not received for 100 ms is shown as SILENT. The dashboard does not check E2E: it shows what is on the bus. The executable only receives, so it never disturbs the bus; it redraws with ANSI escape codes.
+
+## Demo
+
+On `vcan0` (`scripts/setup_vcan.sh`), in four terminals: `central_vehicle_computer`, `simulated_lighting_unit`, `terminal_dashboard`, and `simulated_brakes_unit` last, since it reads the keyboard. Pressing space turns the brake lights on, and pressing it again turns them off; `s` stops the brake unit, and the central computer turns the brake lights on until it reports again.

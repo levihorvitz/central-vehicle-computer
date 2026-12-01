@@ -59,8 +59,8 @@ flowchart TB
 | Unit managers | One per vehicle unit; implement only what is unique to that unit | `docs/requirements/sw_brakes_manager.sdoc`, `docs/requirements/sw_lighting_manager.sdoc` (other units planned) |
 | Vehicle manager | Reads all unit statuses and decides the vehicle state | planned |
 | Fault handling and BIT | Debounce, severity, latching, DTC storage; power-on, continuous and initiated BIT | planned |
-| Dashboard | Terminal view for development; web dashboard over WebSocket | planned |
-| Simulated car | Simulated vehicle units and the fault-injection interface (test environment) | planned |
+| Dashboard | Terminal view for development; web dashboard over WebSocket | terminal view: [design](design/simulation_and_dashboard.md); web dashboard planned |
+| Simulated car | Simulated vehicle units and the fault-injection interface (test environment) | brakes and lighting units: [design](design/simulation_and_dashboard.md); other units and fault injection planned |
 
 ## Runtime view
 
