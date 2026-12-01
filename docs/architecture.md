@@ -55,7 +55,7 @@ flowchart TB
 | I/O threads and queues | Read frames from the bus and hand them to the logic thread without blocking it | planned |
 | Message codec | Encodes and decodes messages as defined in the DBC file; adds and checks E2E protection | planned |
 | Shared buffer | Holds the latest status of every unit, and the events and commands between managers | `docs/requirements/sw_shared_buffer.sdoc` (status entries; event entries planned) |
-| Manager base | Common logic every manager runs each cycle: read messages, liveness, E2E, change detection, fault handling, write status | planned |
+| Manager base | Common logic every manager runs each cycle: read messages, liveness, E2E, change detection, fault handling, write status | `docs/requirements/sw_manager_base.sdoc` (messages, E2E, silence; fault handling planned) |
 | Unit managers | One per vehicle unit; implement only what is unique to that unit | planned |
 | Vehicle manager | Reads all unit statuses and decides the vehicle state | planned |
 | Fault handling and BIT | Debounce, severity, latching, DTC storage; power-on, continuous and initiated BIT | planned |
