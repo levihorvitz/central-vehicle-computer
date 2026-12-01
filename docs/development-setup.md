@@ -133,6 +133,7 @@ If you use Claude Code, read `CLAUDE.md` first: it never commits, pushes or open
 | Browse the requirements | `strictdoc server .`, then open http://127.0.0.1:5111 |
 | Show the communication matrix | `cantools dump icd/central_vehicle_computer.dbc` |
 | Run the scheduler demo | `./build/apps/scheduler_demo 5` |
+| Run the central computer on `vcan0` | `./build/apps/central_vehicle_computer` |
 | See local and GitHub branches | `git branch -vv` |
 
 ## 11. How we work
