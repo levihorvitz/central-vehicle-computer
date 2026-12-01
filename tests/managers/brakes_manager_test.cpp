@@ -1,0 +1,164 @@
+#include <chrono>
+#include <cstddef>
+
+#include <gtest/gtest.h>
+
+#include "comm/can_frame.hpp"
+#include "comm/can_rx_dispatcher.hpp"
+#include "comm/can_rx_queue.hpp"
+#include "comm/e2e_sender.hpp"
+#include "comm/message_codec.hpp"
+#include "fakes/fake_clock.hpp"
+#include "managers/brakes_manager.hpp"
+#include "shared_buffer/brake_unit_status.hpp"
+#include "shared_buffer/status_entry.hpp"
+#include "support/allocation_counter.hpp"
+
+using namespace std::chrono_literals;
+using cvc::comm::CCanRxDispatcher;
+using cvc::comm::CE2eSender;
+using cvc::comm::EEncodeResult;
+using cvc::comm::SBrakeStatus;
+using cvc::comm::SReceivedFrame;
+using cvc::comm::TCanRxQueue;
+using cvc::managers::CBrakesManager;
+using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::EBrakePedal;
+using cvc::shared_buffer::SBrakeUnitStatus;
+using cvc::test::allocationCount;
+using cvc::test::CFakeClock;
+
+namespace {
+
+class CBrakesManagerTest : public ::testing::Test {
+protected:
+    void SetUp() override { ASSERT_TRUE(manager_.init()); }
+
+    // Puts a BRAKE_STATUS frame, as the brake unit sends it, in the receive queue.
+    void deliverBrakeStatus(bool pedalPressed) {
+        SBrakeStatus message;
+        message.brakePedalPressed = pedalPressed;
+        message.brakePressureBar = pedalPressed ? 40.0F : 0.0F;
+        SReceivedFrame received;
+        received.frame.id = SBrakeStatus::kId;
+        received.frame.dlc = 8U;
+        ASSERT_EQ(cvc::comm::encode(message, received.frame.data), EEncodeResult::kOk);
+        sender_.protect(received.frame.data);
+        received.timestamp = clock_.now();
+        ASSERT_TRUE(rxQueue_.tryPush(received));
+    }
+
+    void runCycle() {
+        dispatcher_.step();
+        manager_.step();
+    }
+
+    CFakeClock clock_;
+    TCanRxQueue rxQueue_;
+    CCanRxDispatcher dispatcher_{rxQueue_};
+    CStatusEntry<SBrakeUnitStatus> status_;
+    CBrakesManager manager_{clock_, dispatcher_, status_};
+    CE2eSender sender_{SBrakeStatus::kId};
+};
+
+}  // namespace
+
+// SW_BRK_001
+TEST_F(CBrakesManagerTest, PublishesPedalPressed) {
+    deliverBrakeStatus(true);
+
+    runCycle();
+
+    ASSERT_TRUE(status_.hasValue());
+    EXPECT_EQ(status_.value().pedal, EBrakePedal::kPressed);
+    EXPECT_FALSE(status_.value().unitSilent);
+}
+
+// SW_BRK_001
+TEST_F(CBrakesManagerTest, PublishesPedalReleased) {
+    deliverBrakeStatus(true);
+    runCycle();
+    deliverBrakeStatus(false);
+
+    runCycle();
+
+    EXPECT_EQ(status_.value().pedal, EBrakePedal::kReleased);
+}
+
+// SW_BRK_001
+TEST_F(CBrakesManagerTest, PublishesTheLastMessageOfTheCycle) {
+    deliverBrakeStatus(false);
+    deliverBrakeStatus(true);
+
+    runCycle();
+
+    EXPECT_EQ(status_.value().pedal, EBrakePedal::kPressed);
+}
+
+// SW_BRK_001
+TEST_F(CBrakesManagerTest, PedalIsUnknownBeforeTheFirstMessage) {
+    runCycle();
+
+    ASSERT_TRUE(status_.hasValue());
+    EXPECT_EQ(status_.value().pedal, EBrakePedal::kUnknown);
+    EXPECT_FALSE(status_.value().unitSilent);
+}
+
+// SW_BRK_001
+TEST_F(CBrakesManagerTest, PedalIsUnknownWhenTheUnitIsSilent) {
+    deliverBrakeStatus(true);
+    runCycle();
+
+    clock_.advance(70ms);
+    runCycle();
+
+    EXPECT_EQ(status_.value().pedal, EBrakePedal::kUnknown);
+    EXPECT_TRUE(status_.value().unitSilent);
+}
+
+// SW_BRK_001
+TEST_F(CBrakesManagerTest, PedalIsKnownAgainWhenTheUnitReportsAgain) {
+    clock_.advance(70ms);
+    runCycle();
+    ASSERT_TRUE(status_.value().unitSilent);
+
+    deliverBrakeStatus(false);
+    runCycle();
+
+    EXPECT_EQ(status_.value().pedal, EBrakePedal::kReleased);
+    EXPECT_FALSE(status_.value().unitSilent);
+}
+
+// SW_BRK_001
+TEST_F(CBrakesManagerTest, PublishesInEveryCycle) {
+    runCycle();
+    deliverBrakeStatus(true);
+    runCycle();
+    runCycle();
+
+    EXPECT_EQ(status_.publishCount(), 3U);
+}
+
+// SW_BRK_001
+TEST_F(CBrakesManagerTest, InitAgainForgetsThePedal) {
+    deliverBrakeStatus(true);
+    runCycle();
+
+    ASSERT_TRUE(manager_.init());
+    runCycle();
+
+    EXPECT_EQ(status_.value().pedal, EBrakePedal::kUnknown);
+}
+
+// SW_BRK_002
+TEST_F(CBrakesManagerTest, DoesNotAllocateWhileRunningACycle) {
+    deliverBrakeStatus(true);
+    dispatcher_.step();
+
+    const std::size_t before = allocationCount();
+    manager_.step();
+    const std::size_t after = allocationCount();
+
+    EXPECT_EQ(after - before, 0U);
+    EXPECT_EQ(status_.value().pedal, EBrakePedal::kPressed);
+}
