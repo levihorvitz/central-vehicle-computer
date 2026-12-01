@@ -37,6 +37,7 @@ target_include_directories(cvc_core PUBLIC include)
 target_link_libraries(cvc_core PUBLIC cvc_options)
 
 add_library(cvc_comm
+    src/comm/can_rx_dispatcher.cpp
     src/comm/can_rx_thread.cpp
     src/comm/crc8.cpp
     src/comm/e2e.cpp
