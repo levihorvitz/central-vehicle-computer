@@ -62,6 +62,20 @@ add_library(cvc_managers
 target_include_directories(cvc_managers PUBLIC include)
 target_link_libraries(cvc_managers PUBLIC cvc_comm cvc_core cvc_shared_buffer)
 
+# Test environment: simulated vehicle units and the terminal dashboard.
+add_library(cvc_simulation
+    src/simulation/simulated_brakes_unit.cpp
+    src/simulation/simulated_lighting_unit.cpp
+)
+target_include_directories(cvc_simulation PUBLIC include)
+target_link_libraries(cvc_simulation PUBLIC cvc_comm cvc_core)
+
+add_library(cvc_dashboard
+    src/dashboard/terminal_dashboard.cpp
+)
+target_include_directories(cvc_dashboard PUBLIC include)
+target_link_libraries(cvc_dashboard PUBLIC cvc_comm cvc_core)
+
 add_subdirectory(apps)
 
 include(CTest)
