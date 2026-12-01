@@ -1,0 +1,130 @@
+[DOCUMENT]
+TITLE: Software Requirements - Shared Buffer
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the shared buffer, through which managers exchange
+data inside the logic thread (ADR 0003). The buffer has two kinds of entries: status entries, which
+hold the latest value of a signal, and event entries, which carry occurrences that must not be missed.
+This version states the status entries only. The event entries are needed by the fault handling and
+will be stated with it.
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_BUF_001
+STATUS: Draft
+TAGS: shared_buffer
+TITLE: Status entry
+STATEMENT: The shared buffer shall provide status entries, each holding the latest value of one signal. A manager shall be able to publish a value to a status entry, and any manager shall be able to read it.
+RATIONALE: Managers depend on each other's state, for example the lighting manager on the brake status. Exchanging it through an entry keeps managers independent of each other (ADR 0003).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_001
+- TYPE: Parent
+  VALUE: SYS_LIGHT_001
+- TYPE: Parent
+  VALUE: SYS_LIGHT_002
+
+[REQUIREMENT]
+UID: SW_BUF_002
+STATUS: Draft
+TAGS: shared_buffer
+TITLE: Publishing replaces the value
+STATEMENT: Publishing a value to a status entry shall replace the value it held before.
+RATIONALE: Only the latest value of a status matters. A lost or late update is corrected by the next one.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_LIGHT_001
+- TYPE: Parent
+  VALUE: SYS_LIGHT_002
+
+[REQUIREMENT]
+UID: SW_BUF_003
+STATUS: Draft
+TAGS: shared_buffer
+TITLE: Reading consumes nothing
+STATEMENT: Reading a status entry shall not change it. Every read between two publishes shall return the same value, whatever the number and order of readers.
+RATIONALE: Several managers read the same status in one cycle, for example the vehicle manager and the dashboard. A read that consumed the value would hide it from the readers after it.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_001
+
+[REQUIREMENT]
+UID: SW_BUF_004
+STATUS: Draft
+TAGS: shared_buffer, derived
+TITLE: No value yet
+STATEMENT: Before the first publish, a reader shall be able to tell that a status entry holds no published value. Reading its value shall then return the initial value given when the entry was created.
+RATIONALE: Derived. In the first cycles a reader may run before the entry's publisher has reported, or the publisher's unit may not have reported yet. The reader must not take the initial value, for example "brake pedal released", for a reported one.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_BUF_005
+STATUS: Draft
+TAGS: shared_buffer, derived
+TITLE: Publish count
+STATEMENT: Each status entry shall count the publishes made to it, and a reader shall be able to read the count at any time.
+RATIONALE: Derived. A value that did not change cannot show whether its publisher is still running. Comparing the count with the one seen in the previous cycle shows whether the entry was published since then.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_BUF_006
+STATUS: Draft
+TAGS: shared_buffer, derived
+TITLE: Logic thread only
+STATEMENT: Status entries shall be published and read only by the logic thread, and publishing and reading shall never wait.
+RATIONALE: Derived from the single logic thread (ADR 0001). All managers run in that thread, so the entries need no lock, and a manager is never held past its cycle deadline by another.
+VERIFICATION: Inspection
+
+[REQUIREMENT]
+UID: SW_BUF_007
+STATUS: Draft
+TAGS: shared_buffer, derived
+TITLE: No allocation
+STATEMENT: Publishing to and reading from a status entry shall not allocate memory.
+RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005). Publishing and reading happen inside the cycle.
+VERIFICATION: Test

@@ -54,7 +54,7 @@ flowchart TB
 | Bus interface | Abstracts the CAN bus: `vcan0`, `can0`, or an in-memory bus in unit tests | planned |
 | I/O threads and queues | Read frames from the bus and hand them to the logic thread without blocking it | planned |
 | Message codec | Encodes and decodes messages as defined in the DBC file; adds and checks E2E protection | planned |
-| Shared buffer | Holds the latest status of every unit, and the events and commands between managers | planned |
+| Shared buffer | Holds the latest status of every unit, and the events and commands between managers | `docs/requirements/sw_shared_buffer.sdoc` (status entries; event entries planned) |
 | Manager base | Common logic every manager runs each cycle: read messages, liveness, E2E, change detection, fault handling, write status | planned |
 | Unit managers | One per vehicle unit; implement only what is unique to that unit | planned |
 | Vehicle manager | Reads all unit statuses and decides the vehicle state | planned |
@@ -84,7 +84,7 @@ With this order, a reaction happens in the same cycle as its cause. Each manager
 | `ITask` | Scheduler and every manager | scheduler detailed design |
 | `IClock` | Scheduler and the system or fake clock | scheduler detailed design |
 | Bus interface | I/O threads and `vcan0` / `can0` / in-memory bus | planned |
-| Shared buffer | All managers | planned |
+| Shared buffer | All managers | shared buffer detailed design |
 | WebSocket stream | Central computer and web dashboard | planned |
 | Fault injection | Test scenarios and dashboard buttons, and the simulated car | planned |
 

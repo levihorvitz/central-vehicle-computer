@@ -41,6 +41,14 @@ target_include_directories(comm_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(comm_tests PRIVATE cvc_comm cvc_core GTest::gtest_main)
 gtest_discover_tests(comm_tests NO_PRETTY_VALUES)
 
+add_executable(shared_buffer_tests
+    shared_buffer/status_entry_test.cpp
+    support/allocation_counter.cpp
+)
+target_include_directories(shared_buffer_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(shared_buffer_tests PRIVATE cvc_shared_buffer GTest::gtest_main)
+gtest_discover_tests(shared_buffer_tests)
+
 add_executable(socketcan_tests
     comm/can_bus_contract_test.cpp
     comm/socket_can_bus_test.cpp
