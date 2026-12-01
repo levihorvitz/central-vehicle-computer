@@ -50,6 +50,10 @@ add_library(cvc_comm
 target_include_directories(cvc_comm PUBLIC include)
 target_link_libraries(cvc_comm PUBLIC cvc_options Threads::Threads)
 
+add_library(cvc_shared_buffer INTERFACE)
+target_include_directories(cvc_shared_buffer INTERFACE include)
+target_link_libraries(cvc_shared_buffer INTERFACE cvc_options)
+
 add_subdirectory(apps)
 
 include(CTest)
