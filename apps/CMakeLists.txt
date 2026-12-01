@@ -1,2 +1,5 @@
 add_executable(scheduler_demo scheduler_demo/main.cpp)
 target_link_libraries(scheduler_demo PRIVATE cvc_core)
+
+add_executable(central_vehicle_computer central_vehicle_computer/main.cpp)
+target_link_libraries(central_vehicle_computer PRIVATE cvc_managers)

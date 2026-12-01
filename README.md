@@ -61,6 +61,7 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 
 ./build/apps/scheduler_demo 5          # the scheduler on the real clock, with live timing stats
+./build/apps/central_vehicle_computer   # the central computer on vcan0 (scripts/setup_vcan.sh first)
 strictdoc server .                     # browse the requirements at http://127.0.0.1:5111
 cantools dump icd/central_vehicle_computer.dbc      # the communication matrix, with bit layouts
 ```
@@ -68,7 +69,7 @@ cantools dump icd/central_vehicle_computer.dbc      # the communication matrix, 
 ## Repository layout
 
 ```
-apps/            Executables (scheduler demo)
+apps/            Executables (central vehicle computer, scheduler demo)
 docs/            Architecture, ADRs, requirements, design notes, ICD rules, guidelines
 icd/             Communication matrix (DBC)
 include/         Public headers, by area (core, app)
