@@ -1,0 +1,55 @@
+#pragma once
+
+#include <cstdint>
+
+#include "comm/can_bus.hpp"
+#include "comm/can_rx_dispatcher.hpp"
+#include "comm/e2e_sender.hpp"
+#include "comm/interface_status.hpp"
+#include "core/clock.hpp"
+#include "managers/manager_base.hpp"
+#include "shared_buffer/brake_unit_status.hpp"
+#include "shared_buffer/status_entry.hpp"
+
+namespace cvc::managers {
+
+// Monitors LIGHT_STATUS and sends LIGHT_COMMAND every cycle, with the brake lights requested
+// from the brake unit's status. Runs after the brakes manager in the cycle.
+class CLightingManager final : public CManagerBase {
+public:
+    CLightingManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
+                     const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnit, comm::ICanBus& bus,
+                     comm::CInterfaceStatus& interfaceStatus) noexcept;
+
+    CLightingManager(const CLightingManager&) = delete;
+    CLightingManager& operator=(const CLightingManager&) = delete;
+    CLightingManager(CLightingManager&&) = delete;
+    CLightingManager& operator=(CLightingManager&&) = delete;
+    ~CLightingManager() override = default;
+
+    // [SW_LGT_004]
+    [[nodiscard]]
+    std::uint64_t failedSends() const noexcept;
+
+private:
+    [[nodiscard]]
+    bool onInit() noexcept override;
+
+    void onMessage(const comm::TPayload& payload) noexcept override;
+
+    // [SW_LGT_001] [SW_LGT_002] [SW_LGT_003] [SW_LGT_004] [SW_LGT_005]
+    void onCycle() noexcept override;
+
+    [[nodiscard]]
+    bool brakeLightsRequested() const noexcept;
+
+    void sendCommand(bool brakeLightsOn) noexcept;
+
+    const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnit_;
+    comm::ICanBus& bus_;
+    comm::CInterfaceStatus& interfaceStatus_;
+    comm::CE2eSender commandE2e_;
+    std::uint64_t failedSends_ = 0U;
+};
+
+}  // namespace cvc::managers

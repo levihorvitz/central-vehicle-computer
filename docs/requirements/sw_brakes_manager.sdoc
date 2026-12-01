@@ -1,0 +1,80 @@
+[DOCUMENT]
+TITLE: Software Requirements - Brakes Manager
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the brakes manager. It is built on the manager
+base (sw_manager_base.sdoc), which takes the BRAKE_STATUS message, checks it and detects a silent
+brake unit; this document states only what is particular to the brakes.
+
+This version covers the brake pedal, which the lighting manager needs. ABS, brake pressure and the
+faults of the brake unit are stated later with the fault handling.
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_BRK_001
+STATUS: Draft
+TAGS: brakes_manager
+TITLE: Brake unit status
+STATEMENT: In each cycle, the brakes manager shall publish the brake unit status to the shared buffer: whether the brake unit is silent (SW_MGR_005), and the brake pedal as pressed or released from the last accepted BRAKE_STATUS message, or as unknown when no message has been accepted since initialisation or the brake unit is silent.
+RATIONALE: The lighting manager needs the pedal in the same cycle (SYS_LIGHT_001, SYS_LIGHT_002). A pedal state kept from a unit that stopped reporting could be wrong, so it is reported as unknown and each reader decides what is safe. The status is published every cycle, so its publish count shows that the brakes manager is running (SW_BUF_005).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_LIGHT_001
+- TYPE: Parent
+  VALUE: SYS_LIGHT_002
+- TYPE: Parent
+  VALUE: SYS_MON_001
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_BRK_002
+STATUS: Draft
+TAGS: brakes_manager, derived
+TITLE: No allocation while running
+STATEMENT: Running a cycle of the brakes manager shall not allocate memory.
+RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005).
+VERIFICATION: Test

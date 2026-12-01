@@ -50,6 +50,9 @@ target_link_libraries(shared_buffer_tests PRIVATE cvc_shared_buffer GTest::gtest
 gtest_discover_tests(shared_buffer_tests)
 
 add_executable(manager_tests
+    fakes/fake_can_bus.cpp
+    managers/brakes_manager_test.cpp
+    managers/lighting_manager_test.cpp
     managers/manager_base_test.cpp
     support/allocation_counter.cpp
 )

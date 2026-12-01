@@ -55,10 +55,12 @@ target_include_directories(cvc_shared_buffer INTERFACE include)
 target_link_libraries(cvc_shared_buffer INTERFACE cvc_options)
 
 add_library(cvc_managers
+    src/managers/brakes_manager.cpp
+    src/managers/lighting_manager.cpp
     src/managers/manager_base.cpp
 )
 target_include_directories(cvc_managers PUBLIC include)
-target_link_libraries(cvc_managers PUBLIC cvc_comm cvc_core)
+target_link_libraries(cvc_managers PUBLIC cvc_comm cvc_core cvc_shared_buffer)
 
 add_subdirectory(apps)
 
