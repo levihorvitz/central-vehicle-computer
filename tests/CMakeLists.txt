@@ -49,6 +49,14 @@ target_include_directories(shared_buffer_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 target_link_libraries(shared_buffer_tests PRIVATE cvc_shared_buffer GTest::gtest_main)
 gtest_discover_tests(shared_buffer_tests)
 
+add_executable(manager_tests
+    managers/manager_base_test.cpp
+    support/allocation_counter.cpp
+)
+target_include_directories(manager_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(manager_tests PRIVATE cvc_managers GTest::gtest_main)
+gtest_discover_tests(manager_tests)
+
 add_executable(socketcan_tests
     comm/can_bus_contract_test.cpp
     comm/socket_can_bus_test.cpp

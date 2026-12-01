@@ -15,7 +15,7 @@ The cycle period is **20 ms (50 Hz)**. It is defined once, as `kCyclePeriod` in 
 
 **1. Reaction budget.** The tightest requirements are reactions within 40 ms: brake lights on and off (`SYS_LIGHT_001`, `SYS_LIGHT_002`) and entering Limited or Safe after a confirmed fault (`SYS_STATE_002`, `SYS_STATE_003`). In the worst case a message arrives just after a cycle has read its queues, so it is seen one cycle later; reporting managers run before reacting managers (ADR 0002), so the reaction is decided and sent in that same cycle. The worst case is therefore two cycles, which fits 40 ms only if the period is at most **20 ms**.
 
-**2. Other timing requirements.** At 20 ms, a unit is declared silent after five missed status messages (100 ms, `SYS_MON_002`), and a fault condition is sampled three times before it is confirmed (60 ms, `SYS_FAULT_002`).
+**2. Other timing requirements.** Silence is checked once per cycle, so a unit declared silent 70 ms after its last valid message is reported at most 70 + 20 + 1 ms (start delay, `SW_SCHED_003`) = 91 ms after it, within the 100 ms of `SYS_MON_002`; 70 ms is three missed status messages (`SW_MGR_005`). A fault condition is sampled three times before it is confirmed (60 ms, `SYS_FAULT_002`).
 
 **3. CAN bus load.** An 8-byte standard frame is at most about 135 bits on the wire, including worst-case bit stuffing. The full system has about ten periodic messages:
 

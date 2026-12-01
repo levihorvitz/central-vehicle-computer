@@ -1,0 +1,148 @@
+[DOCUMENT]
+TITLE: Software Requirements - Manager Base
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the manager base: the part of every manager that
+is the same for all of them and runs as a fixed sequence of steps in each cycle (ADR 0002). Each
+manager handles the status message of one vehicle unit, which it takes from the receive dispatcher.
+
+This version covers receiving the unit's status message, its E2E check and the detection of a silent
+unit. Fault confirmation, clearing and latching, and BIT are stated later with the fault handling.
+"Accepted message" means a message whose E2E check reports it correct, or correct with lost messages
+before it (SW_E2E_007).
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_MGR_001
+STATUS: Draft
+TAGS: manager_base
+TITLE: Cycle sequence
+STATEMENT: In each cycle, the manager base shall take every waiting frame of its unit's status message from the receive dispatcher, in order; check each one (SW_MGR_003, SW_MGR_004); pass the payload of each accepted message to the unit-specific part, in order; update the unit's silence (SW_MGR_005); and then run the unit-specific work of the cycle once.
+RATIONALE: The same sequence in every manager means the shared logic is written and tested once (ADR 0002). Running the unit-specific work after all messages of the cycle lets it react to the newest content in the same cycle.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_001
+- TYPE: Parent
+  VALUE: SYS_LIGHT_001
+- TYPE: Parent
+  VALUE: SYS_LIGHT_002
+
+[REQUIREMENT]
+UID: SW_MGR_002
+STATUS: Draft
+TAGS: manager_base, derived
+TITLE: Initialisation
+STATEMENT: On initialisation, the manager base shall register its unit's status message identifier with the receive dispatcher, and then initialise the unit-specific part. Initialisation shall report failure if the registration or the unit-specific part fails.
+RATIONALE: Derived from the initialisation decision (ADR 0009). A manager whose identifier cannot be registered would never receive its messages, so the system must not start.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_MGR_003
+STATUS: Draft
+TAGS: manager_base
+TITLE: Rejected messages
+STATEMENT: The manager base shall not pass on the payload of a frame whose DLC is not 8, or whose E2E check reports it corrupted or repeated. It shall count corrupted frames, including those with a wrong DLC, and repeated frames separately, and the counts shall be readable at any time.
+RATIONALE: The content of a corrupted or repeated message must never be used. The E2E counter and CRC are in bytes 6 and 7, so a shorter frame cannot be checked. The counts make the rejections visible for the fault handling and the dashboard.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_003
+- TYPE: Parent
+  VALUE: SYS_MON_004
+
+[REQUIREMENT]
+UID: SW_MGR_004
+STATUS: Draft
+TAGS: manager_base
+TITLE: Lost messages
+STATEMENT: The manager base shall pass on the payload of a message accepted after lost messages, and add the number of lost messages to a count that is readable at any time.
+RATIONALE: The content of the message is valid (SW_E2E_007); only the gap before it must be made visible.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_003
+
+[REQUIREMENT]
+UID: SW_MGR_005
+STATUS: Draft
+TAGS: manager_base
+TITLE: Silent unit
+STATEMENT: The manager base shall report its unit as silent when at least 70 ms have passed since the receive timestamp of the last accepted message, or, if no message has been accepted since initialisation, since initialisation. Time shall be measured with the system clock, not by counting cycles.
+RATIONALE: Silence is checked once per cycle, and the cycle may start up to 1 ms late (SW_SCHED_003), so it is reported at most 70 + 20 + 1 = 91 ms after the last valid message, within the 100 ms of SYS_MON_002. 70 ms means three status messages in a row did not arrive, so one late or lost message does not make a unit silent. Elapsed time stays correct after skipped cycles (ADR 0010). Rejected frames do not count, because a unit that sends only corrupted or repeated frames is not reporting.
+VERIFICATION: Test, Analysis
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_MGR_006
+STATUS: Draft
+TAGS: manager_base
+TITLE: End of silence
+STATEMENT: The manager base shall stop reporting its unit as silent in the cycle in which it accepts a message from the unit again.
+RATIONALE: The base reports the current condition. How long a fault stays active after the condition ends is decided by the fault handling (SYS_FAULT_003).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_MGR_007
+STATUS: Draft
+TAGS: manager_base, derived
+TITLE: Initialising again
+STATEMENT: Initialising a manager again shall bring the manager base back to its initial state: counts at zero, no accepted message, the E2E check restarted, and frames waiting from before discarded.
+RATIONALE: Derived from the initialisation decision: init() brings a stopped manager back to its initial state without destroying it (ADR 0009, ADR 0005).
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_MGR_008
+STATUS: Draft
+TAGS: manager_base, derived
+TITLE: No allocation while running
+STATEMENT: Running a cycle of the manager base shall not allocate memory.
+RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005).
+VERIFICATION: Test
