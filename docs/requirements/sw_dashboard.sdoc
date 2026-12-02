@@ -45,9 +45,6 @@ web dashboard. Both are separate processes that only listen to the CAN bus (ADR 
 the same model of the latest messages (CDashboardModel). The terminal dashboard is a development view;
 the web dashboard is the display in the car, on a phone's browser.
 
-Vehicle speed and battery voltage (SYS_DISP_001) come with the battery unit and the vehicle speed,
-later.
-
 Each requirement links to the system requirements it serves with a Parent relation.
 Requirements tagged "derived" have no system-level parent: they come from design decisions
 rather than from a system requirement, and their rationale explains why they exist.
@@ -58,7 +55,7 @@ UID: SW_DSP_001
 STATUS: Approved
 TAGS: dashboard
 TITLE: Received messages
-STATEMENT: The dashboard shall take in ENGINE_STATUS, BRAKE_STATUS, LIGHT_COMMAND, LIGHT_STATUS, VEHICLE_STATE and DASHBOARD_STATUS, and keep the latest content of each with its receive time. It shall ignore a frame whose length is not 8 bytes or that the E2E check finds corrupted or repeated (SW_E2E_005, SW_E2E_006); a frame after lost ones is taken in.
+STATEMENT: The dashboard shall take in ENGINE_STATUS, BRAKE_STATUS, BATTERY_STATUS, LIGHT_COMMAND, LIGHT_STATUS, VEHICLE_STATE and DASHBOARD_STATUS, and keep the latest content of each with its receive time. It shall ignore a frame whose length is not 8 bytes or that the E2E check finds corrupted or repeated (SW_E2E_005, SW_E2E_006); a frame after lost ones is taken in.
 RATIONALE: The dashboard shows what the units and the central computer last reported. A corrupted frame must not light a lamp or add a fault to the list; a lost frame only means the next one is newer.
 VERIFICATION: Test
 RELATIONS:
@@ -171,3 +168,16 @@ TITLE: No allocation while running
 STATEMENT: After start-up, taking in a frame, rendering a view and serving the browsers shall not allocate memory.
 RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005), which the dashboard unit follows like the other units.
 VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_DSP_010
+STATUS: Approved
+TAGS: dashboard
+TITLE: Live values
+STATEMENT: The dashboard shall show the vehicle speed and the brake pressure from BRAKE_STATUS, the engine speed and coolant temperature from ENGINE_STATUS and the battery voltage from BATTERY_STATUS, each as received or as not reporting (SW_DSP_002).
+RATIONALE: The values a driver reads (SYS_DISP_001), updated at the rate of SW_DSP_004.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_001
+

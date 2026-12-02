@@ -34,7 +34,7 @@ flowchart LR
 
 - **Inputs.** `addUnit(faults, dtcs)` before the first step, up to 8 units (`SW_DSH_005`): the `SUnitFaults` status entry of each unit and the DTC of each of its faults (`diagnostics::SUnitDtcs`, the same table the DTC recorder uses). `main` adds the health monitor and the three units.
 - **Lamps** (`SW_DSH_001`). From `SUnitFaults::activeSeverities`, a bit per severity that the manager base and the health monitor set with `addActiveSeverity()`. `highestSeverity` alone is not enough: with a Critical fault active, a Warning would be hidden, and both lamps should show.
-- **Fault list** (`SW_DSH_003`). Every cycle the active DTCs are collected into a fixed array of 32, in unit order and in each unit silence, power-on BIT, then the fault table by bit; faults without a DTC are skipped. Each message carries the count and the entry at `nextIndex_`, which then moves on and wraps; when the list becomes shorter than `nextIndex_`, the turn starts again from 0.
+- **Fault list** (`SW_DSH_003`). Every cycle the active DTCs are collected into a fixed array of 32, in unit order and in each unit silence, self-test, then the fault table by bit; faults without a DTC are skipped. Each message carries the count and the entry at `nextIndex_`, which then moves on and wraps; when the list becomes shorter than `nextIndex_`, the turn starts again from 0.
 - **Sending** (`SW_DSH_002`, `SW_DSH_004`). `comm::CMessageSender<SDashboardStatus>`: encodes, adds the E2E counter and CRC, sends, counts a failed send and marks the interface lost when the bus reports it. The lighting and vehicle state managers send through the same template.
 - **Timing.** A fault confirmed in cycle k is published by its manager in cycle k, and the dashboard manager, which runs after every manager, sends the lamps in cycle k. The lamps reach the dashboard within one cycle (20 ms).
 
@@ -61,7 +61,7 @@ flowchart LR
 - `CEventStreamServer` listens on every interface (port 8080 by default). Non-blocking sockets, up to 4 clients in a fixed array, a 1 KiB request buffer each; a fifth connection is closed at once (`SW_DSP_005`, `SW_DSP_006`).
 - `GET /` answers the page with `Content-Length` and closes. `GET /events` answers `text/event-stream` with `retry: 1000`, and the client then receives every published event as `data: <json>\n\n`. Anything else gets 404 or 400 and is closed.
 - A client that cannot take a whole event at once is disconnected, never waited for: part of an event would break the stream, and waiting would delay the bus. The browser's `EventSource` reconnects after 1 s.
-- The page draws the lamps, the vehicle state, engine speed, coolant, brake pressure, brake lights and the fault list. With no event for 1 s it shows "not connected" and greys out the values, so old values are not taken as current. It needs no input (`SW_DSP_007`); one optional tap turns on the sound, because browsers do not play sound before the user touches the page. The alert start plays three beeps (`SW_DSP_008`).
+- The page draws the vehicle speed, the lamps, the vehicle state, engine speed, coolant, brake pressure, battery voltage, brake lights and the fault list (`SW_DSP_010`). With no event for 1 s it shows "not connected" and greys out the values, so old values are not taken as current. It needs no input (`SW_DSP_007`); one optional tap turns on the sound, because browsers do not play sound before the user touches the page. The alert start plays three beeps (`SW_DSP_008`).
 
 ## Opening the web dashboard
 
@@ -95,3 +95,4 @@ No allocation after start-up (`SW_DSH_006`, `SW_DSP_009`): fixed arrays for unit
 | `SW_DSP_007` No driver input | `webPage()` |
 | `SW_DSP_008` Alert sound | terminal `main()`, `webPage()` |
 | `SW_DSP_009` No allocation while running | `CDashboardModel`, `CTextBuffer`, `CEventStreamServer` |
+| `SW_DSP_010` Live values | `CDashboardModel` (BRAKE_STATUS, ENGINE_STATUS, BATTERY_STATUS), both views |

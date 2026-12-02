@@ -1,6 +1,6 @@
 // The engine unit of the simulated car, as a separate process on the CAN bus.
 // Keys: e starts or stops the engine, + and - change the engine speed, h makes the coolant hot or normal,
-// f reports an engine fault or clears it, b makes the power-on self-test fail or pass, s stops or resumes sending,
+// f reports an engine fault or clears it, b makes the self-test fail or pass, s stops or resumes sending,
 // q quits.
 
 #include <algorithm>
@@ -81,7 +81,7 @@ public:
     void printState() const {
         std::printf("\rEngine: %-7s  %4.0f rpm  coolant %3.0f degC  BIT: %-4s  Sending ENGINE_STATUS: %-3s ",
                     stateText(unit_.engineState()), static_cast<double>(unit_.engineSpeedRpm()),
-                    static_cast<double>(unit_.coolantTempDegC()), unit_.isPowerOnBitFailing() ? "FAIL" : "ok",
+                    static_cast<double>(unit_.coolantTempDegC()), unit_.isSelfTestFailing() ? "FAIL" : "ok",
                     unit_.isSending() ? "yes" : "NO");
         std::fflush(stdout);
     }
@@ -116,7 +116,7 @@ private:
                                                                                  : EEngineState::kFault);
                 return true;
             case 'b':
-                unit_.setPowerOnBitFailing(!unit_.isPowerOnBitFailing());
+                unit_.setSelfTestFailing(!unit_.isSelfTestFailing());
                 return true;
             case 's':
                 unit_.setSending(!unit_.isSending());

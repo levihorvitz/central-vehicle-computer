@@ -171,7 +171,7 @@ UID: SW_DIAG_009
 STATUS: Approved
 TAGS: diagnostics
 TITLE: Unsupported request
-STATEMENT: On a request for a service other than 03 and 04, the system shall answer with a negative response, 7F followed by the service and the code 11, service not supported.
+STATEMENT: On a request for a service other than 03, 04 and 31, the system shall answer with a negative response, 7F followed by the service and the code 11, service not supported.
 RATIONALE: A tool must learn at once that a service is not supported, instead of waiting for a timeout.
 VERIFICATION: Test
 RELATIONS:
@@ -186,3 +186,27 @@ TITLE: No waiting in the cycle
 STATEMENT: Storing DTCs, answering requests and handing the stored DTCs over for writing shall not allocate memory or wait in the logic thread; the write to storage shall happen in a thread of its own.
 RATIONALE: Derived from ADR 0001 and ADR 0005. Writing to an SD card can take far longer than a cycle.
 VERIFICATION: Test, Inspection
+
+[REQUIREMENT]
+UID: SW_DIAG_011
+STATUS: Approved
+TAGS: diagnostics
+TITLE: Self-test on request
+STATEMENT: On a request 31 01 followed by a routine identifier 0x0200 + n, where n is a unit in BitTarget of the ICD, the system shall start the self-test of that unit (SW_IBIT_001) and answer at once with 7F 31 78, response pending; when the self-test ends, it shall answer 71 01, the routine identifier and the status: 00 Passed, 01 Failed, 02 No response. The diagnostic tool shall wait for the final response after a response pending.
+RATIONALE: UDS RoutineControl (ISO 14229-1) is how a tester starts a routine such as a self-test on a control module; response pending tells it that the result follows, so it waits instead of timing out (ADR 0016).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DIAG_003
+
+[REQUIREMENT]
+UID: SW_DIAG_012
+STATUS: Approved
+TAGS: diagnostics
+TITLE: Self-test request refused
+STATEMENT: The system shall answer a request for service 31 with a negative response, 7F 31 followed by the code: 13 for a request that is not 4 bytes long, 12 for a sub-function other than 01, 31 for a routine identifier that names no unit it can test, and 21 while a self-test is running.
+RATIONALE: The codes of ISO 14229-1 tell the tester what was wrong at once.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DIAG_003

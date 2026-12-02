@@ -23,12 +23,20 @@ bool CSimulatedBrakesUnit::isSending() const noexcept {
     return sending_;
 }
 
-void CSimulatedBrakesUnit::setPowerOnBitFailing(bool failing) noexcept {
-    powerOnBit_.setFailing(failing);
+void CSimulatedBrakesUnit::setSelfTestFailing(bool failing) noexcept {
+    selfTest_.setFailing(failing);
 }
 
-bool CSimulatedBrakesUnit::isPowerOnBitFailing() const noexcept {
-    return powerOnBit_.isFailing();
+bool CSimulatedBrakesUnit::isSelfTestFailing() const noexcept {
+    return selfTest_.isFailing();
+}
+
+void CSimulatedBrakesUnit::setSpeedKmh(float speedKmh) noexcept {
+    speedKmh_ = speedKmh;
+}
+
+float CSimulatedBrakesUnit::speedKmh() const noexcept {
+    return speedKmh_;
 }
 
 std::uint64_t CSimulatedBrakesUnit::failedSends() const noexcept {
@@ -36,7 +44,8 @@ std::uint64_t CSimulatedBrakesUnit::failedSends() const noexcept {
 }
 
 void CSimulatedBrakesUnit::step() noexcept {
-    powerOnBit_.advance();
+    selfTest_.advance();
+    readFrames(bus_, bitListener_, selfTest_, [](const comm::SCanFrame& /*frame*/) noexcept {});
     if (!sending_) {
         return;
     }
@@ -44,7 +53,8 @@ void CSimulatedBrakesUnit::step() noexcept {
     comm::SBrakeStatus message;
     message.brakePedalPressed = pedalPressed_;
     message.brakePressureBar = pedalPressed_ ? kPressedPressureBar : 0.0F;
-    message.brakeBitStatus = powerOnBit_.messageStatus<comm::EBrakeBitStatus>();
+    message.vehicleSpeedKmh = speedKmh_;
+    message.brakeBitStatus = selfTest_.messageStatus<comm::EBrakeBitStatus>();
 
     comm::SCanFrame frame;
     frame.id = comm::SBrakeStatus::kId;

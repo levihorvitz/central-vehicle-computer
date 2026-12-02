@@ -82,12 +82,18 @@ constexpr SSignalLayout kBrakePedalPressed{0U, 0x1U};
 constexpr SSignalLayout kAbsActive{1U, 0x1U};
 constexpr SSignalLayout kAbsFault{2U, 0x1U};
 constexpr SSignalLayout kBrakePressure{8U, 0xFFFU};
+constexpr SSignalLayout kVehicleSpeed{24U, 0xFFFFU};
 constexpr SSignalLayout kBrakeBitStatus{40U, 0x3U};
 constexpr float kBrakePressureScale = 0.1F;
 constexpr float kBrakePressureOffset = 0.0F;
 constexpr float kBrakePressureMin = 0.0F;
 constexpr float kBrakePressureMax = 250.0F;
 constexpr std::uint64_t kBrakePressureRawMax = 2500U;
+constexpr float kVehicleSpeedScale = 0.01F;
+constexpr float kVehicleSpeedOffset = 0.0F;
+constexpr float kVehicleSpeedMin = 0.0F;
+constexpr float kVehicleSpeedMax = 300.0F;
+constexpr std::uint64_t kVehicleSpeedRawMax = 30000U;
 constexpr std::uint64_t kBrakeBitStatusRawMax = 2U;
 
 constexpr SSignalLayout kBrakeLightsOn{0U, 0x1U};
@@ -120,6 +126,36 @@ constexpr float kFaultDtcScale = 1.0F;
 constexpr float kFaultDtcOffset = 0.0F;
 constexpr float kFaultDtcMin = 0.0F;
 constexpr float kFaultDtcMax = 65535.0F;
+
+constexpr SSignalLayout kBatteryVoltage{0U, 0x3FFU};
+constexpr SSignalLayout kBatteryBitStatus{40U, 0x3U};
+constexpr float kBatteryVoltageScale = 0.02F;
+constexpr float kBatteryVoltageOffset = 0.0F;
+constexpr float kBatteryVoltageMin = 0.0F;
+constexpr float kBatteryVoltageMax = 20.0F;
+constexpr std::uint64_t kBatteryVoltageRawMax = 1000U;
+constexpr std::uint64_t kBatteryBitStatusRawMax = 2U;
+
+constexpr SSignalLayout kDriverDoorOpen{0U, 0x1U};
+constexpr SSignalLayout kPassengerDoorOpen{1U, 0x1U};
+constexpr SSignalLayout kRearLeftDoorOpen{2U, 0x1U};
+constexpr SSignalLayout kRearRightDoorOpen{3U, 0x1U};
+constexpr SSignalLayout kDoorBitStatus{40U, 0x3U};
+constexpr std::uint64_t kDoorBitStatusRawMax = 2U;
+
+constexpr SSignalLayout kCompressorOn{0U, 0x1U};
+constexpr SSignalLayout kCabinTemp{8U, 0xFFU};
+constexpr SSignalLayout kAcBitStatus{40U, 0x3U};
+constexpr float kCabinTempScale = 0.5F;
+constexpr float kCabinTempOffset = -40.0F;
+constexpr float kCabinTempMin = -40.0F;
+constexpr float kCabinTempMax = 87.5F;
+constexpr std::uint64_t kAcBitStatusRawMax = 2U;
+
+constexpr SSignalLayout kCompressorAllowed{0U, 0x1U};
+
+constexpr SSignalLayout kBitTarget{0U, 0x7U};
+constexpr std::uint64_t kBitTargetRawMax = 6U;
 
 }  // namespace
 
@@ -207,6 +243,13 @@ void decode(const TPayload& payload, SBrakeStatus& message) noexcept {
         message.brakePressureBar = std::nullopt;
     }
 
+    const std::uint64_t vehicleSpeedRaw = getRaw(frame, kVehicleSpeed);
+    if (vehicleSpeedRaw <= kVehicleSpeedRawMax) {
+        message.vehicleSpeedKmh = toPhysical(vehicleSpeedRaw, kVehicleSpeedScale, kVehicleSpeedOffset);
+    } else {
+        message.vehicleSpeedKmh = std::nullopt;
+    }
+
     const std::uint64_t brakeBitStatusRaw = getRaw(frame, kBrakeBitStatus);
     if (brakeBitStatusRaw <= kBrakeBitStatusRawMax) {
         message.brakeBitStatus = static_cast<EBrakeBitStatus>(brakeBitStatusRaw);
@@ -225,6 +268,15 @@ EEncodeResult encode(const SBrakeStatus& message, TPayload& payload) noexcept {
         return EEncodeResult::kInvalidValue;
     }
 
+    if (!message.vehicleSpeedKmh.has_value()) {
+        return EEncodeResult::kInvalidValue;
+    }
+    const float vehicleSpeedKmh = *message.vehicleSpeedKmh;
+    const bool vehicleSpeedInRange = vehicleSpeedKmh >= kVehicleSpeedMin && vehicleSpeedKmh <= kVehicleSpeedMax;
+    if (!vehicleSpeedInRange) {
+        return EEncodeResult::kInvalidValue;
+    }
+
     if (!message.brakeBitStatus.has_value()) {
         return EEncodeResult::kInvalidValue;
     }
@@ -239,6 +291,7 @@ EEncodeResult encode(const SBrakeStatus& message, TPayload& payload) noexcept {
     setRaw(frame, kAbsActive, static_cast<std::uint64_t>(message.absActive));
     setRaw(frame, kAbsFault, static_cast<std::uint64_t>(message.absFault));
     setRaw(frame, kBrakePressure, toRaw(brakePressureBar, kBrakePressureScale, kBrakePressureOffset));
+    setRaw(frame, kVehicleSpeed, toRaw(vehicleSpeedKmh, kVehicleSpeedScale, kVehicleSpeedOffset));
     setRaw(frame, kBrakeBitStatus, brakeBitStatusRaw);
 
     storeIntel(frame, payload);
@@ -362,6 +415,170 @@ EEncodeResult encode(const SDashboardStatus& message, TPayload& payload) noexcep
     setRaw(frame, kFaultCount, toRaw(faultCount, kFaultCountScale, kFaultCountOffset));
     setRaw(frame, kFaultIndex, toRaw(faultIndex, kFaultIndexScale, kFaultIndexOffset));
     setRaw(frame, kFaultDtc, toRaw(faultDtc, kFaultDtcScale, kFaultDtcOffset));
+
+    storeIntel(frame, payload);
+    return EEncodeResult::kOk;
+}
+
+void decode(const TPayload& payload, SBatteryStatus& message) noexcept {
+    const std::uint64_t frame = loadIntel(payload);
+
+    const std::uint64_t batteryVoltageRaw = getRaw(frame, kBatteryVoltage);
+    if (batteryVoltageRaw <= kBatteryVoltageRawMax) {
+        message.batteryVoltageV = toPhysical(batteryVoltageRaw, kBatteryVoltageScale, kBatteryVoltageOffset);
+    } else {
+        message.batteryVoltageV = std::nullopt;
+    }
+
+    const std::uint64_t batteryBitStatusRaw = getRaw(frame, kBatteryBitStatus);
+    if (batteryBitStatusRaw <= kBatteryBitStatusRawMax) {
+        message.batteryBitStatus = static_cast<EBatteryBitStatus>(batteryBitStatusRaw);
+    } else {
+        message.batteryBitStatus = std::nullopt;
+    }
+}
+
+EEncodeResult encode(const SBatteryStatus& message, TPayload& payload) noexcept {
+    if (!message.batteryVoltageV.has_value()) {
+        return EEncodeResult::kInvalidValue;
+    }
+    const float batteryVoltageV = *message.batteryVoltageV;
+    const bool batteryVoltageInRange = batteryVoltageV >= kBatteryVoltageMin && batteryVoltageV <= kBatteryVoltageMax;
+    if (!batteryVoltageInRange) {
+        return EEncodeResult::kInvalidValue;
+    }
+
+    if (!message.batteryBitStatus.has_value()) {
+        return EEncodeResult::kInvalidValue;
+    }
+    const std::uint64_t batteryBitStatusRaw = static_cast<std::uint64_t>(*message.batteryBitStatus);
+    if (batteryBitStatusRaw > kBatteryBitStatusRawMax) {
+        return EEncodeResult::kInvalidValue;
+    }
+
+    std::uint64_t frame = loadIntel(payload) & kE2eBits;
+
+    setRaw(frame, kBatteryVoltage, toRaw(batteryVoltageV, kBatteryVoltageScale, kBatteryVoltageOffset));
+    setRaw(frame, kBatteryBitStatus, batteryBitStatusRaw);
+
+    storeIntel(frame, payload);
+    return EEncodeResult::kOk;
+}
+
+void decode(const TPayload& payload, SDoorStatus& message) noexcept {
+    const std::uint64_t frame = loadIntel(payload);
+
+    message.driverDoorOpen = getRaw(frame, kDriverDoorOpen) != 0U;
+    message.passengerDoorOpen = getRaw(frame, kPassengerDoorOpen) != 0U;
+    message.rearLeftDoorOpen = getRaw(frame, kRearLeftDoorOpen) != 0U;
+    message.rearRightDoorOpen = getRaw(frame, kRearRightDoorOpen) != 0U;
+
+    const std::uint64_t doorBitStatusRaw = getRaw(frame, kDoorBitStatus);
+    if (doorBitStatusRaw <= kDoorBitStatusRawMax) {
+        message.doorBitStatus = static_cast<EDoorBitStatus>(doorBitStatusRaw);
+    } else {
+        message.doorBitStatus = std::nullopt;
+    }
+}
+
+EEncodeResult encode(const SDoorStatus& message, TPayload& payload) noexcept {
+    if (!message.doorBitStatus.has_value()) {
+        return EEncodeResult::kInvalidValue;
+    }
+    const std::uint64_t doorBitStatusRaw = static_cast<std::uint64_t>(*message.doorBitStatus);
+    if (doorBitStatusRaw > kDoorBitStatusRawMax) {
+        return EEncodeResult::kInvalidValue;
+    }
+
+    std::uint64_t frame = loadIntel(payload) & kE2eBits;
+
+    setRaw(frame, kDriverDoorOpen, static_cast<std::uint64_t>(message.driverDoorOpen));
+    setRaw(frame, kPassengerDoorOpen, static_cast<std::uint64_t>(message.passengerDoorOpen));
+    setRaw(frame, kRearLeftDoorOpen, static_cast<std::uint64_t>(message.rearLeftDoorOpen));
+    setRaw(frame, kRearRightDoorOpen, static_cast<std::uint64_t>(message.rearRightDoorOpen));
+    setRaw(frame, kDoorBitStatus, doorBitStatusRaw);
+
+    storeIntel(frame, payload);
+    return EEncodeResult::kOk;
+}
+
+void decode(const TPayload& payload, SAcStatus& message) noexcept {
+    const std::uint64_t frame = loadIntel(payload);
+
+    message.compressorOn = getRaw(frame, kCompressorOn) != 0U;
+    message.cabinTempDegC = toPhysical(getRaw(frame, kCabinTemp), kCabinTempScale, kCabinTempOffset);
+
+    const std::uint64_t acBitStatusRaw = getRaw(frame, kAcBitStatus);
+    if (acBitStatusRaw <= kAcBitStatusRawMax) {
+        message.acBitStatus = static_cast<EAcBitStatus>(acBitStatusRaw);
+    } else {
+        message.acBitStatus = std::nullopt;
+    }
+}
+
+EEncodeResult encode(const SAcStatus& message, TPayload& payload) noexcept {
+    const float cabinTempDegC = message.cabinTempDegC;
+    const bool cabinTempInRange = cabinTempDegC >= kCabinTempMin && cabinTempDegC <= kCabinTempMax;
+    if (!cabinTempInRange) {
+        return EEncodeResult::kInvalidValue;
+    }
+
+    if (!message.acBitStatus.has_value()) {
+        return EEncodeResult::kInvalidValue;
+    }
+    const std::uint64_t acBitStatusRaw = static_cast<std::uint64_t>(*message.acBitStatus);
+    if (acBitStatusRaw > kAcBitStatusRawMax) {
+        return EEncodeResult::kInvalidValue;
+    }
+
+    std::uint64_t frame = loadIntel(payload) & kE2eBits;
+
+    setRaw(frame, kCompressorOn, static_cast<std::uint64_t>(message.compressorOn));
+    setRaw(frame, kCabinTemp, toRaw(cabinTempDegC, kCabinTempScale, kCabinTempOffset));
+    setRaw(frame, kAcBitStatus, acBitStatusRaw);
+
+    storeIntel(frame, payload);
+    return EEncodeResult::kOk;
+}
+
+void decode(const TPayload& payload, SAcCommand& message) noexcept {
+    const std::uint64_t frame = loadIntel(payload);
+
+    message.compressorAllowed = getRaw(frame, kCompressorAllowed) != 0U;
+}
+
+EEncodeResult encode(const SAcCommand& message, TPayload& payload) noexcept {
+    std::uint64_t frame = loadIntel(payload) & kE2eBits;
+
+    setRaw(frame, kCompressorAllowed, static_cast<std::uint64_t>(message.compressorAllowed));
+
+    storeIntel(frame, payload);
+    return EEncodeResult::kOk;
+}
+
+void decode(const TPayload& payload, SBitRequest& message) noexcept {
+    const std::uint64_t frame = loadIntel(payload);
+
+    const std::uint64_t bitTargetRaw = getRaw(frame, kBitTarget);
+    if (bitTargetRaw <= kBitTargetRawMax) {
+        message.bitTarget = static_cast<EBitTarget>(bitTargetRaw);
+    } else {
+        message.bitTarget = std::nullopt;
+    }
+}
+
+EEncodeResult encode(const SBitRequest& message, TPayload& payload) noexcept {
+    if (!message.bitTarget.has_value()) {
+        return EEncodeResult::kInvalidValue;
+    }
+    const std::uint64_t bitTargetRaw = static_cast<std::uint64_t>(*message.bitTarget);
+    if (bitTargetRaw > kBitTargetRawMax) {
+        return EEncodeResult::kInvalidValue;
+    }
+
+    std::uint64_t frame = loadIntel(payload) & kE2eBits;
+
+    setRaw(frame, kBitTarget, bitTargetRaw);
 
     storeIntel(frame, payload);
     return EEncodeResult::kOk;

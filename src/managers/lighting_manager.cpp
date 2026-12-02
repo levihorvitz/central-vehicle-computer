@@ -34,7 +34,7 @@ bool CLightingManager::onInit() noexcept {
 void CLightingManager::onMessage(const comm::TPayload& payload) noexcept {
     comm::decode(payload, latest_);
     hasMessage_ = true;
-    reportPowerOnBit(toBitStatus(latest_.lightBitStatus));
+    reportBitStatus(toBitStatus(latest_.lightBitStatus));
 }
 
 void CLightingManager::onCycle() noexcept {

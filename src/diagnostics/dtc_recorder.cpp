@@ -24,7 +24,7 @@ void CDtcRecorder::step() noexcept {
         SUnit& unit = units_[u];
         const shared_buffer::SUnitFaults& current = unit.faults->value();
         record(unit.dtcs.silence, unit.previous.silenceFaultActive, current.silenceFaultActive, nowUtcMs);
-        record(unit.dtcs.powerOnBit, unit.previous.powerOnBitFaultActive, current.powerOnBitFaultActive, nowUtcMs);
+        record(unit.dtcs.selfTest, unit.previous.selfTestFaultActive, current.selfTestFaultActive, nowUtcMs);
         for (std::size_t i = 0U; i < SUnitDtcs::kMaxFaults; ++i) {
             const std::uint32_t bit = std::uint32_t{1U} << i;
             record(unit.dtcs.faults[i], (unit.previous.activeFaults & bit) != 0U, (current.activeFaults & bit) != 0U,

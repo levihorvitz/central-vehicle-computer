@@ -6,13 +6,13 @@
 
 namespace cvc::simulation {
 
-// The power-on self-test of a simulated unit: Running for its first kRunningSteps steps (200 ms at 20 ms),
-// then Passed, or Failed while a failure is injected (ADR 0012).
-class CSimulatedPowerOnBit final {
+// The self-test of a simulated unit: Running for kRunningSteps steps (200 ms at 20 ms) after power-on or
+// after restart(), then Passed, or Failed while a failure is injected (ADR 0012, ADR 0016).
+class CSimulatedSelfTest final {
 public:
     static constexpr std::uint32_t kRunningSteps = 10U;
 
-    CSimulatedPowerOnBit() = default;
+    CSimulatedSelfTest() = default;
 
     // Call once per step of the unit.
     void advance() noexcept {
@@ -20,6 +20,9 @@ public:
             ++steps_;
         }
     }
+
+    // Runs the self-test again, as for an initiated self-test (BIT_REQUEST).
+    void restart() noexcept { steps_ = 0U; }
 
     void setFailing(bool failing) noexcept { failing_ = failing; }
 

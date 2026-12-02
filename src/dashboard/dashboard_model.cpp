@@ -39,6 +39,9 @@ void CDashboardModel::onFrame(const comm::SReceivedFrame& received) noexcept {
         case comm::SVehicleState::kId:
             static_cast<void>(update(vehicleState_, received));
             break;
+        case comm::SBatteryStatus::kId:
+            static_cast<void>(update(batteryStatus_, received));
+            break;
         case comm::SDashboardStatus::kId:
             if (update(dashboardStatus_, received)) {
                 updateFaultList(dashboardStatus_.latest.message);
@@ -119,6 +122,10 @@ const SLatest<comm::SVehicleState>& CDashboardModel::vehicleState() const noexce
 
 const SLatest<comm::SDashboardStatus>& CDashboardModel::dashboardStatus() const noexcept {
     return dashboardStatus_.latest;
+}
+
+const SLatest<comm::SBatteryStatus>& CDashboardModel::batteryStatus() const noexcept {
+    return batteryStatus_.latest;
 }
 
 }  // namespace cvc::dashboard

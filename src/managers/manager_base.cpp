@@ -52,7 +52,7 @@ bool CManagerBase::init() noexcept {
     repeated_ = 0U;
     lost_ = 0U;
     resetFaults();
-    powerOnBit_ = faults::EBitStatus::kRunning;
+    bitStatus_ = faults::EBitStatus::kRunning;
     powerOnBitPassed_ = false;
 
     if (!onInit()) {
@@ -102,14 +102,14 @@ void CManagerBase::clearFaults() noexcept {
 // (SW_FLT_004, SW_MGR_007, SW_MGR_012).
 void CManagerBase::resetFaults() noexcept {
     silenceFault_.reset(silenceSeverity_ == faults::EFaultSeverity::kCritical);
-    powerOnBitFault_.reset(silenceSeverity_ == faults::EFaultSeverity::kCritical);
+    selfTestFault_.reset(silenceSeverity_ == faults::EFaultSeverity::kCritical);
     for (std::size_t i = 0U; i < unitFaultCount_; ++i) {
         unitFaults_[i].reset(unitFaultSeverities_[i] == faults::EFaultSeverity::kCritical);
     }
 }
 
-void CManagerBase::reportPowerOnBit(faults::EBitStatus status) noexcept {
-    powerOnBit_ = status;
+void CManagerBase::reportBitStatus(faults::EBitStatus status) noexcept {
+    bitStatus_ = status;
     if (status == faults::EBitStatus::kPassed) {
         powerOnBitPassed_ = true;
     }
@@ -132,14 +132,17 @@ void CManagerBase::updateFaults() noexcept {
     // A reporting unit whose self-test failed, or that has not passed it by the end of the start-up time.
     // A silent unit is the silence fault instead (SW_MGR_011).
     const bool startupOver = now - initTime_ >= app::kUnitStartupTime;
-    const bool powerOnBitCondition =
-        !unitSilent_ && (powerOnBit_ == faults::EBitStatus::kFailed || (!powerOnBitPassed_ && startupOver));
-    powerOnBitFault_.update(powerOnBitCondition, now);
-    if (powerOnBitFault_.isActive()) {
-        published.powerOnBitFaultActive = true;
+    const bool selfTestCondition =
+        !unitSilent_ && (bitStatus_ == faults::EBitStatus::kFailed || (!powerOnBitPassed_ && startupOver));
+    selfTestFault_.update(selfTestCondition, now);
+    if (selfTestFault_.isActive()) {
+        published.selfTestFaultActive = true;
         addActive(silenceSeverity_);
     }
     published.powerOnBitPassed = powerOnBitPassed_;
+    if (hasAcceptedMessage_) {
+        published.bitStatus = bitStatus_;  // For an initiated self-test (SW_MGR_013).
+    }
     for (std::size_t i = 0U; i < unitFaultCount_; ++i) {
         unitFaults_[i].update(isFaultConditionPresent(i), now);
         if (unitFaults_[i].isActive()) {

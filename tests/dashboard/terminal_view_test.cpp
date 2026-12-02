@@ -65,6 +65,7 @@ TEST_F(CTerminalViewTest, ShowsThePedalAndTheCommand) {
     SBrakeStatus brakes;
     brakes.brakePedalPressed = true;
     brakes.brakePressureBar = 40.0F;
+    brakes.vehicleSpeedKmh = 0.0F;
     brakes.brakeBitStatus = cvc::comm::EBrakeBitStatus::kPassed;
     model_.onFrame(frames_.frame(brakes, kStart));
     SLightCommand command;
@@ -134,4 +135,22 @@ TEST_F(CTerminalViewTest, ShowsEachActiveFaultWithItsCodeAndDescription) {
     EXPECT_TRUE(contains(text, "Active faults: 2")) << text;
     EXPECT_TRUE(contains(line(text, "  P0217"), "oolant")) << text;
     EXPECT_TRUE(contains(text, "  ...")) << text;  // The second entry has not arrived yet.
+}
+
+// SW_DSP_010
+TEST_F(CTerminalViewTest, ShowsTheSpeedAndTheBatteryVoltage) {
+    SBrakeStatus brakes;
+    brakes.brakePressureBar = 0.0F;
+    brakes.vehicleSpeedKmh = 87.0F;
+    brakes.brakeBitStatus = cvc::comm::EBrakeBitStatus::kPassed;
+    model_.onFrame(frames_.frame(brakes, kStart));
+    cvc::comm::SBatteryStatus battery;
+    battery.batteryVoltageV = 12.6F;
+    battery.batteryBitStatus = cvc::comm::EBatteryBitStatus::kPassed;
+    model_.onFrame(frames_.frame(battery, kStart));
+
+    const std::string_view text = render(kStart + 10ms);
+
+    EXPECT_TRUE(contains(line(text, "Brakes"), "87.0 km/h")) << text;
+    EXPECT_TRUE(contains(line(text, "Battery"), "12.60 V")) << text;
 }

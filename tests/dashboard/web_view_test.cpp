@@ -99,3 +99,21 @@ TEST_F(CWebViewTest, DoesNotAllocateWhenRendering) {
 
     EXPECT_EQ(after - before, 0U);
 }
+
+// SW_DSP_010
+TEST_F(CWebViewTest, ShowsTheSpeedAndTheBatteryVoltage) {
+    cvc::comm::SBrakeStatus brakes;
+    brakes.brakePressureBar = 0.0F;
+    brakes.vehicleSpeedKmh = 87.0F;
+    brakes.brakeBitStatus = cvc::comm::EBrakeBitStatus::kPassed;
+    model_.onFrame(frames_.frame(brakes, kStart));
+    cvc::comm::SBatteryStatus battery;
+    battery.batteryVoltageV = 12.6F;
+    battery.batteryBitStatus = cvc::comm::EBatteryBitStatus::kPassed;
+    model_.onFrame(frames_.frame(battery, kStart));
+
+    const std::string_view json = render(kStart + 10ms);
+
+    EXPECT_TRUE(contains(json, R"("speed":87.0})")) << json;
+    EXPECT_TRUE(contains(json, R"("battery":{"fresh":"ok","voltage":12.60})")) << json;
+}

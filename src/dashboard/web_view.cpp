@@ -40,6 +40,7 @@ void renderJson(const CDashboardModel& model, core::TTimePoint now, CTextBuffer&
     const auto& command = model.lightCommand();
     const auto& lights = model.lightStatus();
     const auto& vehicle = model.vehicleState();
+    const auto& battery = model.batteryStatus();
 
     text.clear();
     text.append(R"({"central":"%s","amber":%s,"red":%s,"alert":%s,)",
@@ -53,9 +54,12 @@ void renderJson(const CDashboardModel& model, core::TTimePoint now, CTextBuffer&
                 engine.seen ? engineStateText(engine.message.engineState) : "-",
                 static_cast<double>(engine.message.engineSpeedRpm.value_or(0.0F)),
                 static_cast<double>(engine.message.coolantTempDegC));
-    text.append(R"("brakes":{"fresh":"%s","pedal":%s,"pressure":%.1f},)",
+    text.append(R"("brakes":{"fresh":"%s","pedal":%s,"pressure":%.1f,"speed":%.1f},)",
                 freshnessText(CDashboardModel::freshness(brakes, now)), boolText(brakes.message.brakePedalPressed),
-                static_cast<double>(brakes.message.brakePressureBar.value_or(0.0F)));
+                static_cast<double>(brakes.message.brakePressureBar.value_or(0.0F)),
+                static_cast<double>(brakes.message.vehicleSpeedKmh.value_or(0.0F)));
+    text.append(R"("battery":{"fresh":"%s","voltage":%.2f},)", freshnessText(CDashboardModel::freshness(battery, now)),
+                static_cast<double>(battery.message.batteryVoltageV.value_or(0.0F)));
     text.append(R"("lights":{"fresh":"%s","command":%s,"on":%s},)",
                 freshnessText(CDashboardModel::freshness(lights, now)),
                 boolText(command.seen && command.message.brakeLightsRequest), boolText(lights.message.brakeLightsOn));

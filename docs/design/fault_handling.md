@@ -8,10 +8,10 @@ Every manager has a fault table. The manager base checks each fault once per cyc
 
 | Kind | What runs it | Faults |
 | --- | --- | --- |
-| Power-on BIT (`SYS_BOOT_001`) | Each unit tests itself when it starts and reports Running, Passed or Failed in its status message (ADR 0012); the manager base turns the result into a fault (`SW_MGR_011`) | power-on BIT failed, or not passed within 1 s |
+| Power-on BIT (`SYS_BOOT_001`) | Each unit tests itself when it starts and reports Running, Passed or Failed in its status message (ADR 0012); the manager base turns the result into a fault (`SW_MGR_011`) | self-test failed, or not passed within 1 s |
 | Continuous BIT of the units | Every cycle: E2E and silence in the manager base, the unit's own fault flags, plausibility between signals, and actuator feedback | silence, reported faults, implausible values, command not followed |
 | Continuous BIT of the central computer | The [health monitor](health_monitor.md) | interface lost, repeated overruns, received frames lost |
-| Initiated BIT (`SYS_DIAG_003`) | Later, with the diagnostics | — |
+| Initiated BIT (`SYS_DIAG_003`) | A diagnostic tool asks with UDS service 31; `CInitiatedBitRunner` names the unit in BIT_REQUEST, the unit runs the same self-test and reports it in the same signal (ADR 0016, [diagnostics design](diagnostics.md)) | the same self-test fault |
 
 The dashboard lamp test of `SYS_BOOT_001` comes with the dashboard warning lamps.
 
@@ -58,8 +58,8 @@ Each cycle, after `onCycle()`, the base (`SW_MGR_009`, `SW_MGR_010`):
 
 1. Updates the silence fault with `isUnitSilent()`.
 2. Updates fault i with `isFaultConditionPresent(i)`, for every fault of the table.
-3. Updates the power-on BIT fault (`SW_MGR_011`): the unit is not silent and its last result is Failed, or it has not reported Passed and 1 s has passed since `init()`. The derived manager passes the result from each accepted message with `reportPowerOnBit()`. Same severity as the silence fault.
-4. Publishes `SUnitFaults`: `powerOnBitPassed`, `powerOnBitFaultActive`, `silenceFaultActive`, `activeFaults` (bit i for fault i), `highestSeverity`, empty when no fault is active, and `activeSeverities` (bit s when a fault of severity s is active, for the dashboard lamps). Both severities are set with `addActiveSeverity()`, which the health monitor uses too.
+3. Updates the self-test fault (`SW_MGR_011`), for the power-on or an initiated self-test: the unit is not silent and its last result is Failed, or it has not reported Passed and 1 s has passed since `init()`. The derived manager passes the result from each accepted message with `reportPowerOnBit()`. Same severity as the silence fault.
+4. Publishes `SUnitFaults`: `powerOnBitPassed`, `selfTestFaultActive`, `bitStatus` (the status in the last accepted message, `SW_MGR_013`), `silenceFaultActive`, `activeFaults` (bit i for fault i), `highestSeverity`, empty when no fault is active, and `activeSeverities` (bit s when a fault of severity s is active, for the dashboard lamps). Both severities are set with `addActiveSeverity()`, which the health monitor uses too.
 
 `init()` resets every fault, and so does `clearFaults()`, called when a diagnostic tool clears the DTCs; a latched Critical fault clears only then (`SW_MGR_007`, `SW_MGR_012`, `SW_FLT_004`).
 
@@ -70,18 +70,28 @@ A condition that depends on a message is checked only while the unit is reportin
 | Manager | Fault | Condition | Severity | Requirement |
 | --- | --- | --- | --- | --- |
 | Engine | silence | unit silent | Critical | `SW_ENG_003` |
-| Engine | power-on BIT | EngineBitStatus Failed, or not Passed within 1 s | Critical | `SW_ENG_006`, `SW_MGR_011` |
+| Engine | self-test | EngineBitStatus Failed, or not Passed within 1 s | Critical | `SW_ENG_006`, `SW_MGR_011` |
 | Engine | 0 `kEngineFaultReported` | engine state Fault | Critical | `SW_ENG_004` |
 | Engine | 1 `kCoolantTempHigh` | coolant above 110 °C | Degraded | `SW_ENG_005` |
 | Engine | 2 `kImplausibleSpeed` | Off with speed, or Running at 0 rpm | Warning | `SW_ENG_007` |
 | Brakes | silence | unit silent | Critical | `SW_BRK_003` |
-| Brakes | power-on BIT | BrakeBitStatus Failed, or not Passed within 1 s | Critical | `SW_BRK_005`, `SW_MGR_011` |
+| Brakes | self-test | BrakeBitStatus Failed, or not Passed within 1 s | Critical | `SW_BRK_005`, `SW_MGR_011` |
 | Brakes | 0 `kAbsFault` | AbsFault reported | Degraded | `SW_BRK_004` |
 | Brakes | 1 `kImplausiblePressure` | pressed below 1 bar, or released above 5 bar | Warning | `SW_BRK_006` |
 | Lighting | silence | unit silent | Degraded | `SW_LGT_006` |
-| Lighting | power-on BIT | LightBitStatus Failed, or not Passed within 1 s | Degraded | `SW_LGT_008`, `SW_MGR_011` |
+| Lighting | self-test | LightBitStatus Failed, or not Passed within 1 s | Degraded | `SW_LGT_008`, `SW_MGR_011` |
 | Lighting | 0 `kBrakeLightBulbFault` | BrakeLightBulbFault reported | Degraded | `SW_LGT_007` |
 | Lighting | 1 `kCommandNotFollowed` | brake lights reported differ from the last command | Degraded | `SW_LGT_009` |
+| Battery | silence | unit silent | Warning | `SW_BAT_002` |
+| Battery | self-test | BatteryBitStatus Failed, or not Passed within 1 s | Warning | `SW_BAT_005`, `SW_MGR_011` |
+| Battery | 0 `kVoltageLow` | below 11.8 V | Warning | `SW_BAT_003` |
+| Battery | 1 `kVoltageHigh` | above 15.0 V | Degraded | `SW_BAT_004` |
+| Doors | silence | unit silent | Warning | `SW_DOR_002` |
+| Doors | self-test | DoorBitStatus Failed, or not Passed within 1 s | Warning | `SW_DOR_004`, `SW_MGR_011` |
+| Doors | 0 `kDoorOpenWhileMoving` | a door open above 5 km/h | Warning | `SW_DOR_003` |
+| Air conditioning | silence | unit silent | Warning | `SW_AC_003` |
+| Air conditioning | self-test | AcBitStatus Failed, or not Passed within 1 s | Warning | `SW_AC_005`, `SW_MGR_011` |
+| Air conditioning | 0 `kCompressorNotAllowed` | compressor on while not allowed | Warning | `SW_AC_004` |
 
 ## Timing
 

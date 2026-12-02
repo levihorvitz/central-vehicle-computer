@@ -89,6 +89,8 @@ public:
     const SLatest<comm::SVehicleState>& vehicleState() const noexcept;
     [[nodiscard]]
     const SLatest<comm::SDashboardStatus>& dashboardStatus() const noexcept;
+    [[nodiscard]]
+    const SLatest<comm::SBatteryStatus>& batteryStatus() const noexcept;
 
 private:
     template <typename TMessage>
@@ -111,6 +113,7 @@ private:
     SReceived<comm::SLightStatus> lightStatus_;
     SReceived<comm::SVehicleState> vehicleState_;
     SReceived<comm::SDashboardStatus> dashboardStatus_;
+    SReceived<comm::SBatteryStatus> batteryStatus_;
     std::array<diagnostics::TDtcCode, kMaxFaults> faults_{};
     std::size_t faultCount_ = 0U;
 };

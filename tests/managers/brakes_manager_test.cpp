@@ -48,6 +48,7 @@ protected:
         message.absFault = absFault;
         message.brakeBitStatus = bitStatus;
         message.brakePressureBar = pressureBar.value_or(pedalPressed ? 40.0F : 0.0F);
+        message.vehicleSpeedKmh = vehicleSpeedKmh_;
         SReceivedFrame received;
         received.frame.id = SBrakeStatus::kId;
         received.frame.dlc = 8U;
@@ -69,6 +70,7 @@ protected:
     CStatusEntry<SUnitFaults> faults_;
     CBrakesManager manager_{clock_, dispatcher_, status_, faults_};
     CE2eSender sender_{SBrakeStatus::kId};
+    float vehicleSpeedKmh_ = 0.0F;  // Sent in every BRAKE_STATUS.
 };
 
 }  // namespace
@@ -103,6 +105,28 @@ TEST_F(CBrakesManagerTest, PublishesTheLastMessageOfTheCycle) {
     runCycle();
 
     EXPECT_EQ(status_.value().pedal, EBrakePedal::kPressed);
+}
+
+// SW_BRK_007
+TEST_F(CBrakesManagerTest, PublishesTheVehicleSpeed) {
+    vehicleSpeedKmh_ = 87.5F;
+    deliverBrakeStatus(false);
+
+    runCycle();
+
+    ASSERT_TRUE(status_.value().vehicleSpeedKmh.has_value());
+    EXPECT_FLOAT_EQ(*status_.value().vehicleSpeedKmh, 87.5F);
+}
+
+// SW_BRK_007
+TEST_F(CBrakesManagerTest, TheSpeedIsUnknownWhenTheUnitIsSilent) {
+    deliverBrakeStatus(false);
+    runCycle();
+
+    clock_.advance(70ms);
+    runCycle();
+
+    EXPECT_FALSE(status_.value().vehicleSpeedKmh.has_value());
 }
 
 // SW_BRK_001
@@ -208,7 +232,7 @@ TEST_F(CBrakesManagerTest, AFailedPowerOnBitIsACriticalFault) {
         runCycle();
     }
 
-    EXPECT_TRUE(faults_.value().powerOnBitFaultActive);
+    EXPECT_TRUE(faults_.value().selfTestFaultActive);
     EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
 }
 

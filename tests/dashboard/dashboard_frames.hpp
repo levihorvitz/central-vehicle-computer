@@ -50,6 +50,8 @@ private:
                 return lights_;
             case comm::SVehicleState::kId:
                 return vehicle_;
+            case comm::SBatteryStatus::kId:
+                return battery_;
             default:
                 return dashboard_;
         }
@@ -61,6 +63,7 @@ private:
     comm::CE2eSender lights_{comm::SLightStatus::kId};
     comm::CE2eSender vehicle_{comm::SVehicleState::kId};
     comm::CE2eSender dashboard_{comm::SDashboardStatus::kId};
+    comm::CE2eSender battery_{comm::SBatteryStatus::kId};
 };
 
 }  // namespace cvc::test

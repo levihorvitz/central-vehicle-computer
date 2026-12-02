@@ -12,13 +12,15 @@
 #include "core/clock.hpp"
 #include "core/task.hpp"
 #include "diagnostics/dtc_store.hpp"
+#include "diagnostics/initiated_bit.hpp"
 #include "diagnostics/iso_tp.hpp"
 #include "faults/fault_clearable.hpp"
 
 namespace cvc::diagnostics {
 
 // Answers a diagnostic tool on the CAN bus: OBD-II services 03 (read stored DTCs) and 04 (clear them, and
-// every fault), over ISO-TP, without waiting in the cycle (ADR 0014). Runs right after the receive dispatcher.
+// every fault), over ISO-TP, without waiting in the cycle (ADR 0014), and UDS service 31 (RoutineControl) to
+// run the self-test of a unit (ADR 0016). Runs right after the receive dispatcher.
 class CDiagnosticServer final : public core::ITask {
 public:
     static constexpr comm::TMessageId kRequestId = 0x7E5U;    // [SW_DIAG_006]
@@ -26,8 +28,21 @@ public:
     static constexpr std::uint8_t kServiceReadDtcs = 0x03U;   // [SW_DIAG_006]
     static constexpr std::uint8_t kServiceClearDtcs = 0x04U;  // [SW_DIAG_007]
     static constexpr std::uint8_t kPositiveResponseOffset = 0x40U;
-    static constexpr std::uint8_t kNegativeResponse = 0x7FU;                         // [SW_DIAG_009]
-    static constexpr std::uint8_t kServiceNotSupported = 0x11U;                      // [SW_DIAG_009]
+    static constexpr std::uint8_t kNegativeResponse = 0x7FU;       // [SW_DIAG_009]
+    static constexpr std::uint8_t kServiceNotSupported = 0x11U;    // [SW_DIAG_009]
+    static constexpr std::uint8_t kServiceRoutineControl = 0x31U;  // [SW_DIAG_011]
+    static constexpr std::uint8_t kStartRoutine = 0x01U;           // [SW_DIAG_011]
+    // Routine kSelfTestRoutineBase + n runs the self-test of the unit with BitTarget n in the ICD.
+    static constexpr std::uint16_t kSelfTestRoutineBase = 0x0200U;   // [SW_DIAG_011]
+    static constexpr std::uint8_t kSubFunctionNotSupported = 0x12U;  // [SW_DIAG_012]
+    static constexpr std::uint8_t kIncorrectLength = 0x13U;          // [SW_DIAG_012]
+    static constexpr std::uint8_t kBusyRepeatRequest = 0x21U;        // [SW_DIAG_012]
+    static constexpr std::uint8_t kRequestOutOfRange = 0x31U;        // [SW_DIAG_012]
+    static constexpr std::uint8_t kResponsePending = 0x78U;          // [SW_DIAG_011]
+    // The routine status record of a finished self-test.
+    static constexpr std::uint8_t kSelfTestPassed = 0x00U;                           // [SW_DIAG_011]
+    static constexpr std::uint8_t kSelfTestFailed = 0x01U;                           // [SW_DIAG_011]
+    static constexpr std::uint8_t kSelfTestNoResponse = 0x02U;                       // [SW_DIAG_011]
     static constexpr core::TDuration kFlowControlTimeout = std::chrono::seconds(1);  // [SW_DIAG_008] N_Bs
     static constexpr std::size_t kMaxConsecutiveFramesPerCycle = 8U;                 // [SW_DIAG_008]
     static constexpr std::size_t kMaxClearables = 16U;                               // [SW_DIAG_007]
@@ -46,11 +61,17 @@ public:
     [[nodiscard]]
     bool addClearable(faults::IFaultClearable& clearable) noexcept;
 
+    // Sets what runs the self-tests of service 31; call before the first step(). Without it, service 31 is
+    // not supported.
+    // [SW_DIAG_011]
+    [[nodiscard]]
+    bool setInitiatedBit(IInitiatedBit& initiatedBit) noexcept;
+
     // Registers kRequestId with the dispatcher (the first time) and resets the server (ADR 0009).
     [[nodiscard]]
     bool init() noexcept;
 
-    // [SW_DIAG_006] [SW_DIAG_007] [SW_DIAG_008] [SW_DIAG_009] [SW_DIAG_010]
+    // [SW_DIAG_006] [SW_DIAG_007] [SW_DIAG_008] [SW_DIAG_009] [SW_DIAG_010] [SW_DIAG_011] [SW_DIAG_012]
     void step() noexcept override;
 
     // Responses not completed: a send failed, or the tool sent no flow control in time.
@@ -67,6 +88,9 @@ private:
     void handleFrame(const comm::SCanFrame& frame, core::TTimePoint now) noexcept;
     void handleRequest(const comm::SCanFrame& frame, core::TTimePoint now) noexcept;
     void handleFlowControl(const comm::SCanFrame& frame, core::TTimePoint now) noexcept;
+    void handleRoutineControl(std::size_t length, const comm::SCanFrame& frame, core::TTimePoint now) noexcept;
+    void answerSelfTest(core::TTimePoint now) noexcept;
+    void negativeResponse(std::uint8_t service, std::uint8_t code, core::TTimePoint now) noexcept;
     void startResponse(std::size_t length, core::TTimePoint now) noexcept;
     void sendConsecutiveFrames(core::TTimePoint now) noexcept;
     [[nodiscard]]
@@ -80,6 +104,9 @@ private:
     CDtcStore& store_;
     std::array<faults::IFaultClearable*, kMaxClearables> clearables_{};
     std::size_t clearableCount_ = 0U;
+    IInitiatedBit* initiatedBit_ = nullptr;
+    bool selfTestPending_ = false;  // A self-test was started and its final response is not sent yet.
+    std::uint16_t pendingRoutine_ = 0U;
     bool registered_ = false;
     bool started_ = false;
 

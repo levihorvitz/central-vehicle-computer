@@ -23,3 +23,7 @@ target_link_libraries(terminal_dashboard PRIVATE cvc_dashboard)
 
 add_executable(web_dashboard web_dashboard/main.cpp)
 target_link_libraries(web_dashboard PRIVATE cvc_dashboard)
+
+add_executable(simulated_body_units simulated_body_units/main.cpp)
+target_include_directories(simulated_body_units PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(simulated_body_units PRIVATE cvc_simulation)

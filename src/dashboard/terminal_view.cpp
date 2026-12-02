@@ -29,6 +29,7 @@ void renderMessages(const CDashboardModel& model, core::TTimePoint now, CTextBuf
     const auto& command = model.lightCommand();
     const auto& lights = model.lightStatus();
     const auto& vehicle = model.vehicleState();
+    const auto& battery = model.batteryStatus();
 
     text.append("Unit            Message         Content                              State\n");
     text.append("Engine          ENGINE_STATUS   %-7s %4.0f rpm coolant %4.0f degC   %s\n",
@@ -36,10 +37,14 @@ void renderMessages(const CDashboardModel& model, core::TTimePoint now, CTextBuf
                 static_cast<double>(engine.message.engineSpeedRpm.value_or(0.0F)),
                 static_cast<double>(engine.message.coolantTempDegC),
                 freshnessText(CDashboardModel::freshness(engine, now)));
-    text.append("Brakes          BRAKE_STATUS    pedal %-8s pressure %5.1f bar    %s\n",
+    text.append("Brakes          BRAKE_STATUS    pedal %-8s %5.1f bar %5.1f km/h %s\n",
                 brakes.seen ? pedal(brakes.message.brakePedalPressed) : "-",
                 static_cast<double>(brakes.message.brakePressureBar.value_or(0.0F)),
+                static_cast<double>(brakes.message.vehicleSpeedKmh.value_or(0.0F)),
                 freshnessText(CDashboardModel::freshness(brakes, now)));
+    text.append("Battery         BATTERY_STATUS  %5.2f V                              %s\n",
+                static_cast<double>(battery.message.batteryVoltageV.value_or(0.0F)),
+                freshnessText(CDashboardModel::freshness(battery, now)));
     text.append("Central comp.   LIGHT_COMMAND   brake lights %s                     %s\n",
                 command.seen ? onOff(command.message.brakeLightsRequest) : "-  ",
                 freshnessText(CDashboardModel::freshness(command, now)));

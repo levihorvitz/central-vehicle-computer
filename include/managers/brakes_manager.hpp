@@ -44,7 +44,7 @@ private:
     // [SW_BRK_005]
     void onMessage(const comm::TPayload& payload) noexcept override;
 
-    // [SW_BRK_001] [SW_BRK_002]
+    // [SW_BRK_001] [SW_BRK_007]
     void onCycle() noexcept override;
 
     // [SW_BRK_004] [SW_BRK_006]

@@ -12,7 +12,7 @@
 #include "fakes/fake_can_bus.hpp"
 #include "fakes/fake_clock.hpp"
 #include "simulation/simulated_engine_unit.hpp"
-#include "simulation/simulated_power_on_bit.hpp"
+#include "simulation/simulated_self_test.hpp"
 
 using cvc::comm::CE2eReceiver;
 using cvc::comm::EBusMode;
@@ -113,7 +113,7 @@ TEST_F(CSimulatedEngineUnitTest, CountsFailedSends) {
 }
 
 TEST_F(CSimulatedEngineUnitTest, ReportsThePowerOnBitRunningThenPassed) {
-    for (std::uint32_t step = 0U; step < cvc::simulation::CSimulatedPowerOnBit::kRunningSteps - 1U; ++step) {
+    for (std::uint32_t step = 0U; step < cvc::simulation::CSimulatedSelfTest::kRunningSteps - 1U; ++step) {
         unit_.step();
         EXPECT_EQ(takeEngineStatus().engineBitStatus, cvc::comm::EEngineBitStatus::kRunning) << "step " << step;
     }
@@ -122,8 +122,8 @@ TEST_F(CSimulatedEngineUnitTest, ReportsThePowerOnBitRunningThenPassed) {
 }
 
 TEST_F(CSimulatedEngineUnitTest, ReportsAFailingPowerOnBitAsFailed) {
-    unit_.setPowerOnBitFailing(true);
-    for (std::uint32_t step = 0U; step < cvc::simulation::CSimulatedPowerOnBit::kRunningSteps; ++step) {
+    unit_.setSelfTestFailing(true);
+    for (std::uint32_t step = 0U; step < cvc::simulation::CSimulatedSelfTest::kRunningSteps; ++step) {
         unit_.step();
         static_cast<void>(takeEngineStatus());
     }

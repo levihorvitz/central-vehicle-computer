@@ -79,7 +79,7 @@ private:
             firstBytes[messageCount] = payload[0];
         }
         ++messageCount;
-        reportPowerOnBit(bitToReport);
+        reportBitStatus(bitToReport);
         record(ECall::kMessage);
     }
 
@@ -547,7 +547,25 @@ TEST_F(CManagerBaseTest, PublishesThatThePowerOnBitPassed) {
     runCycle();
 
     EXPECT_TRUE(faults_.value().powerOnBitPassed);
-    EXPECT_FALSE(faults_.value().powerOnBitFaultActive);
+    EXPECT_FALSE(faults_.value().selfTestFaultActive);
+}
+
+// SW_MGR_013
+TEST_F(CManagerBaseTest, PublishesTheSelfTestStatusOfTheLastMessage) {
+    ASSERT_TRUE(manager_.init());
+    runCycle();
+    EXPECT_FALSE(faults_.value().bitStatus.has_value());  // No message yet.
+
+    manager_.bitToReport = EBitStatus::kPassed;
+    deliver(nextFrame(1U));
+    runCycle();
+    EXPECT_EQ(faults_.value().bitStatus, EBitStatus::kPassed);
+
+    manager_.bitToReport = EBitStatus::kRunning;  // An initiated self-test.
+    deliver(nextFrame(2U));
+    runCycle();
+    EXPECT_EQ(faults_.value().bitStatus, EBitStatus::kRunning);
+    EXPECT_TRUE(faults_.value().powerOnBitPassed);  // The power-on result is kept.
 }
 
 // SW_MGR_011
@@ -561,7 +579,7 @@ TEST_F(CManagerBaseTest, AFailedPowerOnBitIsAFaultWithTheSeverityOfTheSilenceFau
         clock_.advance(20ms);
     }
 
-    EXPECT_TRUE(faults_.value().powerOnBitFaultActive);
+    EXPECT_TRUE(faults_.value().selfTestFaultActive);
     EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
 }
 
@@ -576,7 +594,7 @@ TEST_F(CManagerBaseTest, RunningDuringTheStartupTimeIsNotAFault) {
         clock_.advance(20ms);
     }
 
-    EXPECT_FALSE(faults_.value().powerOnBitFaultActive);
+    EXPECT_FALSE(faults_.value().selfTestFaultActive);
 }
 
 // SW_MGR_011
@@ -592,7 +610,7 @@ TEST_F(CManagerBaseTest, NotPassedByTheEndOfTheStartupTimeIsAFault) {
         }
     }
 
-    EXPECT_TRUE(faults_.value().powerOnBitFaultActive);
+    EXPECT_TRUE(faults_.value().selfTestFaultActive);
 }
 
 // SW_MGR_011
@@ -605,7 +623,7 @@ TEST_F(CManagerBaseTest, ASilentUnitIsNotAPowerOnBitFault) {
     runCycle();
 
     EXPECT_TRUE(faults_.value().silenceFaultActive);
-    EXPECT_FALSE(faults_.value().powerOnBitFaultActive);
+    EXPECT_FALSE(faults_.value().selfTestFaultActive);
 }
 
 // SW_MGR_007 SW_MGR_011

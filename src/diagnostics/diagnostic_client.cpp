@@ -24,8 +24,15 @@ ERequestResult CDiagnosticClient::request(const std::uint8_t* request, std::size
     }
 
     comm::SCanFrame received;
-    if (!receiveResponseFrame(received)) {
-        return ERequestResult::kTimeout;
+    core::TDuration timeout = kResponseTimeout;
+    while (true) {
+        if (!receiveResponseFrame(received, timeout)) {
+            return ERequestResult::kTimeout;
+        }
+        if (!isResponsePending(received)) {
+            break;
+        }
+        timeout = kPendingResponseTimeout;  // The final response follows (ISO 14229-1, NRC 0x78).
     }
     switch (iso_tp::frameType(received)) {
         case EFrameType::kSingle: {
@@ -64,7 +71,7 @@ ERequestResult CDiagnosticClient::request(const std::uint8_t* request, std::size
 
     std::uint8_t expectedSequence = 1U;
     while (done < length) {
-        if (!receiveResponseFrame(received)) {
+        if (!receiveResponseFrame(received, kResponseTimeout)) {
             return ERequestResult::kTimeout;
         }
         if (iso_tp::frameType(received) != EFrameType::kConsecutive || (received.data[0] & 0x0FU) != expectedSequence) {
@@ -80,9 +87,15 @@ ERequestResult CDiagnosticClient::request(const std::uint8_t* request, std::size
     return ERequestResult::kOk;
 }
 
+// A single frame 7F <service> 78: the server needs more time and sends the final response later.
+bool CDiagnosticClient::isResponsePending(const comm::SCanFrame& frame) noexcept {
+    return iso_tp::frameType(frame) == EFrameType::kSingle && (frame.data[0] & 0x0FU) == 3U &&
+           frame.data[1] == kNegativeResponse && frame.data[3] == kResponsePending;
+}
+
 // Other units keep sending while the tool waits, so the timeout is a deadline for the whole wait.
-bool CDiagnosticClient::receiveResponseFrame(comm::SCanFrame& frame) noexcept {
-    const auto deadline = std::chrono::steady_clock::now() + kResponseTimeout;
+bool CDiagnosticClient::receiveResponseFrame(comm::SCanFrame& frame, core::TDuration timeout) noexcept {
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
     comm::SReceivedFrame received{};
     while (true) {
         const auto remaining = deadline - std::chrono::steady_clock::now();

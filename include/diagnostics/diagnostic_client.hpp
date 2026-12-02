@@ -20,13 +20,17 @@ enum class ERequestResult : std::uint8_t {
 };
 
 // The tester side of a diagnostic request: sends a request in one ISO-TP single frame and receives the
-// response, sending the flow control a multi-frame response needs. For the diagnostic tool; it waits on the bus,
-// so it never runs inside the cycle.
+// response, sending the flow control a multi-frame response needs, and waiting on after a response pending. For the
+// diagnostic tool; it waits on the bus, so it never runs inside the cycle.
 class CDiagnosticClient final {
 public:
     using TResponse = std::array<std::uint8_t, iso_tp::kMaxMessageLength>;
 
     static constexpr core::TDuration kResponseTimeout = std::chrono::seconds(1);
+    // After a response pending: P2*server_max, 5 s by default (ISO 14229-2).
+    static constexpr core::TDuration kPendingResponseTimeout = std::chrono::seconds(5);
+    static constexpr std::uint8_t kNegativeResponse = 0x7FU;
+    static constexpr std::uint8_t kResponsePending = 0x78U;
 
     CDiagnosticClient(comm::ICanBus& bus, comm::TMessageId requestId, comm::TMessageId responseId) noexcept;
 
@@ -36,9 +40,12 @@ public:
                            std::size_t& responseLength) noexcept;
 
 private:
-    // The next frame with the response identifier, or false after kResponseTimeout.
     [[nodiscard]]
-    bool receiveResponseFrame(comm::SCanFrame& frame) noexcept;
+    static bool isResponsePending(const comm::SCanFrame& frame) noexcept;
+
+    // The next frame with the response identifier, or false after timeout.
+    [[nodiscard]]
+    bool receiveResponseFrame(comm::SCanFrame& frame, core::TDuration timeout) noexcept;
 
     comm::ICanBus& bus_;
     comm::TMessageId requestId_;

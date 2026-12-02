@@ -217,6 +217,7 @@ TEST(CBrakeLightsChainTest, BrakeStatusReachesTheCommandInTheSameCycle) {
     SBrakeStatus message;
     message.brakePedalPressed = true;
     message.brakePressureBar = 40.0F;
+    message.vehicleSpeedKmh = 0.0F;
     message.brakeBitStatus = cvc::comm::EBrakeBitStatus::kPassed;
     SReceivedFrame received;
     received.frame.id = SBrakeStatus::kId;
@@ -307,7 +308,7 @@ TEST_F(CLightingManagerTest, AFailedPowerOnBitIsADegradedFault) {
         runCycle();
     }
 
-    EXPECT_TRUE(faults_.value().powerOnBitFaultActive);
+    EXPECT_TRUE(faults_.value().selfTestFaultActive);
     EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
 }
 

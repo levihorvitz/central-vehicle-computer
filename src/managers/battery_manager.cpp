@@ -1,0 +1,52 @@
+#include "managers/battery_manager.hpp"
+
+#include "managers/bit_status_from_message.hpp"
+
+namespace cvc::managers {
+
+using shared_buffer::SBatteryUnitStatus;
+
+CBatteryManager::CBatteryManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
+                                 shared_buffer::CStatusEntry<SBatteryUnitStatus>& status,
+                                 shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept
+    : CManagerBase(clock, dispatcher, comm::SBatteryStatus::kId, faults, kSilenceSeverity, kFaultSeverities),
+      status_(status) {}
+
+bool CBatteryManager::onInit() noexcept {
+    current_ = SBatteryUnitStatus{};
+    latest_ = comm::SBatteryStatus{};
+    hasMessage_ = false;
+    return true;
+}
+
+void CBatteryManager::onMessage(const comm::TPayload& payload) noexcept {
+    comm::decode(payload, latest_);
+    hasMessage_ = true;
+    reportBitStatus(toBitStatus(latest_.batteryBitStatus));
+}
+
+void CBatteryManager::onCycle() noexcept {
+    current_ = SBatteryUnitStatus{};
+    current_.unitSilent = isUnitSilent();
+    if (hasMessage_ && !current_.unitSilent) {
+        current_.voltageV = latest_.batteryVoltageV;
+    }
+    status_.publish(current_);
+}
+
+// An unknown voltage is never a fault condition: a silent unit is the silence fault instead (SW_BAT_002).
+bool CBatteryManager::isFaultConditionPresent(std::size_t fault) const noexcept {
+    if (!current_.voltageV.has_value()) {
+        return false;
+    }
+    switch (fault) {
+        case kVoltageLow:
+            return *current_.voltageV < kVoltageLowV;
+        case kVoltageHigh:
+            return *current_.voltageV > kVoltageHighV;
+        default:
+            return false;
+    }
+}
+
+}  // namespace cvc::managers

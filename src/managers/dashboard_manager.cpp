@@ -73,8 +73,8 @@ void CDashboardManager::collectActiveDtcs() noexcept {
         if (faults.silenceFaultActive) {
             addActiveDtc(dtcs.silence);
         }
-        if (faults.powerOnBitFaultActive) {
-            addActiveDtc(dtcs.powerOnBit);
+        if (faults.selfTestFaultActive) {
+            addActiveDtc(dtcs.selfTest);
         }
         for (std::size_t i = 0U; i < diagnostics::SUnitDtcs::kMaxFaults; ++i) {
             if ((faults.activeFaults & (std::uint32_t{1U} << i)) != 0U) {
