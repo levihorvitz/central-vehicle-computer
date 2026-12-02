@@ -18,8 +18,10 @@
 #include "core/scheduler.hpp"
 #include "core/system_clock.hpp"
 #include "managers/brakes_manager.hpp"
+#include "managers/engine_manager.hpp"
 #include "managers/lighting_manager.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
+#include "shared_buffer/engine_unit_status.hpp"
 #include "shared_buffer/status_entry.hpp"
 
 namespace {
@@ -35,9 +37,11 @@ using cvc::comm::TCanRxQueue;
 using cvc::core::CCyclicScheduler;
 using cvc::core::CSystemClock;
 using cvc::managers::CBrakesManager;
+using cvc::managers::CEngineManager;
 using cvc::managers::CLightingManager;
 using cvc::shared_buffer::CStatusEntry;
 using cvc::shared_buffer::SBrakeUnitStatus;
+using cvc::shared_buffer::SEngineUnitStatus;
 
 constexpr std::string_view kDefaultInterface = "vcan0";
 
@@ -71,12 +75,18 @@ int main(int argc, char** argv) {
     CInterfaceStatus interfaceStatus;
     CCanRxThread rxThread(bus, gRxQueue, interfaceStatus);
     CCanRxDispatcher dispatcher(gRxQueue);
+    CStatusEntry<SEngineUnitStatus> engineUnit;
+    CEngineManager engine(clock, dispatcher, engineUnit);
     CStatusEntry<SBrakeUnitStatus> brakeUnit;
     CBrakesManager brakes(clock, dispatcher, brakeUnit);
     CLightingManager lighting(clock, dispatcher, brakeUnit, bus, interfaceStatus);
     CCyclicScheduler scheduler(clock, cvc::app::kCyclePeriod);
 
     // 2. Initialise every manager in execution order; each registers its identifier with the dispatcher.
+    if (!engine.init()) {
+        std::fprintf(stderr, "engine manager failed to initialise\n");
+        return EXIT_FAILURE;
+    }
     if (!brakes.init()) {
         std::fprintf(stderr, "brakes manager failed to initialise\n");
         return EXIT_FAILURE;
@@ -87,7 +97,8 @@ int main(int argc, char** argv) {
     }
 
     // 3. The dispatcher runs first in every cycle (SW_CANRX_014); reporting managers before reacting ones (ADR 0002).
-    if (!scheduler.registerTask(dispatcher) || !scheduler.registerTask(brakes) || !scheduler.registerTask(lighting)) {
+    if (!scheduler.registerTask(dispatcher) || !scheduler.registerTask(engine) || !scheduler.registerTask(brakes) ||
+        !scheduler.registerTask(lighting)) {
         std::fprintf(stderr, "failed to register the tasks\n");
         return EXIT_FAILURE;
     }
@@ -124,6 +135,9 @@ int main(int argc, char** argv) {
                 toMilliseconds(stats.maxStartDelay));
     std::printf("Receive: %llu discarded (queue full), %llu dropped by the bus, %llu unregistered\n",
                 toUll(rxThread.discardedFrames()), toUll(bus.droppedFrames()), toUll(dispatcher.unregisteredFrames()));
+    std::printf("Engine unit: %llu corrupted, %llu repeated, %llu lost%s\n", toUll(engine.corruptedMessages()),
+                toUll(engine.repeatedMessages()), toUll(engine.lostMessages()),
+                engine.isUnitSilent() ? ", silent" : "");
     std::printf("Brake unit: %llu corrupted, %llu repeated, %llu lost%s\n", toUll(brakes.corruptedMessages()),
                 toUll(brakes.repeatedMessages()), toUll(brakes.lostMessages()),
                 brakes.isUnitSilent() ? ", silent" : "");

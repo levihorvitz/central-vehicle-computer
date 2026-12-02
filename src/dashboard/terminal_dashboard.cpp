@@ -1,6 +1,7 @@
 #include "dashboard/terminal_dashboard.hpp"
 
 #include <cstdio>
+#include <optional>
 
 namespace cvc::dashboard {
 
@@ -12,6 +13,21 @@ const char* onOff(bool on) noexcept {
 
 const char* pedal(bool pressed) noexcept {
     return pressed ? "PRESSED" : "released";
+}
+
+const char* engineStateText(const std::optional<comm::EEngineState>& state) noexcept {
+    if (!state.has_value()) {
+        return "invalid";
+    }
+    switch (*state) {
+        case comm::EEngineState::kOff:
+            return "off";
+        case comm::EEngineState::kRunning:
+            return "running";
+        case comm::EEngineState::kFault:
+            return "FAULT";
+    }
+    return "invalid";
 }
 
 }  // namespace
@@ -36,6 +52,9 @@ void CTerminalDashboard::onFrame(const comm::SReceivedFrame& received) noexcept 
         return;
     }
     switch (received.frame.id) {
+        case comm::SEngineStatus::kId:
+            update(engineStatus_, received);
+            break;
         case comm::SBrakeStatus::kId:
             update(brakeStatus_, received);
             break;
@@ -51,17 +70,23 @@ void CTerminalDashboard::onFrame(const comm::SReceivedFrame& received) noexcept 
 }
 
 std::size_t CTerminalDashboard::render(core::TTimePoint now, TText& text) const noexcept {
+    const char* const engineText = engineStatus_.seen ? engineStateText(engineStatus_.message.engineState) : "-";
+    const float speed = engineStatus_.message.engineSpeedRpm.value_or(0.0F);
+    const float coolant = engineStatus_.message.coolantTempDegC;
     const float pressure = brakeStatus_.message.brakePressureBar.value_or(0.0F);
     const char* const pedalText = brakeStatus_.seen ? pedal(brakeStatus_.message.brakePedalPressed) : "-";
     const char* const commandText = lightCommand_.seen ? onOff(lightCommand_.message.brakeLightsRequest) : "-  ";
     const char* const lightsText = lightStatus_.seen ? onOff(lightStatus_.message.brakeLightsOn) : "-  ";
     const int written = std::snprintf(text.data(), text.size(),
                                       "Unit            Message         Content                              State\n"
-                                      "Brakes          BRAKE_STATUS    pedal %-8s pressure %5.1f bar      %s\n"
-                                      "Central comp.   LIGHT_COMMAND   brake lights %s                      %s\n"
-                                      "Lighting        LIGHT_STATUS    brake lights %s                      %s\n",
-                                      pedalText, static_cast<double>(pressure), state(brakeStatus_, now),  //
-                                      commandText, state(lightCommand_, now),                              //
+                                      "Engine          ENGINE_STATUS   %-7s %4.0f rpm coolant %4.0f degC   %s\n"
+                                      "Brakes          BRAKE_STATUS    pedal %-8s pressure %5.1f bar    %s\n"
+                                      "Central comp.   LIGHT_COMMAND   brake lights %s                     %s\n"
+                                      "Lighting        LIGHT_STATUS    brake lights %s                     %s\n",
+                                      engineText, static_cast<double>(speed), static_cast<double>(coolant),  //
+                                      state(engineStatus_, now),                                             //
+                                      pedalText, static_cast<double>(pressure), state(brakeStatus_, now),    //
+                                      commandText, state(lightCommand_, now),                                //
                                       lightsText, state(lightStatus_, now));
     if (written < 0) {
         text[0] = '\0';

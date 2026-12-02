@@ -5,7 +5,12 @@ add_executable(central_vehicle_computer central_vehicle_computer/main.cpp)
 target_link_libraries(central_vehicle_computer PRIVATE cvc_managers)
 
 add_executable(simulated_brakes_unit simulated_brakes_unit/main.cpp)
+target_include_directories(simulated_brakes_unit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(simulated_brakes_unit PRIVATE cvc_simulation)
+
+add_executable(simulated_engine_unit simulated_engine_unit/main.cpp)
+target_include_directories(simulated_engine_unit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(simulated_engine_unit PRIVATE cvc_simulation)
 
 add_executable(simulated_lighting_unit simulated_lighting_unit/main.cpp)
 target_link_libraries(simulated_lighting_unit PRIVATE cvc_simulation)

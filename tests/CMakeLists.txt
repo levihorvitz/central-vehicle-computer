@@ -52,6 +52,7 @@ gtest_discover_tests(shared_buffer_tests)
 add_executable(manager_tests
     fakes/fake_can_bus.cpp
     managers/brakes_manager_test.cpp
+    managers/engine_manager_test.cpp
     managers/lighting_manager_test.cpp
     managers/manager_base_test.cpp
     support/allocation_counter.cpp
@@ -64,6 +65,7 @@ add_executable(simulation_tests
     dashboard/terminal_dashboard_test.cpp
     fakes/fake_can_bus.cpp
     simulation/simulated_brakes_unit_test.cpp
+    simulation/simulated_engine_unit_test.cpp
     simulation/simulated_lighting_unit_test.cpp
 )
 target_include_directories(simulation_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

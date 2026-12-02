@@ -6,21 +6,23 @@ The simulated units and the terminal dashboard are the test environment around t
 
 | Executable | Sends | Receives | Terminal |
 | --- | --- | --- | --- |
+| `simulated_engine_unit` | ENGINE_STATUS every 20 ms | — | `e`: start or stop the engine; `+`/`-`: engine speed in 500 rpm steps (800 to 7000); `h`: coolant 120 °C or 90 °C; `f`: report an engine fault or clear it; `s`: stop or resume sending; `q`: quit |
 | `simulated_brakes_unit` | BRAKE_STATUS every 20 ms | — | space: press or release the pedal; `s`: stop or resume sending; `q`: quit |
 | `simulated_lighting_unit` | LIGHT_STATUS every 20 ms | LIGHT_COMMAND | prints each change of the brake lights |
-| `terminal_dashboard` | — | BRAKE_STATUS, LIGHT_COMMAND, LIGHT_STATUS | redraws 10 times per second |
-| `central_vehicle_computer` | LIGHT_COMMAND every 20 ms | BRAKE_STATUS, LIGHT_STATUS | summary on exit |
+| `terminal_dashboard` | — | ENGINE_STATUS, BRAKE_STATUS, LIGHT_COMMAND, LIGHT_STATUS | redraws 10 times per second |
+| `central_vehicle_computer` | LIGHT_COMMAND every 20 ms | ENGINE_STATUS, BRAKE_STATUS, LIGHT_STATUS | summary on exit |
 
 Each takes the CAN interface as its only argument (default `vcan0`).
 
 ## Simulated units
 
-`CSimulatedBrakesUnit` and `CSimulatedLightingUnit` (`include/simulation/`, namespace `cvc::simulation`) are `ITask`s run by `CCyclicScheduler` every 20 ms, with the same `ICanBus`, codec and E2E components as the central computer. The logic has no terminal I/O, so it is unit tested with `CFakeCanBus`.
+`CSimulatedEngineUnit`, `CSimulatedBrakesUnit` and `CSimulatedLightingUnit` (`include/simulation/`, namespace `cvc::simulation`) are `ITask`s run by `CCyclicScheduler` every 20 ms, with the same `ICanBus`, codec and E2E components as the central computer. The logic has no terminal I/O, so it is unit tested with `CFakeCanBus`.
 
+- **Engine unit:** each step encodes ENGINE_STATUS from the values last set (state, speed, coolant temperature), adds the E2E counter and CRC, and sends it. A value outside the DBC range is not sent and counts as a failed send. The executable starts with the engine off at 20 °C; starting it sets 800 rpm and 90 °C.
 - **Brakes unit:** each step encodes BRAKE_STATUS (pedal; 40 bar when pressed, 0 when released), adds the E2E counter and CRC, and sends it. Stopping the sending makes the unit silent, which shows the central computer's reaction: the pedal becomes unknown and the brake lights turn on.
 - **Lighting unit:** each step reads up to 64 waiting frames without waiting (receive timeout 0), applies every LIGHT_COMMAND that passes the E2E check, then sends LIGHT_STATUS with its brake lights. Without commands it keeps the last commanded state.
 
-The keyboard of the brakes unit is read in the cycle, from a terminal in non-canonical mode without echo, so a key press needs no Enter. The previous terminal mode is restored on exit.
+The keyboards of the engine and brakes units are read in the cycle, from a terminal in non-canonical mode without echo (`CRawTerminal`, `apps/common/raw_terminal.hpp`), so a key press needs no Enter. The previous terminal mode is restored on exit.
 
 ## Terminal dashboard
 
@@ -28,4 +30,4 @@ The keyboard of the brakes unit is read in the cycle, from a terminal in non-can
 
 ## Demo
 
-On `vcan0` (`scripts/setup_vcan.sh`), in four terminals: `central_vehicle_computer`, `simulated_lighting_unit`, `terminal_dashboard`, and `simulated_brakes_unit` last, since it reads the keyboard. Pressing space turns the brake lights on, and pressing it again turns them off; `s` stops the brake unit, and the central computer turns the brake lights on until it reports again.
+On `vcan0` (`scripts/setup_vcan.sh`), in five terminals: `central_vehicle_computer`, `simulated_lighting_unit`, `terminal_dashboard`, then `simulated_engine_unit` and `simulated_brakes_unit`, which read the keyboard. Pressing space turns the brake lights on, and pressing it again turns them off; `s` stops the brake unit, and the central computer turns the brake lights on until it reports again. In the engine unit, `e`, `+`, `-` and `h` change the engine row of the dashboard, and `s` turns it SILENT.

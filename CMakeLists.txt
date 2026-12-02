@@ -62,6 +62,7 @@ target_link_libraries(cvc_shared_buffer INTERFACE cvc_options)
 
 add_library(cvc_managers
     src/managers/brakes_manager.cpp
+    src/managers/engine_manager.cpp
     src/managers/lighting_manager.cpp
     src/managers/manager_base.cpp
 )
@@ -71,6 +72,7 @@ target_link_libraries(cvc_managers PUBLIC cvc_comm cvc_core cvc_shared_buffer)
 # Test environment: simulated vehicle units and the terminal dashboard.
 add_library(cvc_simulation
     src/simulation/simulated_brakes_unit.cpp
+    src/simulation/simulated_engine_unit.cpp
     src/simulation/simulated_lighting_unit.cpp
 )
 target_include_directories(cvc_simulation PUBLIC include)

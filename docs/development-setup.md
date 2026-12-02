@@ -138,7 +138,7 @@ If you use Claude Code, read `CLAUDE.md` first: it never commits, pushes or open
 | Show the communication matrix | `cantools dump icd/central_vehicle_computer.dbc` |
 | Run the scheduler demo | `./build/apps/scheduler_demo 5` |
 | Run the central computer on `vcan0` | `./build/apps/central_vehicle_computer` |
-| Run the simulated brake and lighting units | `./build/apps/simulated_brakes_unit`, `./build/apps/simulated_lighting_unit` |
+| Run the simulated engine, brake and lighting units | `./build/apps/simulated_engine_unit`, `./build/apps/simulated_brakes_unit`, `./build/apps/simulated_lighting_unit` |
 | Watch the bus on the terminal dashboard | `./build/apps/terminal_dashboard` |
 | See local and GitHub branches | `git branch -vv` |
 
