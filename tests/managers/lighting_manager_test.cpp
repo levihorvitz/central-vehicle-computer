@@ -14,10 +14,12 @@
 #include "comm/message_codec.hpp"
 #include "fakes/fake_can_bus.hpp"
 #include "fakes/fake_clock.hpp"
+#include "faults/fault_severity.hpp"
 #include "managers/brakes_manager.hpp"
 #include "managers/lighting_manager.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
 #include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
 
 using namespace std::chrono_literals;
@@ -33,13 +35,16 @@ using cvc::comm::EOpenResult;
 using cvc::comm::SBrakeStatus;
 using cvc::comm::SCanFrame;
 using cvc::comm::SLightCommand;
+using cvc::comm::SLightStatus;
 using cvc::comm::SReceivedFrame;
 using cvc::comm::TCanRxQueue;
+using cvc::faults::EFaultSeverity;
 using cvc::managers::CBrakesManager;
 using cvc::managers::CLightingManager;
 using cvc::shared_buffer::CStatusEntry;
 using cvc::shared_buffer::EBrakePedal;
 using cvc::shared_buffer::SBrakeUnitStatus;
+using cvc::shared_buffer::SUnitFaults;
 using cvc::test::allocationCount;
 using cvc::test::CFakeCanBus;
 using cvc::test::CFakeClock;
@@ -74,6 +79,19 @@ protected:
         return frame;
     }
 
+    // Puts a LIGHT_STATUS frame, as the lighting unit sends it, in the receive queue.
+    void deliverLightStatus(bool bulbFault) {
+        SLightStatus message;
+        message.brakeLightBulbFault = bulbFault;
+        SReceivedFrame received;
+        received.frame.id = SLightStatus::kId;
+        received.frame.dlc = 8U;
+        ASSERT_EQ(cvc::comm::encode(message, received.frame.data), EEncodeResult::kOk);
+        lightingUnit_.protect(received.frame.data);
+        received.timestamp = clock_.now();
+        ASSERT_TRUE(rxQueue_.tryPush(received));
+    }
+
     static bool requested(const SCanFrame& frame) {
         SLightCommand command;
         cvc::comm::decode(frame.data, command);
@@ -86,7 +104,9 @@ protected:
     TCanRxQueue rxQueue_;
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SBrakeUnitStatus> brakeUnit_;
-    CLightingManager manager_{clock_, dispatcher_, brakeUnit_, bus_, interfaceStatus_};
+    CStatusEntry<SUnitFaults> faults_;
+    CLightingManager manager_{clock_, dispatcher_, brakeUnit_, bus_, interfaceStatus_, faults_};
+    CE2eSender lightingUnit_{SLightStatus::kId};
 };
 
 }  // namespace
@@ -184,8 +204,10 @@ TEST(CBrakeLightsChainTest, BrakeStatusReachesTheCommandInTheSameCycle) {
     TCanRxQueue rxQueue;
     CCanRxDispatcher dispatcher(rxQueue);
     CStatusEntry<SBrakeUnitStatus> brakeUnit;
-    CBrakesManager brakes(clock, dispatcher, brakeUnit);
-    CLightingManager lighting(clock, dispatcher, brakeUnit, bus, interfaceStatus);
+    CStatusEntry<SUnitFaults> brakeFaults;
+    CBrakesManager brakes(clock, dispatcher, brakeUnit, brakeFaults);
+    CStatusEntry<SUnitFaults> lightingFaults;
+    CLightingManager lighting(clock, dispatcher, brakeUnit, bus, interfaceStatus, lightingFaults);
     ASSERT_TRUE(brakes.init());
     ASSERT_TRUE(lighting.init());
 
@@ -224,4 +246,49 @@ TEST_F(CLightingManagerTest, DoesNotAllocateWhileRunningACycle) {
 
     EXPECT_EQ(after - before, 0U);
     EXPECT_TRUE(requested(takeCommand()));
+}
+
+// SW_LGT_006
+TEST_F(CLightingManagerTest, ASilentLightingUnitIsADegradedFault) {
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
+    runCycle();
+    clock_.advance(60ms);
+    runCycle();
+
+    EXPECT_TRUE(faults_.value().silenceFaultActive);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+}
+
+// SW_LGT_006
+TEST_F(CLightingManagerTest, TheSilenceFaultClearsAfterTheUnitReportsAgainFor1s) {
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
+    runCycle();
+    clock_.advance(60ms);
+    runCycle();
+    ASSERT_TRUE(faults_.value().silenceFaultActive);
+
+    for (int cycle = 0; cycle <= 50; ++cycle) {  // 0 to 1000 ms after the first message.
+        if (cycle > 0) {
+            clock_.advance(20ms);
+        }
+        deliverLightStatus(false);
+        runCycle();
+    }
+
+    EXPECT_FALSE(faults_.value().silenceFaultActive);
+    EXPECT_FALSE(faults_.value().highestSeverity.has_value());
+}
+
+// SW_LGT_007
+TEST_F(CLightingManagerTest, ABrakeLightBulbFaultIsADegradedFault) {
+    for (int cycle = 0; cycle < 4; ++cycle) {  // 0, 20, 40 and 60 ms.
+        if (cycle > 0) {
+            clock_.advance(20ms);
+        }
+        deliverLightStatus(true);
+        runCycle();
+    }
+
+    EXPECT_EQ(faults_.value().activeFaults, 1U << CLightingManager::kBrakeLightBulbFault);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
 }

@@ -44,8 +44,8 @@ This document states the software requirements of the brakes manager. It is buil
 base (sw_manager_base.sdoc), which takes the BRAKE_STATUS message, checks it and detects a silent
 brake unit; this document states only what is particular to the brakes.
 
-This version covers the brake pedal, which the lighting manager needs. ABS, brake pressure and the
-faults of the brake unit are stated later with the fault handling.
+This version covers the brake pedal, which the lighting manager needs, and the brake unit's faults,
+which the manager base checks and publishes (SW_MGR_009, SW_MGR_010). The brake pressure is not used yet.
 
 Each requirement links to the system requirements it serves with a Parent relation.
 Requirements tagged "derived" have no system-level parent: they come from design decisions
@@ -78,3 +78,31 @@ TITLE: No allocation while running
 STATEMENT: Running a cycle of the brakes manager shall not allocate memory.
 RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005).
 VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_BRK_003
+STATUS: Approved
+TAGS: brakes_manager
+TITLE: Silent brake unit
+STATEMENT: The fault of a silent brake unit (SW_MGR_009) shall have the severity Critical.
+RATIONALE: Without the brake status the system knows neither the brake pedal nor the ABS, both safety-relevant.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_BRK_004
+STATUS: Approved
+TAGS: brakes_manager
+TITLE: ABS fault
+STATEMENT: The brakes manager shall have a fault of severity Degraded whose condition is that the last accepted BRAKE_STATUS message reports AbsFault, while the brake unit is not silent.
+RATIONALE: The brakes still work without ABS, so the car can be driven with care. A value from a unit that stopped reporting is not used; the silence fault covers that time.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_001

@@ -17,12 +17,16 @@
 #include "comm/socket_can_bus.hpp"
 #include "core/scheduler.hpp"
 #include "core/system_clock.hpp"
+#include "faults/fault_severity.hpp"
 #include "managers/brakes_manager.hpp"
 #include "managers/engine_manager.hpp"
 #include "managers/lighting_manager.hpp"
+#include "managers/vehicle_state_manager.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
 #include "shared_buffer/engine_unit_status.hpp"
 #include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/unit_faults.hpp"
+#include "shared_buffer/vehicle_state.hpp"
 
 namespace {
 
@@ -39,9 +43,12 @@ using cvc::core::CSystemClock;
 using cvc::managers::CBrakesManager;
 using cvc::managers::CEngineManager;
 using cvc::managers::CLightingManager;
+using cvc::managers::CVehicleStateManager;
 using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::EVehicleState;
 using cvc::shared_buffer::SBrakeUnitStatus;
 using cvc::shared_buffer::SEngineUnitStatus;
+using cvc::shared_buffer::SUnitFaults;
 
 constexpr std::string_view kDefaultInterface = "vcan0";
 
@@ -61,6 +68,42 @@ double toMilliseconds(cvc::core::TDuration duration) {
     return std::chrono::duration<double, std::milli>(duration).count();
 }
 
+const char* severityText(const SUnitFaults& faults) {
+    if (!faults.highestSeverity.has_value()) {
+        return "none";
+    }
+    switch (*faults.highestSeverity) {
+        case cvc::faults::EFaultSeverity::kInfo:
+            return "Info";
+        case cvc::faults::EFaultSeverity::kWarning:
+            return "Warning";
+        case cvc::faults::EFaultSeverity::kDegraded:
+            return "Degraded";
+        case cvc::faults::EFaultSeverity::kCritical:
+            return "Critical";
+    }
+    return "?";
+}
+
+const char* vehicleStateText(EVehicleState state) {
+    switch (state) {
+        case EVehicleState::kStarting:
+            return "Starting";
+        case EVehicleState::kNormal:
+            return "Normal";
+        case EVehicleState::kLimited:
+            return "Limited";
+        case EVehicleState::kSafe:
+            return "Safe";
+    }
+    return "?";
+}
+
+void printFaults(const char* unit, const SUnitFaults& faults) {
+    std::printf("%s faults: highest %s, silence fault %s, unit fault bits 0x%02x\n", unit, severityText(faults),
+                faults.silenceFaultActive ? "active" : "inactive", static_cast<unsigned int>(faults.activeFaults));
+}
+
 // Large objects with static storage, so they do not depend on the stack size.
 TCanRxQueue gRxQueue;
 
@@ -76,10 +119,15 @@ int main(int argc, char** argv) {
     CCanRxThread rxThread(bus, gRxQueue, interfaceStatus);
     CCanRxDispatcher dispatcher(gRxQueue);
     CStatusEntry<SEngineUnitStatus> engineUnit;
-    CEngineManager engine(clock, dispatcher, engineUnit);
+    CStatusEntry<SUnitFaults> engineFaults;
+    CEngineManager engine(clock, dispatcher, engineUnit, engineFaults);
     CStatusEntry<SBrakeUnitStatus> brakeUnit;
-    CBrakesManager brakes(clock, dispatcher, brakeUnit);
-    CLightingManager lighting(clock, dispatcher, brakeUnit, bus, interfaceStatus);
+    CStatusEntry<SUnitFaults> brakeFaults;
+    CBrakesManager brakes(clock, dispatcher, brakeUnit, brakeFaults);
+    CStatusEntry<SUnitFaults> lightingFaults;
+    CLightingManager lighting(clock, dispatcher, brakeUnit, bus, interfaceStatus, lightingFaults);
+    CStatusEntry<EVehicleState> vehicleState;
+    CVehicleStateManager vehicle(clock, vehicleState, bus, interfaceStatus);
     CCyclicScheduler scheduler(clock, cvc::app::kCyclePeriod);
 
     // 2. Initialise every manager in execution order; each registers its identifier with the dispatcher.
@@ -91,14 +139,20 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "brakes manager failed to initialise\n");
         return EXIT_FAILURE;
     }
+    if (!vehicle.addUnit(engineFaults) || !vehicle.addUnit(brakeFaults) || !vehicle.addUnit(lightingFaults) ||
+        !vehicle.init()) {
+        std::fprintf(stderr, "vehicle state manager failed to initialise\n");
+        return EXIT_FAILURE;
+    }
     if (!lighting.init()) {
         std::fprintf(stderr, "lighting manager failed to initialise\n");
         return EXIT_FAILURE;
     }
 
-    // 3. The dispatcher runs first in every cycle (SW_CANRX_014); reporting managers before reacting ones (ADR 0002).
+    // 3. The dispatcher runs first in every cycle (SW_CANRX_014); then the reporting managers, the vehicle state
+    //    manager and the reacting managers (ADR 0002).
     if (!scheduler.registerTask(dispatcher) || !scheduler.registerTask(engine) || !scheduler.registerTask(brakes) ||
-        !scheduler.registerTask(lighting)) {
+        !scheduler.registerTask(vehicle) || !scheduler.registerTask(lighting)) {
         std::fprintf(stderr, "failed to register the tasks\n");
         return EXIT_FAILURE;
     }
@@ -144,6 +198,11 @@ int main(int argc, char** argv) {
     std::printf("Lighting unit: %llu corrupted, %llu repeated, %llu lost%s; %llu failed command sends\n",
                 toUll(lighting.corruptedMessages()), toUll(lighting.repeatedMessages()), toUll(lighting.lostMessages()),
                 lighting.isUnitSilent() ? ", silent" : "", toUll(lighting.failedSends()));
+    std::printf("Vehicle state: %s; %llu failed VEHICLE_STATE sends\n", vehicleStateText(vehicleState.value()),
+                toUll(vehicle.failedSends()));
+    printFaults("Engine", engineFaults.value());
+    printFaults("Brakes", brakeFaults.value());
+    printFaults("Lighting", lightingFaults.value());
     std::printf("CAN interface: %s\n", interfaceStatus.get() == EInterfaceStatus::kLost ? "lost" : "available");
     return EXIT_SUCCESS;
 }

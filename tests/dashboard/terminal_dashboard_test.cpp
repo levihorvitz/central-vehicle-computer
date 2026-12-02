@@ -133,3 +133,19 @@ TEST_F(CTerminalDashboardTest, ShowsTheEngine) {
     EXPECT_NE(engine.find("90 degC"), std::string_view::npos) << engine;
     EXPECT_NE(engine.find("ok"), std::string_view::npos) << engine;
 }
+
+TEST_F(CTerminalDashboardTest, ShowsTheVehicleState) {
+    cvc::comm::SVehicleState message;
+    message.vehicleState = cvc::comm::EVehicleState::kLimited;
+    SReceivedFrame received;
+    received.frame.id = cvc::comm::SVehicleState::kId;
+    received.frame.dlc = 8U;
+    ASSERT_EQ(cvc::comm::encode(message, received.frame.data), EEncodeResult::kOk);
+    received.timestamp = kStart;
+    dashboard_.onFrame(received);
+
+    const std::string_view vehicle = line(render(kStart + 10ms), "VEHICLE_STATE");
+
+    EXPECT_NE(vehicle.find("LIMITED"), std::string_view::npos) << vehicle;
+    EXPECT_NE(vehicle.find("ok"), std::string_view::npos) << vehicle;
+}

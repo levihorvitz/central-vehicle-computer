@@ -49,12 +49,21 @@ target_include_directories(shared_buffer_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 target_link_libraries(shared_buffer_tests PRIVATE cvc_shared_buffer GTest::gtest_main)
 gtest_discover_tests(shared_buffer_tests)
 
+add_executable(fault_tests
+    faults/fault_debouncer_test.cpp
+    support/allocation_counter.cpp
+)
+target_include_directories(fault_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(fault_tests PRIVATE cvc_faults GTest::gtest_main)
+gtest_discover_tests(fault_tests)
+
 add_executable(manager_tests
     fakes/fake_can_bus.cpp
     managers/brakes_manager_test.cpp
     managers/engine_manager_test.cpp
     managers/lighting_manager_test.cpp
     managers/manager_base_test.cpp
+    managers/vehicle_state_manager_test.cpp
     support/allocation_counter.cpp
 )
 target_include_directories(manager_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

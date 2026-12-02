@@ -10,9 +10,11 @@
 #include "comm/e2e_sender.hpp"
 #include "comm/message_codec.hpp"
 #include "fakes/fake_clock.hpp"
+#include "faults/fault_severity.hpp"
 #include "managers/engine_manager.hpp"
 #include "shared_buffer/engine_unit_status.hpp"
 #include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
 
 using namespace std::chrono_literals;
@@ -23,10 +25,12 @@ using cvc::comm::SEngineStatus;
 using cvc::comm::SReceivedFrame;
 using cvc::comm::TCanRxQueue;
 using cvc::comm::TPayload;
+using cvc::faults::EFaultSeverity;
 using cvc::managers::CEngineManager;
 using cvc::shared_buffer::CStatusEntry;
 using cvc::shared_buffer::EEngineState;
 using cvc::shared_buffer::SEngineUnitStatus;
+using cvc::shared_buffer::SUnitFaults;
 using cvc::test::allocationCount;
 using cvc::test::CFakeClock;
 
@@ -71,11 +75,23 @@ protected:
         manager_.step();
     }
 
+    // Runs 4 cycles, 20 ms apart, with the message in each: the last one is 60 ms after the first.
+    void runCyclesFor60ms(const SEngineStatus& message) {
+        for (int cycle = 0; cycle < 4; ++cycle) {
+            if (cycle > 0) {
+                clock_.advance(20ms);
+            }
+            deliver(message);
+            runCycle();
+        }
+    }
+
     CFakeClock clock_;
     TCanRxQueue rxQueue_;
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SEngineUnitStatus> status_;
-    CEngineManager manager_{clock_, dispatcher_, status_};
+    CStatusEntry<SUnitFaults> faults_;
+    CEngineManager manager_{clock_, dispatcher_, status_, faults_};
     CE2eSender sender_{SEngineStatus::kId};
 };
 
@@ -148,7 +164,7 @@ TEST_F(CEngineManagerTest, EverythingIsUnknownWhenTheUnitIsSilent) {
 
 // SW_ENG_001
 TEST_F(CEngineManagerTest, StatusIsKnownAgainWhenTheUnitReportsAgain) {
-    clock_.advance(70ms);
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
     ASSERT_TRUE(status_.value().unitSilent);
 
@@ -221,4 +237,51 @@ TEST_F(CEngineManagerTest, DoesNotAllocateWhileRunningACycle) {
 
     EXPECT_EQ(after - before, 0U);
     EXPECT_EQ(status_.value().state, EEngineState::kRunning);
+}
+
+// SW_ENG_003
+TEST_F(CEngineManagerTest, ASilentEngineUnitIsACriticalFault) {
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
+    runCycle();
+    clock_.advance(60ms);
+    runCycle();
+
+    EXPECT_TRUE(faults_.value().silenceFaultActive);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+}
+
+// SW_ENG_004
+TEST_F(CEngineManagerTest, AReportedEngineFaultIsACriticalFault) {
+    runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kFault, 800.0F, 90.0F));
+
+    EXPECT_EQ(faults_.value().activeFaults, 1U << CEngineManager::kEngineFaultReported);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+}
+
+// SW_ENG_005
+TEST_F(CEngineManagerTest, CoolantAbove110DegCIsADegradedFault) {
+    runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kRunning, 2000.0F, 111.0F));
+
+    EXPECT_EQ(faults_.value().activeFaults, 1U << CEngineManager::kCoolantTempHigh);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+}
+
+// SW_ENG_005
+TEST_F(CEngineManagerTest, CoolantAt110DegCIsNotAFault) {
+    runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kRunning, 2000.0F, 110.0F));
+
+    EXPECT_EQ(faults_.value().activeFaults, 0U);
+}
+
+// SW_ENG_004
+TEST_F(CEngineManagerTest, AFaultInTheLastMessageOfASilentUnitIsNotAFaultCondition) {
+    deliver(engineStatus(cvc::comm::EEngineState::kFault, 800.0F, 90.0F));
+    runCycle();
+    clock_.advance(70ms);
+    runCycle();
+    clock_.advance(60ms);
+    runCycle();
+
+    EXPECT_EQ(faults_.value().activeFaults, 0U);  // The silence fault covers it.
+    EXPECT_TRUE(faults_.value().silenceFaultActive);
 }

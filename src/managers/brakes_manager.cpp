@@ -1,13 +1,17 @@
 #include "managers/brakes_manager.hpp"
 
+#include <cstddef>
+
 namespace cvc::managers {
 
 using shared_buffer::EBrakePedal;
 using shared_buffer::SBrakeUnitStatus;
 
 CBrakesManager::CBrakesManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                               shared_buffer::CStatusEntry<SBrakeUnitStatus>& status) noexcept
-    : CManagerBase(clock, dispatcher, comm::SBrakeStatus::kId), status_(status) {}
+                               shared_buffer::CStatusEntry<SBrakeUnitStatus>& status,
+                               shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept
+    : CManagerBase(clock, dispatcher, comm::SBrakeStatus::kId, faults, kSilenceSeverity, kFaultSeverities),
+      status_(status) {}
 
 bool CBrakesManager::onInit() noexcept {
     latest_ = comm::SBrakeStatus{};
@@ -29,6 +33,17 @@ void CBrakesManager::onCycle() noexcept {
         status.pedal = latest_.brakePedalPressed ? EBrakePedal::kPressed : EBrakePedal::kReleased;
     }
     status_.publish(status);
+}
+
+// Only a message from a unit that is reporting counts: a silent unit is the silence fault instead (SW_BRK_003).
+bool CBrakesManager::isFaultConditionPresent(std::size_t fault) const noexcept {
+    const bool reporting = hasMessage_ && !isUnitSilent();
+    switch (fault) {
+        case kAbsFault:
+            return reporting && latest_.absFault;
+        default:
+            return false;
+    }
 }
 
 }  // namespace cvc::managers

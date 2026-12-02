@@ -1,19 +1,31 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
+
 #include "comm/can_rx_dispatcher.hpp"
 #include "comm/message_codec.hpp"
 #include "core/clock.hpp"
+#include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
 #include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::managers {
 
-// Receives BRAKE_STATUS and publishes the brake unit's status for the other managers.
+// Receives BRAKE_STATUS, publishes the brake unit's status for the other managers, and monitors the
+// brake unit's faults.
 class CBrakesManager final : public CManagerBase {
 public:
+    // The fault table: fault i is bit i of SUnitFaults::activeFaults, with severity kFaultSeverities[i].
+    static constexpr std::size_t kAbsFault = 0U;  // [SW_BRK_004]
+    static constexpr std::array<faults::EFaultSeverity, 1U> kFaultSeverities{faults::EFaultSeverity::kDegraded};
+    static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kCritical;  // [SW_BRK_003]
+
     CBrakesManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                   shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& status) noexcept;
+                   shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& status,
+                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept;
 
     CBrakesManager(const CBrakesManager&) = delete;
     CBrakesManager& operator=(const CBrakesManager&) = delete;
@@ -29,6 +41,10 @@ private:
 
     // [SW_BRK_001] [SW_BRK_002]
     void onCycle() noexcept override;
+
+    // [SW_BRK_004]
+    [[nodiscard]]
+    bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 
     shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& status_;
     comm::SBrakeStatus latest_{};

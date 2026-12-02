@@ -1,19 +1,34 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
+
 #include "comm/can_rx_dispatcher.hpp"
 #include "comm/message_codec.hpp"
 #include "core/clock.hpp"
+#include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/engine_unit_status.hpp"
 #include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::managers {
 
-// Receives ENGINE_STATUS and publishes the engine unit's status for the other managers.
+// Receives ENGINE_STATUS, publishes the engine unit's status for the other managers, and monitors the
+// engine's faults.
 class CEngineManager final : public CManagerBase {
 public:
+    // The fault table: fault i is bit i of SUnitFaults::activeFaults, with severity kFaultSeverities[i].
+    static constexpr std::size_t kEngineFaultReported = 0U;  // [SW_ENG_004]
+    static constexpr std::size_t kCoolantTempHigh = 1U;      // [SW_ENG_005]
+    static constexpr std::array<faults::EFaultSeverity, 2U> kFaultSeverities{faults::EFaultSeverity::kCritical,
+                                                                             faults::EFaultSeverity::kDegraded};
+    static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kCritical;  // [SW_ENG_003]
+    static constexpr float kCoolantTempHighDegC = 110.0F;                                          // [SW_ENG_005]
+
     CEngineManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                   shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& status) noexcept;
+                   shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& status,
+                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept;
 
     CEngineManager(const CEngineManager&) = delete;
     CEngineManager& operator=(const CEngineManager&) = delete;
@@ -30,7 +45,12 @@ private:
     // [SW_ENG_001] [SW_ENG_002]
     void onCycle() noexcept override;
 
+    // [SW_ENG_004] [SW_ENG_005]
+    [[nodiscard]]
+    bool isFaultConditionPresent(std::size_t fault) const noexcept override;
+
     shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& status_;
+    shared_buffer::SEngineUnitStatus current_{};  // Published in this cycle; the fault conditions read it.
     comm::SEngineStatus latest_{};
     bool hasMessage_ = false;
 };

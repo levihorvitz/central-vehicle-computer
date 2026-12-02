@@ -1,5 +1,7 @@
 #include "managers/lighting_manager.hpp"
 
+#include <cstddef>
+
 #include "comm/can_frame.hpp"
 #include "comm/message_codec.hpp"
 
@@ -10,8 +12,9 @@ using shared_buffer::SBrakeUnitStatus;
 
 CLightingManager::CLightingManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
                                    const shared_buffer::CStatusEntry<SBrakeUnitStatus>& brakeUnit, comm::ICanBus& bus,
-                                   comm::CInterfaceStatus& interfaceStatus) noexcept
-    : CManagerBase(clock, dispatcher, comm::SLightStatus::kId),
+                                   comm::CInterfaceStatus& interfaceStatus,
+                                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept
+    : CManagerBase(clock, dispatcher, comm::SLightStatus::kId, faults, kSilenceSeverity, kFaultSeverities),
       brakeUnit_(brakeUnit),
       bus_(bus),
       interfaceStatus_(interfaceStatus),
@@ -24,12 +27,14 @@ std::uint64_t CLightingManager::failedSends() const noexcept {
 bool CLightingManager::onInit() noexcept {
     commandE2e_ = comm::CE2eSender(comm::SLightCommand::kId);
     failedSends_ = 0U;
+    latest_ = comm::SLightStatus{};
+    hasMessage_ = false;
     return true;
 }
 
-void CLightingManager::onMessage(const comm::TPayload& /*payload*/) noexcept {
-    // The content (lights on, bulb fault) is used by the fault handling, which comes later.
-    // Until then the lighting unit is monitored for silence and E2E by the base only.
+void CLightingManager::onMessage(const comm::TPayload& payload) noexcept {
+    comm::decode(payload, latest_);
+    hasMessage_ = true;
 }
 
 void CLightingManager::onCycle() noexcept {
@@ -67,6 +72,17 @@ void CLightingManager::sendCommand(bool brakeLightsOn) noexcept {
             break;
     }
     ++failedSends_;
+}
+
+// Only a message from a unit that is reporting counts: a silent unit is the silence fault instead (SW_LGT_006).
+bool CLightingManager::isFaultConditionPresent(std::size_t fault) const noexcept {
+    const bool reporting = hasMessage_ && !isUnitSilent();
+    switch (fault) {
+        case kBrakeLightBulbFault:
+            return reporting && latest_.brakeLightBulbFault;
+        default:
+            return false;
+    }
 }
 
 }  // namespace cvc::managers

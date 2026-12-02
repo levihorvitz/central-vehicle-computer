@@ -53,6 +53,7 @@ private:
     SLatest<comm::SBrakeStatus> brakeStatus_;
     SLatest<comm::SLightCommand> lightCommand_;
     SLatest<comm::SLightStatus> lightStatus_;
+    SLatest<comm::SVehicleState> vehicleState_;
 };
 
 }  // namespace cvc::dashboard

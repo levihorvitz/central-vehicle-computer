@@ -44,8 +44,8 @@ This document states the software requirements of the engine manager. It is buil
 base (sw_manager_base.sdoc), which takes the ENGINE_STATUS message, checks it and detects a silent
 engine unit; this document states only what is particular to the engine.
 
-This version publishes the engine unit's status for the other managers. Engine faults, such as a
-high coolant temperature or the engine reporting a fault, are stated later with the fault handling.
+It publishes the engine unit's status for the other managers, and states the engine unit's faults,
+which the manager base checks and publishes (SW_MGR_009, SW_MGR_010).
 
 Each requirement links to the system requirements it serves with a Parent relation.
 Requirements tagged "derived" have no system-level parent: they come from design decisions
@@ -74,3 +74,45 @@ TITLE: No allocation while running
 STATEMENT: Running a cycle of the engine manager shall not allocate memory.
 RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005).
 VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_ENG_003
+STATUS: Approved
+TAGS: engine_manager
+TITLE: Silent engine unit
+STATEMENT: The fault of a silent engine unit (SW_MGR_009) shall have the severity Critical.
+RATIONALE: Without the engine status the system cannot see the state of the engine, a safety-relevant unit.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_ENG_004
+STATUS: Approved
+TAGS: engine_manager
+TITLE: Engine fault reported
+STATEMENT: The engine manager shall have a fault of severity Critical whose condition is that the engine state in the published engine unit status (SW_ENG_001) is Fault.
+RATIONALE: The engine reports a fault of its own. The published status is unknown while the unit is silent, so a fault reported in the last message before the unit fell silent is not kept; the silence fault covers that time.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_001
+
+[REQUIREMENT]
+UID: SW_ENG_005
+STATUS: Approved
+TAGS: engine_manager
+TITLE: Coolant temperature high
+STATEMENT: The engine manager shall have a fault of severity Degraded whose condition is that the coolant temperature in the published engine unit status is above 110 degC.
+RATIONALE: Design value: a warm engine runs at about 90 degC. Above 110 degC the engine is overheating and should be driven with care, but is not yet failing.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_001

@@ -14,8 +14,21 @@ constexpr std::uint8_t kProtectedFrameDlc = static_cast<std::uint8_t>(comm::kCrc
 
 }  // namespace
 
-CManagerBase::CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId) noexcept
-    : clock_(clock), dispatcher_(dispatcher), statusId_(statusId), e2e_(statusId) {}
+CManagerBase::CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
+                           shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults,
+                           faults::EFaultSeverity silenceSeverity, const faults::EFaultSeverity* unitFaultSeverities,
+                           std::size_t unitFaultCount) noexcept
+    : clock_(clock),
+      dispatcher_(dispatcher),
+      statusId_(statusId),
+      e2e_(statusId),
+      faults_(faults),
+      silenceSeverity_(silenceSeverity),
+      unitFaultCount_(unitFaultCount) {
+    for (std::size_t i = 0U; i < unitFaultCount; ++i) {
+        unitFaultSeverities_[i] = unitFaultSeverities[i];
+    }
+}
 
 bool CManagerBase::init() noexcept {
     initialized_ = false;
@@ -38,6 +51,11 @@ bool CManagerBase::init() noexcept {
     corrupted_ = 0U;
     repeated_ = 0U;
     lost_ = 0U;
+    // A Critical fault latches until the manager is initialised again (SW_FLT_004, SW_MGR_007).
+    silenceFault_.reset(silenceSeverity_ == faults::EFaultSeverity::kCritical);
+    for (std::size_t i = 0U; i < unitFaultCount_; ++i) {
+        unitFaults_[i].reset(unitFaultSeverities_[i] == faults::EFaultSeverity::kCritical);
+    }
 
     if (!onInit()) {
         return false;
@@ -54,10 +72,12 @@ void CManagerBase::step() noexcept {
         handleFrame(received);
     }
 
-    const core::TTimePoint reference = hasAcceptedMessage_ ? lastAcceptedTime_ : initTime_;
-    unitSilent_ = clock_.now() - reference >= app::kUnitSilenceTime;
+    // A unit that has not reported since init() has the start-up time for its first message (SW_MGR_005).
+    unitSilent_ = hasAcceptedMessage_ ? clock_.now() - lastAcceptedTime_ >= app::kUnitSilenceTime
+                                      : clock_.now() - initTime_ >= app::kUnitStartupTime;
 
     onCycle();
+    updateFaults();
 }
 
 bool CManagerBase::isUnitSilent() const noexcept {
@@ -74,6 +94,31 @@ std::uint64_t CManagerBase::repeatedMessages() const noexcept {
 
 std::uint64_t CManagerBase::lostMessages() const noexcept {
     return lost_;
+}
+
+void CManagerBase::updateFaults() noexcept {
+    const core::TTimePoint now = clock_.now();
+    shared_buffer::SUnitFaults published;
+
+    const auto addActive = [&published](faults::EFaultSeverity severity) noexcept {
+        if (!published.highestSeverity.has_value() || severity > *published.highestSeverity) {
+            published.highestSeverity = severity;
+        }
+    };
+
+    silenceFault_.update(unitSilent_, now);
+    if (silenceFault_.isActive()) {
+        published.silenceFaultActive = true;
+        addActive(silenceSeverity_);
+    }
+    for (std::size_t i = 0U; i < unitFaultCount_; ++i) {
+        unitFaults_[i].update(isFaultConditionPresent(i), now);
+        if (unitFaults_[i].isActive()) {
+            published.activeFaults |= std::uint32_t{1U} << i;
+            addActive(unitFaultSeverities_[i]);
+        }
+    }
+    faults_.publish(published);
 }
 
 void CManagerBase::handleFrame(const comm::SReceivedFrame& received) noexcept {
