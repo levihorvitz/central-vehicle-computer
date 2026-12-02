@@ -58,7 +58,7 @@ rather than from a system requirement, and their rationale explains why they exi
 
 [REQUIREMENT]
 UID: SW_CANRX_001
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: Receive thread
 STATEMENT: The receive thread shall put every frame the bus component delivers into the receive queue, together with the timestamp the bus component gave it.
@@ -74,7 +74,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_002
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: Order and content
 STATEMENT: The receive queue shall deliver frames to the logic thread in the order in which they were put in, each with its identifier, DLC, data and timestamp unchanged.
@@ -88,7 +88,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_003
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: Queue capacity
 STATEMENT: The receive queue shall hold at least 426 frames.
@@ -102,7 +102,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_004
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: Full queue
 STATEMENT: When the receive queue is full, the receive thread shall discard the new frame, leave the frames already in the queue unchanged, and add one to a count of discarded frames. The logic thread shall be able to read this count at any time, separately from the bus component's count of dropped frames.
@@ -114,7 +114,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_005
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: Frames per cycle
 STATEMENT: In each cycle, the logic thread shall take all waiting frames from the receive queue, up to 256 frames. Frames beyond the limit shall stay in the queue for the next cycle.
@@ -130,7 +130,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_006
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: No waiting between threads
 STATEMENT: Putting a frame into the receive queue and taking a frame out of it shall never wait for the other thread.
@@ -144,7 +144,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_007
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx, derived
 TITLE: No allocation while running
 STATEMENT: Once the receive thread has started, neither the receive thread nor the receive queue shall allocate memory.
@@ -153,7 +153,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CANRX_008
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx, derived
 TITLE: Start and stop
 STATEMENT: The receive thread shall start receiving when started. Starting a receive thread that is already running shall report failure without side effects. When asked to stop, the receive thread shall stop receiving and finish within 100 ms. Asking a receive thread that is not running to stop shall have no effect.
@@ -162,7 +162,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CANRX_009
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: Interface status
 STATEMENT: The communication layer shall keep an interface status, Available or Lost, that the logic thread can read at any time without waiting.
@@ -174,7 +174,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_010
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: Interface lost while receiving
 STATEMENT: When the bus component reports that the interface was lost while receiving, the receive thread shall set the interface status to Lost and stop receiving.
@@ -186,7 +186,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_011
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: Interface lost while sending
 STATEMENT: When the bus component reports that the interface was lost while sending, the logic thread shall set the interface status to Lost.
@@ -198,7 +198,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_012
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx, derived
 TITLE: Lost status is kept
 STATEMENT: Once the interface status is Lost, it shall stay Lost until the system restarts.
@@ -207,7 +207,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CANRX_013
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: Dispatch by identifier
 STATEMENT: In each cycle, the receive dispatcher shall put every frame it takes from the receive queue (SW_CANRX_005) whose identifier is registered into the identifier queue of that identifier, in the order taken, with its identifier, DLC, data and timestamp unchanged. Frames shall stay in an identifier queue until the component that registered the identifier takes them out.
@@ -223,7 +223,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_014
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: Dispatch before managers
 STATEMENT: In each cycle, the receive dispatcher shall finish dispatching before any manager runs.
@@ -239,7 +239,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_015
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx, derived
 TITLE: Identifier registration
 STATEMENT: Before dispatching starts, a component shall be able to register an identifier with the receive dispatcher. Registration shall report failure without side effects for an identifier that is already registered, for an identifier above 0x7FF, when 32 identifiers are already registered, or after dispatching has started.
@@ -248,7 +248,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CANRX_016
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: Identifier queue capacity
 STATEMENT: Each identifier queue shall hold at least 4 frames.
@@ -260,7 +260,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_017
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx
 TITLE: Full identifier queue
 STATEMENT: When an identifier queue is full, the receive dispatcher shall discard the new frame, leave the frames already in the queue unchanged, and add one to that identifier's count of discarded frames. The logic thread shall be able to read this count at any time.
@@ -272,7 +272,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CANRX_018
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx, derived
 TITLE: Unregistered identifier
 STATEMENT: The receive dispatcher shall discard a frame whose identifier is not registered and add one to a count of unregistered frames. The logic thread shall be able to read this count at any time.
@@ -281,7 +281,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CANRX_019
-STATUS: Draft
+STATUS: Approved
 TAGS: can_rx, derived
 TITLE: No allocation while dispatching
 STATEMENT: Once dispatching has started, neither the receive dispatcher nor the identifier queues shall allocate memory.
