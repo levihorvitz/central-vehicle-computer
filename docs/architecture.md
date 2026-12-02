@@ -51,9 +51,9 @@ flowchart TB
 | --- | --- | --- |
 | Cyclic scheduler | Runs every task at 50 Hz in a fixed order; measures its own timing; signals liveness | `docs/requirements/sw_scheduler.sdoc` |
 | Clock | Provides the current time and sleeps until a deadline; a fake clock is injected in tests | via the scheduler |
-| Bus interface | Abstracts the CAN bus: `vcan0`, `can0`, or an in-memory bus in unit tests | planned |
-| I/O threads and queues | Read frames from the bus and hand them to the logic thread without blocking it | planned |
-| Message codec | Encodes and decodes messages as defined in the DBC file; adds and checks E2E protection | planned |
+| Bus interface | Abstracts the CAN bus: `vcan0`, `can0`, or an in-memory bus in unit tests | `docs/requirements/sw_can_bus.sdoc`, [design](design/communication.md) |
+| I/O threads and queues | Read frames from the bus and hand them to the logic thread without blocking it | `docs/requirements/sw_can_rx.sdoc`, [design](design/communication.md) |
+| Message codec and E2E | Encodes and decodes messages as defined in the DBC file; adds and checks E2E protection | `docs/requirements/sw_codec.sdoc`, `docs/requirements/sw_e2e.sdoc`, [design](design/communication.md) |
 | Shared buffer | Holds the latest status of every unit, and the events and commands between managers | `docs/requirements/sw_shared_buffer.sdoc` (status entries; event entries planned) |
 | Manager base | Common logic every manager runs each cycle: read messages, liveness, E2E, change detection, fault handling, write status | `docs/requirements/sw_manager_base.sdoc` (messages, E2E, silence; fault handling planned) |
 | Unit managers | One per vehicle unit; implement only what is unique to that unit | `docs/requirements/sw_brakes_manager.sdoc`, `docs/requirements/sw_lighting_manager.sdoc` (other units planned) |
@@ -66,7 +66,7 @@ flowchart TB
 
 **Threads.** Dedicated I/O threads read the bus and push received frames into queues. All logic runs in one thread, the cyclic loop, which reads those queues without blocking. Inside the logic thread no locks are needed, and the order of execution is the same in every cycle. See [ADR 0001](adr/0001-cyclic-executive-single-logic-thread.md).
 
-**One cycle (every 20 ms).** The loop calls `step()` on every manager in this order:
+**One cycle (every 20 ms).** First the receive dispatcher hands the frames received since the last cycle to the managers that registered their identifiers ([communication design](design/communication.md)). Then the loop calls `step()` on every manager in this order:
 
 1. Reporting managers: Engine, Brakes and ABS, Battery, Doors.
 2. Vehicle manager.
@@ -80,10 +80,10 @@ With this order, a reaction happens in the same cycle as its cause. Each manager
 
 | Interface | Between | Defined in |
 | --- | --- | --- |
-| CAN messages (ICD) | Vehicle units, central computer, dashboard | DBC file (planned) |
+| CAN messages (ICD) | Vehicle units, central computer, dashboard | `icd/central_vehicle_computer.dbc`, [ICD rules](icd/README.md) |
 | `ITask` | Scheduler and every manager | scheduler detailed design |
 | `IClock` | Scheduler and the system or fake clock | scheduler detailed design |
-| Bus interface | I/O threads and `vcan0` / `can0` / in-memory bus | planned |
+| Bus interface | I/O threads and `vcan0` / `can0` / in-memory bus | [communication design](design/communication.md) |
 | Shared buffer | All managers | shared buffer detailed design |
 | WebSocket stream | Central computer and web dashboard | planned |
 | Fault injection | Test scenarios and dashboard buttons, and the simulated car | planned |
