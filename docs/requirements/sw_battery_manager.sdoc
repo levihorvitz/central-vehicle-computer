@@ -1,0 +1,118 @@
+[DOCUMENT]
+TITLE: Software Requirements - Battery Manager
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the battery manager, the reporting manager of the
+battery unit (ADR 0002). It receives BATTERY_STATUS, publishes the battery voltage, and monitors the
+battery's faults.
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_BAT_001
+STATUS: Approved
+TAGS: battery_manager
+TITLE: Battery status
+STATEMENT: The battery manager shall publish, every cycle, the battery voltage of the last accepted BATTERY_STATUS message, or that it is unknown: no message accepted since initialisation, the battery unit silent, or a value outside the range of the ICD.
+RATIONALE: The other managers read the battery through the shared buffer (ADR 0003); the air conditioning manager sheds its load on a low battery.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_001
+
+[REQUIREMENT]
+UID: SW_BAT_002
+STATUS: Approved
+TAGS: battery_manager
+TITLE: Battery unit silent
+STATEMENT: The battery manager shall give the unit-silent fault (SW_MGR_009) the severity Warning.
+RATIONALE: The car drives without battery monitoring; the driver is told.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_BAT_003
+STATUS: Approved
+TAGS: battery_manager
+TITLE: Voltage low
+STATEMENT: The battery manager shall have a fault of severity Warning whose condition is a known voltage below 11.8 V.
+RATIONALE: Design value: a 12 V lead-acid battery at rest below about 11.8 V is well discharged, and the car may not start again. The car still drives, so it is a Warning.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_001
+
+[REQUIREMENT]
+UID: SW_BAT_004
+STATUS: Approved
+TAGS: battery_manager
+TITLE: Voltage high
+STATEMENT: The battery manager shall have a fault of severity Degraded whose condition is a known voltage above 15.0 V.
+RATIONALE: Design value: a charging system works at about 13.5 to 14.7 V; above 15 V the regulator has failed and overcharging damages the battery and the electronics, so the vehicle goes to Limited.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_001
+
+[REQUIREMENT]
+UID: SW_BAT_005
+STATUS: Approved
+TAGS: battery_manager
+TITLE: Self-test
+STATEMENT: The battery manager shall pass on the self-test status of each accepted BATTERY_STATUS message to the manager base (SW_MGR_011, SW_MGR_013); a value that the codec reports as invalid shall be passed as Failed.
+RATIONALE: The battery unit reports its self-test in its status message, as every unit does (ADR 0012).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_BOOT_001
+- TYPE: Parent
+  VALUE: SYS_DIAG_003

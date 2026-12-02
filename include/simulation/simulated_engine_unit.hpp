@@ -6,12 +6,14 @@
 #include "comm/e2e_sender.hpp"
 #include "comm/message_codec.hpp"
 #include "core/task.hpp"
-#include "simulation/simulated_power_on_bit.hpp"
+#include "simulation/simulated_bit_listener.hpp"
+#include "simulation/simulated_self_test.hpp"
 
 namespace cvc::simulation {
 
 // The engine unit of the simulated car: sends ENGINE_STATUS, E2E-protected, once per step, with the
-// values last set. Sending can be stopped to show how the central computer handles a silent unit.
+// values last set. Sending can be stopped to show how the central computer handles a silent unit. Runs its
+// self-test again when BIT_REQUEST names it.
 class CSimulatedEngineUnit final : public core::ITask {
 public:
     explicit CSimulatedEngineUnit(comm::ICanBus& bus) noexcept;
@@ -47,11 +49,11 @@ public:
     [[nodiscard]]
     std::uint64_t failedSends() const noexcept;
 
-    // Makes the power-on self-test report Failed once it has run, to show the central computer's reaction.
-    void setPowerOnBitFailing(bool failing) noexcept;
+    // Makes every self-test report Failed once it has run, to show the central computer's reaction.
+    void setSelfTestFailing(bool failing) noexcept;
 
     [[nodiscard]]
-    bool isPowerOnBitFailing() const noexcept;
+    bool isSelfTestFailing() const noexcept;
 
     void step() noexcept override;
 
@@ -65,7 +67,8 @@ private:
     float coolantTempDegC_ = kAmbientTempDegC;
     bool sending_ = true;
     std::uint64_t failedSends_ = 0U;
-    CSimulatedPowerOnBit powerOnBit_;
+    CSimulatedSelfTest selfTest_;
+    CSimulatedBitListener bitListener_{comm::EBitTarget::kEngine};
 };
 
 }  // namespace cvc::simulation

@@ -17,7 +17,10 @@ template <typename TMessage>
 class CMessageSender final {
 public:
     CMessageSender(ICanBus& bus, CInterfaceStatus& interfaceStatus) noexcept
-        : bus_(bus), interfaceStatus_(interfaceStatus), e2e_(TMessage::kId) {}
+        : bus_(bus), interfaceStatus_(&interfaceStatus), e2e_(TMessage::kId) {}
+
+    // Without an interface status, for a sender outside the central computer (a simulated unit).
+    explicit CMessageSender(ICanBus& bus) noexcept : bus_(bus), e2e_(TMessage::kId) {}
 
     // Restarts the alive counter and the count of failed sends (ADR 0009).
     void reset() noexcept {
@@ -39,7 +42,9 @@ public:
             case ESendResult::kAccepted:
                 return;
             case ESendResult::kInterfaceLost:
-                interfaceStatus_.markLost();
+                if (interfaceStatus_ != nullptr) {
+                    interfaceStatus_->markLost();
+                }
                 break;
             case ESendResult::kNotOpen:
             case ESendResult::kInvalidFrame:
@@ -57,7 +62,7 @@ public:
 
 private:
     ICanBus& bus_;
-    CInterfaceStatus& interfaceStatus_;
+    CInterfaceStatus* interfaceStatus_ = nullptr;
     CE2eSender e2e_;
     std::uint64_t failedSends_ = 0U;
 };

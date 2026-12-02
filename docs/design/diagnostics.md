@@ -14,10 +14,11 @@ Requirements: `docs/requirements/sw_diagnostics.sdoc`, `SW_MGR_012`, `SW_HLT_006
 | `include/diagnostics/dtc_sink.hpp`, `dtc_writer.hpp` | `IDtcSink`; `CDtcWriter`, the writer thread |
 | `include/diagnostics/wall_clock.hpp`, `system_wall_clock.hpp` | `IWallClock` (UTC milliseconds); `CSystemWallClock` |
 | `include/diagnostics/iso_tp.hpp` | ISO 15765-2 frame types and helpers |
-| `include/diagnostics/diagnostic_server.hpp` | `CDiagnosticServer`: services 03 and 04 on `0x7E5`/`0x7ED` |
+| `include/diagnostics/diagnostic_server.hpp` | `CDiagnosticServer`: services 03, 04 and 31 on `0x7E5`/`0x7ED` |
+| `include/diagnostics/initiated_bit.hpp`, `initiated_bit_runner.hpp` | `IInitiatedBit`; `CInitiatedBitRunner`, which runs a unit's self-test through BIT_REQUEST (ADR 0016) |
 | `include/diagnostics/diagnostic_client.hpp` | `CDiagnosticClient`, the tester side, for `diagnostic_tool` |
 | `include/faults/fault_clearable.hpp` | `IFaultClearable`, implemented by `CManagerBase` and `CHealthMonitor` |
-| `apps/diagnostic_tool/main.cpp` | `diagnostic_tool read|clear [interface]` |
+| `apps/diagnostic_tool/main.cpp` | `diagnostic_tool read|clear [interface]`, `diagnostic_tool selftest <unit> [interface]` |
 
 Sources in `src/diagnostics/`, library `cvc_diagnostics`, namespace `cvc::diagnostics`.
 
@@ -37,11 +38,11 @@ flowchart LR
 
 ## Cycle order
 
-`main` registers: dispatcher, **diagnostic server**, health monitor, engine, brakes, vehicle state, lighting, **DTC recorder**. The server runs first, so a clear (service 04) makes the faults inactive before the managers publish them in that cycle. The recorder runs last, so it sees every fault published in the cycle.
+`main` registers: dispatcher, **diagnostic server**, health monitor, engine, brakes, battery, doors, vehicle state, lighting, air conditioning, dashboard, **initiated self-test runner**, **DTC recorder**. The server runs first, so a clear (service 04) makes the faults inactive before the managers publish them in that cycle. The runner and the recorder run last, so they see every fault and self-test status published in the cycle; the server sends a self-test result the cycle after the runner has it.
 
 ## Storing DTCs
 
-Each unit is added to the recorder with an `SUnitDtcs`: the DTC of its silence fault, of its power-on BIT fault, and of each bit of its fault table (`kNoDtc` for none). Each cycle the recorder compares each unit's `SUnitFaults` with the previous cycle's; every fault that went from inactive to active stores its DTC with `IWallClock::nowUtcMs()` (`SW_DIAG_002`). The store keeps one record per code (first time, last time, count); when full, new codes are counted and dropped (`SW_DIAG_003`).
+Each unit is added to the recorder with an `SUnitDtcs`: the DTC of its silence fault, of its self-test fault, and of each bit of its fault table (`kNoDtc` for none). Each cycle the recorder compares each unit's `SUnitFaults` with the previous cycle's; every fault that went from inactive to active stores its DTC with `IWallClock::nowUtcMs()` (`SW_DIAG_002`). The store keeps one record per code (first time, last time, count); when full, new codes are counted and dropped (`SW_DIAG_003`).
 
 When the store's version differs from the last one the writer accepted, the recorder offers a copy (`SW_DIAG_004`). `offer()` only `try_lock`s, so the logic thread never waits; a refused offer is repeated in the next cycle (`SW_DIAG_010`).
 
@@ -64,13 +65,45 @@ The server is an ISO-TP state machine with three states: idle, waiting for flow 
 | --- | --- |
 | `01 03` | `43 <n> <DTC 1 high> <DTC 1 low> ...`; single frame up to 2 DTCs, else first frame + consecutive frames (`SW_DIAG_006`, `SW_DIAG_008`) |
 | `01 04` | clears the store, calls `clearFaults()` on every component added with `addClearable()`, answers `44` (`SW_DIAG_007`) |
+| `04 31 01 02 0n` | starts the self-test of unit n of BitTarget (1 engine to 6 air conditioning), answers `7F 31 78` at once, then `71 01 02 0n <status>` when it ends: `00` passed, `01` failed, `02` no response (`SW_DIAG_011`) |
+| `31` refused | `7F 31 13` wrong length, `7F 31 12` sub-function not `01`, `7F 31 31` no such unit, `7F 31 21` a self-test is running (`SW_DIAG_012`) |
 | other service | `7F <service> 11` (`SW_DIAG_009`) |
 
 For a long response the server sends the first frame and waits up to 1 s for flow control: CTS sets the block size and STmin, WAIT restarts the timer, OVERFLOW or a timeout abandons the response. Consecutive frames go out at most 8 per cycle, or 1 per cycle when STmin is not 0, so the server never waits in the cycle (`SW_DIAG_010`). A request that arrives while a response is in progress is ignored.
 
+## Initiated self-test
+
+`CInitiatedBitRunner` (ADR 0016) holds the published faults of each unit that can be tested; `SUnitFaults::bitStatus` carries the self-test status of the unit's last accepted message (`SW_MGR_013`).
+
+```mermaid
+sequenceDiagram
+    participant T as diagnostic_tool
+    participant S as CDiagnosticServer
+    participant R as CInitiatedBitRunner
+    participant U as Unit
+    T->>S: 31 01 02 02 (brakes)
+    S->>R: start(kBrakes)
+    S-->>T: 7F 31 78 (pending)
+    loop every cycle until Running
+        R->>U: BIT_REQUEST BitTarget = Brakes
+    end
+    U-->>R: BRAKE_STATUS BrakeBitStatus Running (200 ms)
+    R->>U: BIT_REQUEST BitTarget = None
+    U-->>R: BRAKE_STATUS BrakeBitStatus Passed
+    S->>R: takeResult() = Passed
+    S-->>T: 71 01 02 02 00
+```
+
+- **Phases:** Idle, Requested (BIT_REQUEST names the unit), Running (the unit reported Running), Done (the result waits for the server). `start()` is refused as busy in Requested and Running, and as unknown for a unit not added.
+- **Result:** the first status after Running that is not Running. The status before Running is from an earlier self-test, so it never counts (`SW_IBIT_002`).
+- **No response:** no Running, or no end, within 900 ms of `start()`, or a silent unit (its last status is not trusted) (`SW_IBIT_003`). With the server's cycle and the bus, the tool has its answer within 1 s (`SYS_DIAG_003`).
+- **Server:** it takes a waiting result before it reads new requests, so a new request cannot take the result of the pending one; while a self-test is pending it answers a new service 31 request with busy itself. The final response waits while another response (a long 03 answer) is being sent.
+- **Client:** after `7F <service> 78` it keeps waiting for the final response, up to 5 s (P2*, ISO 14229-2).
+- **Units:** a unit restarts its self-test when BIT_REQUEST first names it (`CSimulatedBitListener`); a failed result raises the unit's self-test fault, as at power-on (`SW_MGR_011`).
+
 ## Clearing faults
 
-`clearFaults()` resets every `CFaultDebouncer` of the component, latched Critical faults included (`SW_MGR_012`, `SW_HLT_006`); the power-on BIT result is kept. A condition still present confirms its fault again after 60 ms, and its DTC is stored again.
+`clearFaults()` resets every `CFaultDebouncer` of the component, latched Critical faults included (`SW_MGR_012`, `SW_HLT_006`); the self-test status is kept. A condition still present confirms its fault again after 60 ms, and its DTC is stored again.
 
 ## Requirement coverage
 
@@ -86,5 +119,13 @@ For a long response the server sends the first frame and waits up to 1 s for flo
 | `SW_DIAG_008` Long responses | `CDiagnosticServer::startResponse()`, `handleFlowControl()`, `sendConsecutiveFrames()` |
 | `SW_DIAG_009` Unsupported request | `CDiagnosticServer::handleRequest()` |
 | `SW_DIAG_010` No waiting in the cycle | `CDtcWriter::offer()`, `CDiagnosticServer::sendConsecutiveFrames()` |
+| `SW_DIAG_011` Self-test on request | `CDiagnosticServer::handleRoutineControl()`, `answerSelfTest()`; `CDiagnosticClient` (response pending) |
+| `SW_DIAG_012` Self-test request refused | `CDiagnosticServer::handleRoutineControl()` |
+| `SW_IBIT_001` Request | `CInitiatedBitRunner::start()`, `step()` |
+| `SW_IBIT_002` Result | `CInitiatedBitRunner::step()`, `takeResult()` |
+| `SW_IBIT_003` No response | `CInitiatedBitRunner::step()`, `bitStatus()`, `kTimeout` |
+| `SW_IBIT_004` Sending without allocation | `comm::CMessageSender`, `failedSends()` |
+| `SW_IBIT_005` Units | `CInitiatedBitRunner::addUnit()` |
+| `SW_MGR_013` Self-test status published | `CManagerBase::step()` |
 | `SW_MGR_012` Clearing faults | `CManagerBase::clearFaults()` |
 | `SW_HLT_006` Clearing faults | `CHealthMonitor::clearFaults()` |

@@ -32,6 +32,7 @@ protected:
         SBrakeStatus message;
         message.brakePedalPressed = pressed;
         message.brakePressureBar = pressed ? 40.0F : 0.0F;
+        message.vehicleSpeedKmh = 0.0F;
         message.brakeBitStatus = cvc::comm::EBrakeBitStatus::kPassed;
         return message;
     }

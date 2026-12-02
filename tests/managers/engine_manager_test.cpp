@@ -292,7 +292,7 @@ TEST_F(CEngineManagerTest, AFaultInTheLastMessageOfASilentUnitIsNotAFaultConditi
 TEST_F(CEngineManagerTest, AFailedPowerOnBitIsACriticalFault) {
     runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kOff, 0.0F, 20.0F, cvc::comm::EEngineBitStatus::kFailed));
 
-    EXPECT_TRUE(faults_.value().powerOnBitFaultActive);
+    EXPECT_TRUE(faults_.value().selfTestFaultActive);
     EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
 }
 

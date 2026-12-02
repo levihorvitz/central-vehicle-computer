@@ -38,6 +38,14 @@ bool CDiagnosticServer::addClearable(faults::IFaultClearable& clearable) noexcep
     return true;
 }
 
+bool CDiagnosticServer::setInitiatedBit(IInitiatedBit& initiatedBit) noexcept {
+    if (started_) {
+        return false;
+    }
+    initiatedBit_ = &initiatedBit;
+    return true;
+}
+
 bool CDiagnosticServer::init() noexcept {
     if (!registered_) {
         if (!dispatcher_.registerId(kRequestId)) {
@@ -47,12 +55,16 @@ bool CDiagnosticServer::init() noexcept {
     }
     state_ = EState::kIdle;
     aborted_ = 0U;
+    selfTestPending_ = false;
     return true;
 }
 
 void CDiagnosticServer::step() noexcept {
     started_ = true;
     const core::TTimePoint now = clock_.now();
+
+    // Before the new requests, so that a new self-test request cannot take the result of the one pending.
+    answerSelfTest(now);
 
     comm::SReceivedFrame received{};
     while (dispatcher_.tryTake(kRequestId, received)) {
@@ -117,9 +129,79 @@ void CDiagnosticServer::handleRequest(const comm::SCanFrame& frame, core::TTimeP
         startResponse(1U, now);
         return;
     }
+    if (service == kServiceRoutineControl && initiatedBit_ != nullptr) {
+        handleRoutineControl(length, frame, now);
+        return;
+    }
+    negativeResponse(service, kServiceNotSupported, now);
+}
+
+// Request 31 01 <routine high> <routine low>. A started self-test is answered at once with response pending
+// (7F 31 78), then with 71 01 <routine> <status> when it ends (ISO 14229-1).
+void CDiagnosticServer::handleRoutineControl(std::size_t length, const comm::SCanFrame& frame,
+                                             core::TTimePoint now) noexcept {
+    if (length != 4U) {
+        negativeResponse(kServiceRoutineControl, kIncorrectLength, now);
+        return;
+    }
+    if (frame.data[2] != kStartRoutine) {
+        negativeResponse(kServiceRoutineControl, kSubFunctionNotSupported, now);
+        return;
+    }
+    const auto routine = static_cast<std::uint16_t>((frame.data[3] << 8U) | frame.data[4]);
+    if (selfTestPending_) {
+        negativeResponse(kServiceRoutineControl, kBusyRepeatRequest, now);
+        return;
+    }
+    const unsigned int unit = routine - kSelfTestRoutineBase;
+    if (routine <= kSelfTestRoutineBase || unit > static_cast<unsigned int>(comm::EBitTarget::kAirConditioning)) {
+        negativeResponse(kServiceRoutineControl, kRequestOutOfRange, now);
+        return;
+    }
+    switch (initiatedBit_->start(static_cast<comm::EBitTarget>(unit))) {
+        case EInitiatedBitStart::kStarted:
+            selfTestPending_ = true;
+            pendingRoutine_ = routine;
+            negativeResponse(kServiceRoutineControl, kResponsePending, now);
+            return;
+        case EInitiatedBitStart::kBusy:
+            negativeResponse(kServiceRoutineControl, kBusyRepeatRequest, now);
+            return;
+        case EInitiatedBitStart::kUnknownUnit:
+            negativeResponse(kServiceRoutineControl, kRequestOutOfRange, now);
+            return;
+    }
+}
+
+// The final response waits while another response is still being sent; the result stays with the runner.
+void CDiagnosticServer::answerSelfTest(core::TTimePoint now) noexcept {
+    EInitiatedBitResult result = EInitiatedBitResult::kNoResponse;
+    if (!selfTestPending_ || state_ != EState::kIdle || !initiatedBit_->takeResult(result)) {
+        return;
+    }
+    selfTestPending_ = false;
+    response_[0] = static_cast<std::uint8_t>(kServiceRoutineControl + kPositiveResponseOffset);
+    response_[1] = kStartRoutine;
+    response_[2] = static_cast<std::uint8_t>(pendingRoutine_ >> 8U);
+    response_[3] = static_cast<std::uint8_t>(pendingRoutine_ & 0xFFU);
+    switch (result) {
+        case EInitiatedBitResult::kPassed:
+            response_[4] = kSelfTestPassed;
+            break;
+        case EInitiatedBitResult::kFailed:
+            response_[4] = kSelfTestFailed;
+            break;
+        case EInitiatedBitResult::kNoResponse:
+            response_[4] = kSelfTestNoResponse;
+            break;
+    }
+    startResponse(5U, now);
+}
+
+void CDiagnosticServer::negativeResponse(std::uint8_t service, std::uint8_t code, core::TTimePoint now) noexcept {
     response_[0] = kNegativeResponse;
     response_[1] = service;
-    response_[2] = kServiceNotSupported;
+    response_[2] = code;
     startResponse(3U, now);
 }
 

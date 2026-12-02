@@ -57,7 +57,7 @@ Both managers run only on the logic thread and allocate nothing in a cycle (`SW_
 | `SW_BRK_002` No allocation | `CBrakesManager` |
 | `SW_BRK_003` Silent brake unit | `CBrakesManager::kSilenceSeverity` |
 | `SW_BRK_004` ABS fault | `CBrakesManager::isFaultConditionPresent()`, `kAbsFault` |
-| `SW_BRK_005` Brake unit power-on BIT | `CBrakesManager::onMessage()` |
+| `SW_BRK_005` Brake unit self-test | `CBrakesManager::onMessage()` |
 | `SW_BRK_006` Implausible brake pressure | `CBrakesManager::isFaultConditionPresent()`, `kImplausiblePressure` |
 | `SW_LGT_001` Brake lights follow the pedal | `CLightingManager::brakeLightsRequested()` |
 | `SW_LGT_002` Unknown pedal | `CLightingManager::brakeLightsRequested()` |
@@ -66,5 +66,5 @@ Both managers run only on the logic thread and allocate nothing in a cycle (`SW_
 | `SW_LGT_005` No allocation | `CLightingManager` |
 | `SW_LGT_006` Silent lighting unit | `CLightingManager::kSilenceSeverity` |
 | `SW_LGT_007` Brake light bulb fault | `CLightingManager::isFaultConditionPresent()`, `kBrakeLightBulbFault` |
-| `SW_LGT_008` Lighting unit power-on BIT | `CLightingManager::onMessage()` |
+| `SW_LGT_008` Lighting unit self-test | `CLightingManager::onMessage()` |
 | `SW_LGT_009` Command not followed | `CLightingManager::isFaultConditionPresent()`, `kCommandNotFollowed` |

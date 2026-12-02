@@ -8,18 +8,16 @@
 #include "comm/e2e_receiver.hpp"
 #include "comm/e2e_sender.hpp"
 #include "core/task.hpp"
-#include "simulation/simulated_power_on_bit.hpp"
+#include "simulation/simulated_bit_listener.hpp"
+#include "simulation/simulated_self_test.hpp"
 
 namespace cvc::simulation {
 
 // The lighting unit of the simulated car. In each step it reads every waiting frame, applies each
 // LIGHT_COMMAND that passes the E2E check, and sends LIGHT_STATUS, E2E-protected, with its lights.
-// Without commands it keeps the last commanded state.
+// Without commands it keeps the last commanded state. Runs its self-test again when BIT_REQUEST names it.
 class CSimulatedLightingUnit final : public core::ITask {
 public:
-    // Bounds the frames read in one step, so a flood cannot hold the unit.
-    static constexpr std::size_t kMaxFramesPerStep = 64U;
-
     explicit CSimulatedLightingUnit(comm::ICanBus& bus) noexcept;
 
     CSimulatedLightingUnit(const CSimulatedLightingUnit&) = delete;
@@ -38,11 +36,11 @@ public:
     [[nodiscard]]
     std::uint64_t failedSends() const noexcept;
 
-    // Makes the power-on self-test report Failed once it has run, to show the central computer's reaction.
-    void setPowerOnBitFailing(bool failing) noexcept;
+    // Makes every self-test report Failed once it has run, to show the central computer's reaction.
+    void setSelfTestFailing(bool failing) noexcept;
 
     [[nodiscard]]
-    bool isPowerOnBitFailing() const noexcept;
+    bool isSelfTestFailing() const noexcept;
 
     void step() noexcept override;
 
@@ -56,7 +54,8 @@ private:
     bool brakeLightsOn_ = false;
     std::uint64_t rejectedCommands_ = 0U;
     std::uint64_t failedSends_ = 0U;
-    CSimulatedPowerOnBit powerOnBit_;
+    CSimulatedSelfTest selfTest_;
+    CSimulatedBitListener bitListener_{comm::EBitTarget::kLighting};
 };
 
 }  // namespace cvc::simulation

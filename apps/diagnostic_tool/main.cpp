@@ -1,6 +1,7 @@
 // A diagnostic tool for the central computer on the CAN bus: reads or clears its stored DTCs with OBD-II
-// services 03 and 04 over ISO-TP (ADR 0014).
+// services 03 and 04 over ISO-TP (ADR 0014), and runs the self-test of a unit with UDS service 31 (ADR 0016).
 // Usage: diagnostic_tool read|clear [interface]
+//        diagnostic_tool selftest engine|brakes|lighting|battery|doors|aircon [interface]
 
 #include <array>
 #include <cstddef>
@@ -11,6 +12,7 @@
 
 #include "app/dtc_assignments.hpp"
 #include "comm/can_bus.hpp"
+#include "comm/message_codec.hpp"
 #include "comm/socket_can_bus.hpp"
 #include "core/system_clock.hpp"
 #include "diagnostics/diagnostic_client.hpp"
@@ -31,6 +33,26 @@ using cvc::diagnostics::TDtcText;
 
 constexpr std::string_view kDefaultInterface = "vcan0";
 
+struct SUnitName {
+    std::string_view name;
+    cvc::comm::EBitTarget unit;
+};
+
+constexpr std::array<SUnitName, 6> kUnits{{
+    {"engine", cvc::comm::EBitTarget::kEngine},
+    {"brakes", cvc::comm::EBitTarget::kBrakes},
+    {"lighting", cvc::comm::EBitTarget::kLighting},
+    {"battery", cvc::comm::EBitTarget::kBattery},
+    {"doors", cvc::comm::EBitTarget::kDoors},
+    {"aircon", cvc::comm::EBitTarget::kAirConditioning},
+}};
+
+void printUsage() {
+    std::fprintf(stderr,
+                 "usage: diagnostic_tool read|clear [interface]\n"
+                 "       diagnostic_tool selftest engine|brakes|lighting|battery|doors|aircon [interface]\n");
+}
+
 const char* resultText(ERequestResult result) {
     switch (result) {
         case ERequestResult::kOk:
@@ -38,7 +60,7 @@ const char* resultText(ERequestResult result) {
         case ERequestResult::kSendFailed:
             return "the request could not be sent";
         case ERequestResult::kTimeout:
-            return "no response within 1 s (is the central computer running?)";
+            return "no response in time (is the central computer running?)";
         case ERequestResult::kInvalidResponse:
             return "invalid response";
     }
@@ -63,20 +85,67 @@ int printDtcs(const CDiagnosticClient::TResponse& response, std::size_t length) 
     return EXIT_SUCCESS;
 }
 
+int printSelfTest(const CDiagnosticClient::TResponse& response, std::size_t length, std::uint16_t routine) {
+    const std::uint8_t expected =
+        CDiagnosticServer::kServiceRoutineControl + CDiagnosticServer::kPositiveResponseOffset;
+    if (length != 5U || response[0] != expected || response[1] != CDiagnosticServer::kStartRoutine ||
+        ((response[2] << 8U) | response[3]) != routine) {
+        std::fprintf(stderr, "unexpected response to service 31\n");
+        return EXIT_FAILURE;
+    }
+    switch (response[4]) {
+        case CDiagnosticServer::kSelfTestPassed:
+            std::printf("self-test passed\n");
+            return EXIT_SUCCESS;
+        case CDiagnosticServer::kSelfTestFailed:
+            std::printf("self-test FAILED\n");
+            return EXIT_FAILURE;
+        case CDiagnosticServer::kSelfTestNoResponse:
+            std::printf("no response from the unit\n");
+            return EXIT_FAILURE;
+        default:
+            std::fprintf(stderr, "unknown self-test status 0x%02X\n", response[4]);
+            return EXIT_FAILURE;
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     const std::string_view command = argc > 1 ? std::string_view(argv[1]) : std::string_view();
-    const std::string_view interfaceName = argc > 2 ? std::string_view(argv[2]) : kDefaultInterface;
-    std::uint8_t service = 0U;
+    std::array<std::uint8_t, 4> request{};
+    std::size_t requestLength = 1U;
+    std::uint16_t routine = 0U;
+    int interfaceArgument = 2;
     if (command == "read") {
-        service = CDiagnosticServer::kServiceReadDtcs;
+        request[0] = CDiagnosticServer::kServiceReadDtcs;
     } else if (command == "clear") {
-        service = CDiagnosticServer::kServiceClearDtcs;
+        request[0] = CDiagnosticServer::kServiceClearDtcs;
+    } else if (command == "selftest" && argc > 2) {
+        const std::string_view unitName(argv[2]);
+        const SUnitName* found = nullptr;
+        for (const SUnitName& unit : kUnits) {
+            if (unit.name == unitName) {
+                found = &unit;
+            }
+        }
+        if (found == nullptr) {
+            printUsage();
+            return EXIT_FAILURE;
+        }
+        routine = static_cast<std::uint16_t>(CDiagnosticServer::kSelfTestRoutineBase +
+                                             static_cast<unsigned int>(found->unit));
+        request = {CDiagnosticServer::kServiceRoutineControl, CDiagnosticServer::kStartRoutine,
+                   static_cast<std::uint8_t>(routine >> 8U), static_cast<std::uint8_t>(routine & 0xFFU)};
+        requestLength = request.size();
+        interfaceArgument = 3;
     } else {
-        std::fprintf(stderr, "usage: diagnostic_tool read|clear [interface]\n");
+        printUsage();
         return EXIT_FAILURE;
     }
+    const std::string_view interfaceName =
+        argc > interfaceArgument ? std::string_view(argv[interfaceArgument]) : kDefaultInterface;
+    const std::uint8_t service = request[0];
 
     CSystemClock clock;
     CSocketCanBus bus(clock);
@@ -86,10 +155,9 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
     CDiagnosticClient client(bus, CDiagnosticServer::kRequestId, CDiagnosticServer::kResponseId);
-    const std::array<std::uint8_t, 1> request{service};
     CDiagnosticClient::TResponse response{};
     std::size_t length = 0U;
-    const ERequestResult result = client.request(request.data(), request.size(), response, length);
+    const ERequestResult result = client.request(request.data(), requestLength, response, length);
     bus.close();
     if (result != ERequestResult::kOk) {
         std::fprintf(stderr, "%s\n", resultText(result));
@@ -101,6 +169,9 @@ int main(int argc, char** argv) {
     }
     if (service == CDiagnosticServer::kServiceReadDtcs) {
         return printDtcs(response, length);
+    }
+    if (service == CDiagnosticServer::kServiceRoutineControl) {
+        return printSelfTest(response, length, routine);
     }
     if (length != 1U ||
         response[0] != CDiagnosticServer::kServiceClearDtcs + CDiagnosticServer::kPositiveResponseOffset) {

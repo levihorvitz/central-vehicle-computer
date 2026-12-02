@@ -111,8 +111,8 @@ RELATIONS:
 UID: SW_BRK_005
 STATUS: Approved
 TAGS: brakes_manager
-TITLE: Brake unit power-on BIT
-STATEMENT: The brakes manager shall pass the BrakeBitStatus of each accepted BRAKE_STATUS message to the manager base (SW_MGR_011); a value that the codec reports as invalid shall be passed as Failed.
+TITLE: Brake unit self-test
+STATEMENT: The brakes manager shall pass the BrakeBitStatus of each accepted BRAKE_STATUS message to the manager base (SW_MGR_011, SW_MGR_013); a value that the codec reports as invalid shall be passed as Failed.
 RATIONALE: The brake unit reports its power-on self-test in its status message (ADR 0012). A result that the ICD does not allow cannot be trusted as Passed.
 VERIFICATION: Test
 RELATIONS:
@@ -132,3 +132,18 @@ RELATIONS:
   VALUE: SYS_FAULT_001
 - TYPE: Parent
   VALUE: SYS_MON_001
+
+[REQUIREMENT]
+UID: SW_BRK_007
+STATUS: Approved
+TAGS: brakes_manager
+TITLE: Vehicle speed
+STATEMENT: The brakes manager shall publish, every cycle, the vehicle speed of the last accepted BRAKE_STATUS message, or that the speed is unknown: no message accepted since initialisation, the brake unit silent, or a value outside the range of the ICD.
+RATIONALE: The ABS measures the wheel speeds, so the brake unit reports the vehicle speed. The doors manager uses it, and the dashboard shows it (SYS_DISP_001).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_001
+- TYPE: Parent
+  VALUE: SYS_MON_001
+

@@ -12,7 +12,7 @@ struct SUnitDtcs {
     static constexpr std::size_t kMaxFaults = 8U;  // As CManagerBase::kMaxUnitFaults.
 
     TDtcCode silence = kNoDtc;
-    TDtcCode powerOnBit = kNoDtc;
+    TDtcCode selfTest = kNoDtc;
     std::array<TDtcCode, kMaxFaults> faults{};  // faults[i] for bit i of SUnitFaults::activeFaults.
 };
 

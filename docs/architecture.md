@@ -56,13 +56,13 @@ flowchart TB
 | Message codec and E2E | Encodes and decodes messages as defined in the DBC file; adds and checks E2E protection | `docs/requirements/sw_codec.sdoc`, `docs/requirements/sw_e2e.sdoc`, [design](design/communication.md) |
 | Shared buffer | Holds the latest status of every unit, and the events and commands between managers | `docs/requirements/sw_shared_buffer.sdoc` (status entries; event entries planned) |
 | Manager base | Common logic every manager runs each cycle: read messages, liveness, E2E, change detection, fault handling, write status | `docs/requirements/sw_manager_base.sdoc`, [design](design/manager_base.md) |
-| Unit managers | One per vehicle unit; implement only what is unique to that unit | `docs/requirements/sw_engine_manager.sdoc`, `docs/requirements/sw_brakes_manager.sdoc`, `docs/requirements/sw_lighting_manager.sdoc` (other units planned) |
+| Unit managers | One per vehicle unit; implement only what is unique to that unit | `docs/requirements/sw_engine_manager.sdoc`, `sw_brakes_manager.sdoc`, `sw_battery_manager.sdoc`, `sw_doors_manager.sdoc`, `sw_lighting_manager.sdoc`, `sw_air_conditioning_manager.sdoc`; [design](design/body_units.md) for battery, doors and A/C |
 | Vehicle manager | Reads all unit faults and decides the vehicle state | `docs/requirements/sw_vehicle_state_manager.sdoc`, [design](design/vehicle_state_manager.md) |
-| Fault handling and BIT | Debounce, severity, latching, DTC storage; power-on, continuous and initiated BIT | `docs/requirements/sw_fault_handling.sdoc`, `docs/requirements/sw_health_monitor.sdoc`, [design](design/fault_handling.md) (initiated BIT planned) |
-| Diagnostics | DTC storage across restarts; reading and clearing DTCs from a diagnostic tool over the CAN bus | `docs/requirements/sw_diagnostics.sdoc`, [design](design/diagnostics.md) |
+| Fault handling and BIT | Debounce, severity, latching, DTC storage; power-on, continuous and initiated BIT | `docs/requirements/sw_fault_handling.sdoc`, `docs/requirements/sw_health_monitor.sdoc`, `docs/requirements/sw_initiated_bit.sdoc`, [design](design/fault_handling.md), [ADR 0016](adr/0016-initiated-self-test.md) |
+| Diagnostics | DTC storage across restarts; reading and clearing DTCs, and running a unit's self-test, from a diagnostic tool over the CAN bus | `docs/requirements/sw_diagnostics.sdoc`, [design](design/diagnostics.md) |
 | Dashboard manager | Decides the warning lamps and the alert, and sends them with the active fault list to the dashboard | `docs/requirements/sw_dashboard_manager.sdoc`, [design](design/dashboard.md) |
 | Dashboard unit | Listens to the bus; terminal view for development, and a web dashboard for a phone's browser over Server-Sent Events | `docs/requirements/sw_dashboard.sdoc`, [design](design/dashboard.md), [ADR 0015](adr/0015-web-dashboard-server-sent-events.md) |
-| Simulated car | Simulated vehicle units and the fault-injection interface (test environment) | engine, brakes and lighting units: [design](design/simulation_and_dashboard.md); other units and fault injection planned |
+| Simulated car | Simulated vehicle units and the fault-injection interface (test environment) | engine, brake, lighting, battery, door and A/C units with keys to inject faults: [design](design/simulation_and_dashboard.md); scripted fault injection planned |
 
 ## Runtime view
 
@@ -87,7 +87,7 @@ With this order, a reaction happens in the same cycle as its cause. Each manager
 | `IClock` | Scheduler and the system or fake clock | scheduler detailed design |
 | Bus interface | I/O threads and `vcan0` / `can0` / in-memory bus | [communication design](design/communication.md) |
 | Shared buffer | All managers | shared buffer detailed design |
-| Diagnostic requests | Diagnostic tool and central computer: OBD-II services 03 and 04 over ISO-TP, `0x7E5`/`0x7ED` | [ADR 0014](adr/0014-diagnostics-over-can.md), [ICD rules](icd/README.md) |
+| Diagnostic requests | Diagnostic tool and central computer: OBD-II services 03 and 04 and UDS service 31 over ISO-TP, `0x7E5`/`0x7ED` | [ADR 0014](adr/0014-diagnostics-over-can.md), [ADR 0016](adr/0016-initiated-self-test.md), [ICD rules](icd/README.md) |
 | Dashboard page and event stream | Web dashboard and the browser: HTTP page at `/`, Server-Sent Events at `/events` | [ADR 0015](adr/0015-web-dashboard-server-sent-events.md), [dashboard design](design/dashboard.md) |
 | Fault injection | Test scenarios and dashboard buttons, and the simulated car | planned |
 

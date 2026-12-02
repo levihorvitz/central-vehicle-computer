@@ -24,7 +24,7 @@ bool CBrakesManager::onInit() noexcept {
 void CBrakesManager::onMessage(const comm::TPayload& payload) noexcept {
     comm::decode(payload, latest_);
     hasMessage_ = true;
-    reportPowerOnBit(toBitStatus(latest_.brakeBitStatus));
+    reportBitStatus(toBitStatus(latest_.brakeBitStatus));
 }
 
 void CBrakesManager::onCycle() noexcept {
@@ -34,6 +34,7 @@ void CBrakesManager::onCycle() noexcept {
         status.pedal = EBrakePedal::kUnknown;
     } else {
         status.pedal = latest_.brakePedalPressed ? EBrakePedal::kPressed : EBrakePedal::kReleased;
+        status.vehicleSpeedKmh = latest_.vehicleSpeedKmh;
     }
     status_.publish(status);
 }

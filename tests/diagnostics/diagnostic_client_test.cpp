@@ -98,3 +98,27 @@ TEST_F(CDiagnosticClientTest, RejectsAWrongSequenceNumber) {
 TEST_F(CDiagnosticClientTest, TimesOutWithoutAResponse) {
     EXPECT_EQ(read(), ERequestResult::kTimeout);
 }
+
+// SW_DIAG_011
+TEST_F(CDiagnosticClientTest, WaitsForTheFinalResponseAfterResponsePending) {
+    bus_.deliver(frame(kResponseId, {0x03, 0x7F, 0x31, 0x78}));
+    bus_.deliver(frame(kResponseId, {0x05, 0x71, 0x01, 0x02, 0x01, 0x00}));
+    const std::array<std::uint8_t, 4> request{0x31, 0x01, 0x02, 0x01};
+
+    ASSERT_EQ(client_.request(request.data(), request.size(), response_, length_), ERequestResult::kOk);
+
+    EXPECT_EQ(length_, 5U);
+    EXPECT_EQ(response_[0], 0x71);
+    EXPECT_EQ(response_[4], 0x00);
+}
+
+// SW_DIAG_009
+TEST_F(CDiagnosticClientTest, GivesAnotherNegativeResponseAsTheResponse) {
+    bus_.deliver(frame(kResponseId, {0x03, 0x7F, 0x31, 0x21}));
+    const std::array<std::uint8_t, 4> request{0x31, 0x01, 0x02, 0x01};
+
+    ASSERT_EQ(client_.request(request.data(), request.size(), response_, length_), ERequestResult::kOk);
+
+    EXPECT_EQ(length_, 3U);
+    EXPECT_EQ(response_[2], 0x21);
+}

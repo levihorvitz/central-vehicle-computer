@@ -67,7 +67,7 @@ constexpr TPayload kPayloadLightCommand{0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 // Vehicle state Limited.
 constexpr TPayload kPayloadVehicleLimited{0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
-constexpr SBrakeStatus kBraking{true, false, true, 123.4F, EBrakeBitStatus::kRunning};
+constexpr SBrakeStatus kBraking{true, false, true, 123.4F, 0.0F, EBrakeBitStatus::kRunning};
 constexpr SEngineStatus kEngineRunning{3000.0F, 90.0F, EEngineState::kRunning, EEngineBitStatus::kRunning};
 
 void expectBraking(const SBrakeStatus& message) {
@@ -121,10 +121,10 @@ TEST(MessageCodecTest, IgnoresTheAliveCounterAndCrcWhenDecoding) {
 // SW_CODEC_002
 TEST(MessageCodecTest, RoundsBrakePressureToTheNearestRawValue) {
     TPayload payload{};
-    ASSERT_EQ(encode(SBrakeStatus{false, false, false, 12.36F, EBrakeBitStatus::kRunning}, payload),
+    ASSERT_EQ(encode(SBrakeStatus{false, false, false, 12.36F, 0.0F, EBrakeBitStatus::kRunning}, payload),
               EEncodeResult::kOk);
     EXPECT_EQ(payload[1], 0x7C);  // raw 124
-    ASSERT_EQ(encode(SBrakeStatus{false, false, false, 12.34F, EBrakeBitStatus::kRunning}, payload),
+    ASSERT_EQ(encode(SBrakeStatus{false, false, false, 12.34F, 0.0F, EBrakeBitStatus::kRunning}, payload),
               EEncodeResult::kOk);
     EXPECT_EQ(payload[1], 0x7B);  // raw 123
 }
@@ -133,9 +133,11 @@ TEST(MessageCodecTest, RoundsBrakePressureToTheNearestRawValue) {
 TEST(MessageCodecTest, RoundsBrakePressureHalfwayValuesToEven) {
     // 0.05 and 0.25 bar are exactly 0.5 and 2.5 raw; cantools rounds them to 0 and 2.
     TPayload payload{};
-    ASSERT_EQ(encode(SBrakeStatus{false, false, false, 0.05F, EBrakeBitStatus::kRunning}, payload), EEncodeResult::kOk);
+    ASSERT_EQ(encode(SBrakeStatus{false, false, false, 0.05F, 0.0F, EBrakeBitStatus::kRunning}, payload),
+              EEncodeResult::kOk);
     EXPECT_EQ(payload[1], 0x00);  // raw 0
-    ASSERT_EQ(encode(SBrakeStatus{false, false, false, 0.25F, EBrakeBitStatus::kRunning}, payload), EEncodeResult::kOk);
+    ASSERT_EQ(encode(SBrakeStatus{false, false, false, 0.25F, 0.0F, EBrakeBitStatus::kRunning}, payload),
+              EEncodeResult::kOk);
     EXPECT_EQ(payload[1], 0x02);  // raw 2
 }
 
@@ -147,7 +149,8 @@ TEST(MessageCodecTest, AcceptsBrakePressureAtTheTopOfTheRange) {
     EXPECT_FLOAT_EQ(*message.brakePressureBar, 250.0F);
 
     TPayload payload{};
-    EXPECT_EQ(encode(SBrakeStatus{true, true, true, 250.0F, EBrakeBitStatus::kRunning}, payload), EEncodeResult::kOk);
+    EXPECT_EQ(encode(SBrakeStatus{true, true, true, 250.0F, 0.0F, EBrakeBitStatus::kRunning}, payload),
+              EEncodeResult::kOk);
     EXPECT_EQ(payload, kPayloadAtPressureLimit);
 }
 
@@ -156,7 +159,7 @@ TEST(MessageCodecTest, ReportsBrakePressureAboveTheRangeAsInvalid) {
     const std::array<std::uint16_t, 2> raws{2501U, 4095U};
     for (const std::uint16_t raw : raws) {
         SCOPED_TRACE(raw);
-        SBrakeStatus message{false, false, false, 5.0F, EBrakeBitStatus::kRunning};
+        SBrakeStatus message{false, false, false, 5.0F, 0.0F, EBrakeBitStatus::kRunning};
         decode(withRawBrakePressure(raw), message);
         EXPECT_FALSE(message.brakePressureBar.has_value());
     }
@@ -169,7 +172,7 @@ TEST(MessageCodecTest, RejectsBrakePressureOutsideTheRange) {
     for (const float value : values) {
         SCOPED_TRACE(value);
         TPayload payload = filledWith(0xA5);
-        EXPECT_EQ(encode(SBrakeStatus{true, true, true, value, EBrakeBitStatus::kRunning}, payload),
+        EXPECT_EQ(encode(SBrakeStatus{true, true, true, value, 0.0F, EBrakeBitStatus::kRunning}, payload),
                   EEncodeResult::kInvalidValue);
         EXPECT_EQ(payload, filledWith(0xA5));
     }
@@ -178,7 +181,7 @@ TEST(MessageCodecTest, RejectsBrakePressureOutsideTheRange) {
 // SW_CODEC_004
 TEST(MessageCodecTest, RejectsMissingBrakePressure) {
     TPayload payload = filledWith(0xA5);
-    EXPECT_EQ(encode(SBrakeStatus{true, false, false, std::nullopt, EBrakeBitStatus::kRunning}, payload),
+    EXPECT_EQ(encode(SBrakeStatus{true, false, false, std::nullopt, 0.0F, EBrakeBitStatus::kRunning}, payload),
               EEncodeResult::kInvalidValue);
     EXPECT_EQ(payload, filledWith(0xA5));
 }
@@ -296,6 +299,39 @@ TEST(MessageCodecTest, DecodesAndEncodesVehicleState) {
 }
 
 // SW_CODEC_001
+TEST(MessageCodecTest, DecodesAndEncodesTheVehicleSpeed) {
+    // 87.5 km/h is raw 8750 (0x222E) at 0.01 km/h, in bytes 3 and 4 (DBC 1.3.0).
+    constexpr TPayload kPayload{0x00, 0x00, 0x00, 0x2E, 0x22, 0x00, 0x00, 0x00};
+    SBrakeStatus message{};
+    decode(kPayload, message);
+    ASSERT_TRUE(message.vehicleSpeedKmh.has_value());
+    EXPECT_FLOAT_EQ(*message.vehicleSpeedKmh, 87.5F);
+
+    message.brakePressureBar = 0.0F;
+    TPayload payload{};
+    ASSERT_EQ(encode(message, payload), EEncodeResult::kOk);
+    EXPECT_EQ(payload[3], 0x2E);
+    EXPECT_EQ(payload[4], 0x22);
+}
+
+// SW_CODEC_001
+TEST(MessageCodecTest, DecodesAndEncodesTheBatteryAndTheBitRequest) {
+    // 12.6 V is raw 630 (0x276) at 0.02 V: bits 0-9.
+    constexpr TPayload kBattery{0x76, 0x02, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00};
+    cvc::comm::SBatteryStatus battery{};
+    decode(kBattery, battery);
+    ASSERT_TRUE(battery.batteryVoltageV.has_value());
+    EXPECT_NEAR(*battery.batteryVoltageV, 12.6F, 0.001F);
+    EXPECT_EQ(battery.batteryBitStatus, cvc::comm::EBatteryBitStatus::kPassed);
+
+    cvc::comm::SBitRequest request{};
+    request.bitTarget = cvc::comm::EBitTarget::kAirConditioning;
+    TPayload payload{};
+    ASSERT_EQ(encode(request, payload), EEncodeResult::kOk);
+    EXPECT_EQ(payload[0], 0x06);
+}
+
+// SW_CODEC_001
 TEST(MessageCodecTest, DecodesAndEncodesDashboardStatus) {
     // Amber lamp, 3 active faults, entry 2 is P0217 (0x0217) in bytes 3 and 4 (DBC 1.2.0).
     constexpr TPayload kPayload{0x01, 0x03, 0x02, 0x17, 0x02, 0x00, 0x00, 0x00};
@@ -341,6 +377,11 @@ TEST(MessageCodecTest, MessagesHaveTheIdentifiersFromTheDbc) {
     EXPECT_EQ(SLightCommand::kId, TMessageId{0x110});
     EXPECT_EQ(SVehicleState::kId, TMessageId{0x200});
     EXPECT_EQ(SDashboardStatus::kId, TMessageId{0x210});
+    EXPECT_EQ(cvc::comm::SAcCommand::kId, TMessageId{0x230});
+    EXPECT_EQ(cvc::comm::SBitRequest::kId, TMessageId{0x240});
+    EXPECT_EQ(cvc::comm::SBatteryStatus::kId, TMessageId{0x320});
+    EXPECT_EQ(cvc::comm::SDoorStatus::kId, TMessageId{0x330});
+    EXPECT_EQ(cvc::comm::SAcStatus::kId, TMessageId{0x340});
 }
 
 // SW_CODEC_007
@@ -362,7 +403,8 @@ TEST(MessageCodecTest, DoesNotAllocate) {
 TEST(MessageCodecTest, EncodesAndDecodesTheBitStatusInBitsFortyAndFortyOne) {
     // BitStatus is at start bit 40, 2 bits, in ENGINE_STATUS, BRAKE_STATUS and LIGHT_STATUS (DBC 1.1.0).
     TPayload payload{};
-    ASSERT_EQ(encode(SBrakeStatus{false, false, false, 0.0F, EBrakeBitStatus::kPassed}, payload), EEncodeResult::kOk);
+    ASSERT_EQ(encode(SBrakeStatus{false, false, false, 0.0F, 0.0F, EBrakeBitStatus::kPassed}, payload),
+              EEncodeResult::kOk);
     EXPECT_EQ(payload[5], 0x01);
     ASSERT_EQ(encode(SEngineStatus{0.0F, 20.0F, EEngineState::kOff, EEngineBitStatus::kFailed}, payload),
               EEncodeResult::kOk);

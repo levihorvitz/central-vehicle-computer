@@ -47,7 +47,7 @@ bool CEngineManager::onInit() noexcept {
 void CEngineManager::onMessage(const comm::TPayload& payload) noexcept {
     comm::decode(payload, latest_);
     hasMessage_ = true;
-    reportPowerOnBit(toBitStatus(latest_.engineBitStatus));
+    reportBitStatus(toBitStatus(latest_.engineBitStatus));
 }
 
 void CEngineManager::onCycle() noexcept {

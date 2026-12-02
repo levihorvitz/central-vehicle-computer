@@ -1,7 +1,5 @@
 #include "simulation/simulated_lighting_unit.hpp"
 
-#include <chrono>
-
 #include "comm/e2e.hpp"
 #include "comm/message_codec.hpp"
 
@@ -18,12 +16,12 @@ std::uint64_t CSimulatedLightingUnit::rejectedCommands() const noexcept {
     return rejectedCommands_;
 }
 
-void CSimulatedLightingUnit::setPowerOnBitFailing(bool failing) noexcept {
-    powerOnBit_.setFailing(failing);
+void CSimulatedLightingUnit::setSelfTestFailing(bool failing) noexcept {
+    selfTest_.setFailing(failing);
 }
 
-bool CSimulatedLightingUnit::isPowerOnBitFailing() const noexcept {
-    return powerOnBit_.isFailing();
+bool CSimulatedLightingUnit::isSelfTestFailing() const noexcept {
+    return selfTest_.isFailing();
 }
 
 std::uint64_t CSimulatedLightingUnit::failedSends() const noexcept {
@@ -31,16 +29,12 @@ std::uint64_t CSimulatedLightingUnit::failedSends() const noexcept {
 }
 
 void CSimulatedLightingUnit::step() noexcept {
-    powerOnBit_.advance();
-    comm::SReceivedFrame received{};
-    for (std::size_t read = 0U; read < kMaxFramesPerStep; ++read) {
-        if (bus_.receive(received, std::chrono::milliseconds(0)) != comm::EReceiveResult::kReceived) {
-            break;
+    selfTest_.advance();
+    readFrames(bus_, bitListener_, selfTest_, [this](const comm::SCanFrame& frame) noexcept {
+        if (frame.id == comm::SLightCommand::kId) {
+            handleCommand(frame);
         }
-        if (received.frame.id == comm::SLightCommand::kId) {
-            handleCommand(received.frame);
-        }
-    }
+    });
     sendStatus();
 }
 
@@ -62,7 +56,7 @@ void CSimulatedLightingUnit::handleCommand(const comm::SCanFrame& frame) noexcep
 void CSimulatedLightingUnit::sendStatus() noexcept {
     comm::SLightStatus status;
     status.brakeLightsOn = brakeLightsOn_;
-    status.lightBitStatus = powerOnBit_.messageStatus<comm::ELightBitStatus>();
+    status.lightBitStatus = selfTest_.messageStatus<comm::ELightBitStatus>();
 
     comm::SCanFrame frame;
     frame.id = comm::SLightStatus::kId;

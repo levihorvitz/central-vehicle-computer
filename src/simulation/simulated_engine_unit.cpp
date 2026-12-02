@@ -38,12 +38,12 @@ bool CSimulatedEngineUnit::isSending() const noexcept {
     return sending_;
 }
 
-void CSimulatedEngineUnit::setPowerOnBitFailing(bool failing) noexcept {
-    powerOnBit_.setFailing(failing);
+void CSimulatedEngineUnit::setSelfTestFailing(bool failing) noexcept {
+    selfTest_.setFailing(failing);
 }
 
-bool CSimulatedEngineUnit::isPowerOnBitFailing() const noexcept {
-    return powerOnBit_.isFailing();
+bool CSimulatedEngineUnit::isSelfTestFailing() const noexcept {
+    return selfTest_.isFailing();
 }
 
 std::uint64_t CSimulatedEngineUnit::failedSends() const noexcept {
@@ -51,7 +51,8 @@ std::uint64_t CSimulatedEngineUnit::failedSends() const noexcept {
 }
 
 void CSimulatedEngineUnit::step() noexcept {
-    powerOnBit_.advance();
+    selfTest_.advance();
+    readFrames(bus_, bitListener_, selfTest_, [](const comm::SCanFrame& /*frame*/) noexcept {});
     if (!sending_) {
         return;
     }
@@ -60,7 +61,7 @@ void CSimulatedEngineUnit::step() noexcept {
     message.engineState = state_;
     message.engineSpeedRpm = speedRpm_;
     message.coolantTempDegC = coolantTempDegC_;
-    message.engineBitStatus = powerOnBit_.messageStatus<comm::EEngineBitStatus>();
+    message.engineBitStatus = selfTest_.messageStatus<comm::EEngineBitStatus>();
 
     comm::SCanFrame frame;
     frame.id = comm::SEngineStatus::kId;

@@ -1,4 +1,4 @@
-VERSION "1.2.0"
+VERSION "1.3.0"
 
 
 NS_ :
@@ -33,7 +33,7 @@ NS_ :
 
 BS_:
 
-BU_: CENTRAL ENGINE BRAKES LIGHTING DASHBOARD
+BU_: CENTRAL ENGINE BRAKES LIGHTING BATTERY DOORS AIRCON DASHBOARD
 
 
 BO_ 768 ENGINE_STATUS: 8 ENGINE
@@ -49,6 +49,7 @@ BO_ 256 BRAKE_STATUS: 8 BRAKES
  SG_ AbsActive : 1|1@1+ (1,0) [0|1] "" CENTRAL,DASHBOARD
  SG_ AbsFault : 2|1@1+ (1,0) [0|1] "" CENTRAL,DASHBOARD
  SG_ BrakePressure : 8|12@1+ (0.1,0) [0|250] "bar" CENTRAL,DASHBOARD
+ SG_ VehicleSpeed : 24|16@1+ (0.01,0) [0|300] "kmh" CENTRAL,DASHBOARD
  SG_ BrakeBitStatus : 40|2@1+ (1,0) [0|2] "" CENTRAL,DASHBOARD
  SG_ AliveCounter : 48|4@1+ (1,0) [0|15] "" CENTRAL
  SG_ Crc : 56|8@1+ (1,0) [0|255] "" CENTRAL
@@ -67,9 +68,9 @@ BO_ 272 LIGHT_COMMAND: 8 CENTRAL
  SG_ Crc : 56|8@1+ (1,0) [0|255] "" LIGHTING
 
 BO_ 512 VEHICLE_STATE: 8 CENTRAL
- SG_ VehicleState : 0|2@1+ (1,0) [0|3] "" ENGINE,BRAKES,LIGHTING,DASHBOARD
- SG_ AliveCounter : 48|4@1+ (1,0) [0|15] "" ENGINE,BRAKES,LIGHTING,DASHBOARD
- SG_ Crc : 56|8@1+ (1,0) [0|255] "" ENGINE,BRAKES,LIGHTING,DASHBOARD
+ SG_ VehicleState : 0|2@1+ (1,0) [0|3] "" ENGINE,BRAKES,LIGHTING,BATTERY,DOORS,AIRCON,DASHBOARD
+ SG_ AliveCounter : 48|4@1+ (1,0) [0|15] "" ENGINE,BRAKES,LIGHTING,BATTERY,DOORS,AIRCON,DASHBOARD
+ SG_ Crc : 56|8@1+ (1,0) [0|255] "" ENGINE,BRAKES,LIGHTING,BATTERY,DOORS,AIRCON,DASHBOARD
 
 BO_ 528 DASHBOARD_STATUS: 8 CENTRAL
  SG_ AmberLamp : 0|1@1+ (1,0) [0|1] "" DASHBOARD
@@ -82,7 +83,39 @@ BO_ 528 DASHBOARD_STATUS: 8 CENTRAL
  SG_ Crc : 56|8@1+ (1,0) [0|255] "" DASHBOARD
 
 
-CM_ "Car central computer - communication matrix, phase 1 (engine, brakes, lighting).";
+BO_ 800 BATTERY_STATUS: 8 BATTERY
+ SG_ BatteryVoltage : 0|10@1+ (0.02,0) [0|20] "V" CENTRAL,DASHBOARD
+ SG_ BatteryBitStatus : 40|2@1+ (1,0) [0|2] "" CENTRAL,DASHBOARD
+ SG_ AliveCounter : 48|4@1+ (1,0) [0|15] "" CENTRAL
+ SG_ Crc : 56|8@1+ (1,0) [0|255] "" CENTRAL
+
+BO_ 816 DOOR_STATUS: 8 DOORS
+ SG_ DriverDoorOpen : 0|1@1+ (1,0) [0|1] "" CENTRAL,DASHBOARD
+ SG_ PassengerDoorOpen : 1|1@1+ (1,0) [0|1] "" CENTRAL,DASHBOARD
+ SG_ RearLeftDoorOpen : 2|1@1+ (1,0) [0|1] "" CENTRAL,DASHBOARD
+ SG_ RearRightDoorOpen : 3|1@1+ (1,0) [0|1] "" CENTRAL,DASHBOARD
+ SG_ DoorBitStatus : 40|2@1+ (1,0) [0|2] "" CENTRAL,DASHBOARD
+ SG_ AliveCounter : 48|4@1+ (1,0) [0|15] "" CENTRAL
+ SG_ Crc : 56|8@1+ (1,0) [0|255] "" CENTRAL
+
+BO_ 832 AC_STATUS: 8 AIRCON
+ SG_ CompressorOn : 0|1@1+ (1,0) [0|1] "" CENTRAL,DASHBOARD
+ SG_ CabinTemp : 8|8@1+ (0.5,-40) [-40|87.5] "degC" CENTRAL,DASHBOARD
+ SG_ AcBitStatus : 40|2@1+ (1,0) [0|2] "" CENTRAL,DASHBOARD
+ SG_ AliveCounter : 48|4@1+ (1,0) [0|15] "" CENTRAL
+ SG_ Crc : 56|8@1+ (1,0) [0|255] "" CENTRAL
+
+BO_ 560 AC_COMMAND: 8 CENTRAL
+ SG_ CompressorAllowed : 0|1@1+ (1,0) [0|1] "" AIRCON
+ SG_ AliveCounter : 48|4@1+ (1,0) [0|15] "" AIRCON
+ SG_ Crc : 56|8@1+ (1,0) [0|255] "" AIRCON
+
+BO_ 576 BIT_REQUEST: 8 CENTRAL
+ SG_ BitTarget : 0|3@1+ (1,0) [0|6] "" ENGINE,BRAKES,LIGHTING,BATTERY,DOORS,AIRCON
+ SG_ AliveCounter : 48|4@1+ (1,0) [0|15] "" ENGINE,BRAKES,LIGHTING,BATTERY,DOORS,AIRCON
+ SG_ Crc : 56|8@1+ (1,0) [0|255] "" ENGINE,BRAKES,LIGHTING,BATTERY,DOORS,AIRCON
+
+CM_ "Car central computer - communication matrix (engine, brakes, lighting, battery, doors, air conditioning, dashboard).";
 CM_ BU_ CENTRAL "Central Vehicle Computer (CVC).";
 CM_ BU_ DASHBOARD "Dashboard unit: listens to all status messages.";
 CM_ BO_ 768 "Engine status, sent every 20 ms.";
@@ -90,13 +123,26 @@ CM_ BO_ 256 "Brakes and ABS status, sent every 20 ms.";
 CM_ BO_ 784 "Lighting status, sent every 20 ms.";
 CM_ BO_ 272 "Lighting command from the central computer, sent every 20 ms.";
 CM_ BO_ 512 "Vehicle state from the central computer, sent every 20 ms (SYS_STATE_001).";
+CM_ BO_ 800 "Battery status, sent every 20 ms.";
+CM_ BO_ 816 "Door status, sent every 20 ms.";
+CM_ BO_ 832 "Air conditioning status, sent every 20 ms.";
+CM_ BO_ 560 "Air conditioning command from the central computer, sent every 20 ms.";
+CM_ BO_ 576 "Initiated self-test request from the central computer, sent every 20 ms (SYS_DIAG_003, ADR 0016).";
+CM_ SG_ 256 VehicleSpeed "Vehicle speed from the wheel speed sensors of the ABS (SYS_DISP_001).";
+CM_ SG_ 800 BatteryVoltage "Battery voltage (SYS_DISP_001).";
+CM_ SG_ 800 BatteryBitStatus "Status of the battery unit's latest self-test (ADR 0012, ADR 0016).";
+CM_ SG_ 816 DoorBitStatus "Status of the door unit's latest self-test (ADR 0012, ADR 0016).";
+CM_ SG_ 832 CompressorOn "The A/C compressor is running.";
+CM_ SG_ 832 AcBitStatus "Status of the air conditioning unit's latest self-test (ADR 0012, ADR 0016).";
+CM_ SG_ 560 CompressorAllowed "The A/C compressor may run; off in Limited and Safe, with the engine not running or a low battery.";
+CM_ SG_ 576 BitTarget "The unit to run its self-test; None when no self-test is requested.";
 CM_ SG_ 768 AliveCounter "E2E alive counter, +1 every send, wraps 15 to 0 (ADR 0007).";
 CM_ SG_ 768 Crc "E2E CRC-8 SAE J1850 over the message ID and bytes 0-6 (ADR 0007).";
 CM_ SG_ 256 BrakePedalPressed "Brake pedal state; drives the brake lights (SYS_LIGHT_001, SYS_LIGHT_002).";
 CM_ SG_ 784 BrakeLightBulbFault "A brake light bulb is broken.";
-CM_ SG_ 768 EngineBitStatus "Result of the engine unit's power-on self-test (SYS_BOOT_001, ADR 0012).";
-CM_ SG_ 256 BrakeBitStatus "Result of the brake unit's power-on self-test (SYS_BOOT_001, ADR 0012).";
-CM_ SG_ 784 LightBitStatus "Result of the lighting unit's power-on self-test (SYS_BOOT_001, ADR 0012).";
+CM_ SG_ 768 EngineBitStatus "Status of the engine unit's latest self-test, power-on or initiated (SYS_BOOT_001, ADR 0012, ADR 0016).";
+CM_ SG_ 256 BrakeBitStatus "Status of the brake unit's latest self-test, power-on or initiated (SYS_BOOT_001, ADR 0012, ADR 0016).";
+CM_ SG_ 784 LightBitStatus "Status of the lighting unit's latest self-test, power-on or initiated (SYS_BOOT_001, ADR 0012, ADR 0016).";
 CM_ SG_ 512 VehicleState "One vehicle state for the whole car (SYS_STATE_001).";
 CM_ BO_ 528 "Warning lamps and active faults for the dashboard, sent every 20 ms (SYS_DISP_002 to SYS_DISP_004).";
 CM_ SG_ 528 AmberLamp "A Warning or Degraded fault is active (SYS_DISP_002).";
@@ -119,8 +165,17 @@ BA_ "GenMsgCycleTime" BO_ 784 20;
 BA_ "GenMsgCycleTime" BO_ 272 20;
 BA_ "GenMsgCycleTime" BO_ 512 20;
 BA_ "GenMsgCycleTime" BO_ 528 20;
+BA_ "GenMsgCycleTime" BO_ 800 20;
+BA_ "GenMsgCycleTime" BO_ 816 20;
+BA_ "GenMsgCycleTime" BO_ 832 20;
+BA_ "GenMsgCycleTime" BO_ 560 20;
+BA_ "GenMsgCycleTime" BO_ 576 20;
 VAL_ 768 EngineState 0 "Off" 1 "Running" 2 "Fault" ;
 VAL_ 512 VehicleState 0 "Starting" 1 "Normal" 2 "Limited" 3 "Safe" ;
 VAL_ 768 EngineBitStatus 0 "Running" 1 "Passed" 2 "Failed" ;
 VAL_ 256 BrakeBitStatus 0 "Running" 1 "Passed" 2 "Failed" ;
 VAL_ 784 LightBitStatus 0 "Running" 1 "Passed" 2 "Failed" ;
+VAL_ 800 BatteryBitStatus 0 "Running" 1 "Passed" 2 "Failed" ;
+VAL_ 816 DoorBitStatus 0 "Running" 1 "Passed" 2 "Failed" ;
+VAL_ 832 AcBitStatus 0 "Running" 1 "Passed" 2 "Failed" ;
+VAL_ 576 BitTarget 0 "None" 1 "Engine" 2 "Brakes" 3 "Lighting" 4 "Battery" 5 "Doors" 6 "AirConditioning" ;

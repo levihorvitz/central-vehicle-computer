@@ -47,5 +47,5 @@ Only on the logic thread; no allocation in a cycle (`SW_ENG_002`). It holds refe
 | `SW_ENG_003` Silent engine unit | `kSilenceSeverity` |
 | `SW_ENG_004` Engine fault reported | `isFaultConditionPresent()`, `kEngineFaultReported` |
 | `SW_ENG_005` Coolant temperature high | `isFaultConditionPresent()`, `kCoolantTempHigh`, `kCoolantTempHighDegC` |
-| `SW_ENG_006` Engine power-on BIT | `onMessage()`, `toBitStatus()` |
+| `SW_ENG_006` Engine self-test | `onMessage()`, `toBitStatus()` |
 | `SW_ENG_007` Implausible engine speed | `isFaultConditionPresent()`, `kImplausibleSpeed` |

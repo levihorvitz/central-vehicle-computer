@@ -67,8 +67,11 @@ target_include_directories(cvc_faults PUBLIC include)
 target_link_libraries(cvc_faults PUBLIC cvc_core)
 
 add_library(cvc_managers
+    src/managers/air_conditioning_manager.cpp
+    src/managers/battery_manager.cpp
     src/managers/brakes_manager.cpp
     src/managers/dashboard_manager.cpp
+    src/managers/doors_manager.cpp
     src/managers/engine_manager.cpp
     src/managers/health_monitor.cpp
     src/managers/lighting_manager.cpp
@@ -83,6 +86,7 @@ add_library(cvc_diagnostics
     src/diagnostics/diagnostic_client.cpp
     src/diagnostics/diagnostic_server.cpp
     src/diagnostics/dtc.cpp
+    src/diagnostics/initiated_bit_runner.cpp
     src/diagnostics/dtc_file.cpp
     src/diagnostics/dtc_recorder.cpp
     src/diagnostics/dtc_store.cpp
@@ -94,6 +98,10 @@ target_link_libraries(cvc_diagnostics PUBLIC cvc_comm cvc_core cvc_faults cvc_sh
 
 # Test environment: simulated vehicle units.
 add_library(cvc_simulation
+    src/simulation/simulated_air_conditioning_unit.cpp
+    src/simulation/simulated_battery_unit.cpp
+    src/simulation/simulated_bit_listener.cpp
+    src/simulation/simulated_doors_unit.cpp
     src/simulation/simulated_brakes_unit.cpp
     src/simulation/simulated_engine_unit.cpp
     src/simulation/simulated_lighting_unit.cpp

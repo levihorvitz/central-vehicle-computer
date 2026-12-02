@@ -1,7 +1,8 @@
 // The brake unit of the simulated car, as a separate process on the CAN bus.
-// Keys: space presses or releases the brake pedal, b makes the power-on self-test fail or pass, s stops or resumes
-// sending, q quits.
+// Keys: space presses or releases the brake pedal, + and - change the vehicle speed by 10 km/h, b makes the
+// self-test fail or pass, s stops or resumes sending, q quits.
 
+#include <algorithm>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -51,8 +52,12 @@ public:
             if (key == ' ') {
                 unit_.setPedalPressed(!unit_.pedalPressed());
                 changed = true;
+            } else if (key == '+' || key == '-') {
+                const float speedKmh = unit_.speedKmh() + (key == '+' ? kSpeedStepKmh : -kSpeedStepKmh);
+                unit_.setSpeedKmh(std::clamp(speedKmh, 0.0F, kMaxSpeedKmh));
+                changed = true;
             } else if (key == 'b') {
-                unit_.setPowerOnBitFailing(!unit_.isPowerOnBitFailing());
+                unit_.setSelfTestFailing(!unit_.isSelfTestFailing());
                 changed = true;
             } else if (key == 's') {
                 unit_.setSending(!unit_.isSending());
@@ -67,13 +72,16 @@ public:
     }
 
     void printState() const {
-        std::printf("\rBrake pedal: %-8s  BIT: %-4s  Sending BRAKE_STATUS: %-3s ",
-                    unit_.pedalPressed() ? "PRESSED" : "released", unit_.isPowerOnBitFailing() ? "FAIL" : "ok",
-                    unit_.isSending() ? "yes" : "NO");
+        std::printf("\rBrake pedal: %-8s  Speed: %3.0f km/h  BIT: %-4s  Sending BRAKE_STATUS: %-3s ",
+                    unit_.pedalPressed() ? "PRESSED" : "released", static_cast<double>(unit_.speedKmh()),
+                    unit_.isSelfTestFailing() ? "FAIL" : "ok", unit_.isSending() ? "yes" : "NO");
         std::fflush(stdout);
     }
 
 private:
+    static constexpr float kSpeedStepKmh = 10.0F;
+    static constexpr float kMaxSpeedKmh = 200.0F;
+
     CSimulatedBrakesUnit& unit_;
     CCyclicScheduler& scheduler_;
 };
@@ -107,8 +115,8 @@ int main(int argc, char** argv) {
     std::signal(SIGINT, onStopSignal);
     std::signal(SIGTERM, onStopSignal);
     std::printf(
-        "Simulated brake unit on %.*s. Space: press/release the pedal, b: fail/pass self-test, s: stop/resume sending, "
-        "q: quit.\n",
+        "Simulated brake unit on %.*s. Space: press/release the pedal, +/-: speed, b: fail/pass self-test, "
+        "s: stop/resume sending, q: quit.\n",
         static_cast<int>(interfaceName.size()), interfaceName.data());
     keyboard.printState();
 

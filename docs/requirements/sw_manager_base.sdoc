@@ -186,9 +186,9 @@ RELATIONS:
 UID: SW_MGR_011
 STATUS: Approved
 TAGS: manager_base
-TITLE: Power-on BIT
-STATEMENT: The manager base shall keep the power-on BIT result that its manager passes on from each accepted status message (Running, Passed or Failed), and shall have a fault, with the severity of the unit-silent fault, whose condition is that the unit is not silent and either its last result is Failed, or it has not reported Passed since initialisation and at least 1 s has passed since initialisation.
-RATIONALE: Every unit must pass its power-on self-test before normal operation (SYS_BOOT_001); the unit reports the result in its status message (ADR 0012). 1 s is the start-up time a unit has for its first message (SW_MGR_005), so a unit that starts late is not a fault for a slow self-test. A failed self-test leaves the unit as unusable as a silent one, so the fault has the same severity. While the unit is silent, the silence fault stands for it.
+TITLE: Self-test
+STATEMENT: The manager base shall keep the self-test status that its manager passes on from each accepted status message (Running, Passed or Failed), of the power-on or of an initiated self-test, and shall have a fault, with the severity of the unit-silent fault, whose condition is that the unit is not silent and either its last status is Failed, or it has not reported Passed since initialisation and at least 1 s has passed since initialisation.
+RATIONALE: Every unit must pass its power-on self-test before normal operation (SYS_BOOT_001); the unit reports the result in its status message (ADR 0012). 1 s is the start-up time a unit has for its first message (SW_MGR_005), so a unit that starts late is not a fault for a slow self-test. A failed self-test leaves the unit as unusable as a silent one, so the fault has the same severity, whether the self-test ran at power-on or on request (ADR 0016). While the unit is silent, the silence fault stands for it.
 VERIFICATION: Test
 RELATIONS:
 - TYPE: Parent
@@ -209,3 +209,15 @@ RELATIONS:
   VALUE: SYS_FAULT_005
 - TYPE: Parent
   VALUE: SYS_DIAG_002
+
+[REQUIREMENT]
+UID: SW_MGR_013
+STATUS: Approved
+TAGS: manager_base
+TITLE: Self-test status published
+STATEMENT: The manager base shall publish with the faults of its unit, every cycle, the self-test status in the last accepted status message, or that no message has been accepted since initialisation.
+RATIONALE: An initiated self-test is followed by its status, Running and then Passed or Failed (ADR 0016); the runner of initiated self-tests reads it from the published faults.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DIAG_003

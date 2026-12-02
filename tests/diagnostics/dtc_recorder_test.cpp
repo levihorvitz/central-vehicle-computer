@@ -54,7 +54,7 @@ public:
 SUnitDtcs engineDtcs() {
     SUnitDtcs dtcs;
     dtcs.silence = kSilent;
-    dtcs.powerOnBit = kPowerOnBit;
+    dtcs.selfTest = kPowerOnBit;
     dtcs.faults[1] = kOverheat;
     return dtcs;
 }
@@ -63,10 +63,10 @@ class CDtcRecorderTest : public ::testing::Test {
 protected:
     void SetUp() override { ASSERT_TRUE(recorder_.addUnit(engine_, engineDtcs())); }
 
-    void publish(bool silent, bool powerOnBit, std::uint32_t faults) {
+    void publish(bool silent, bool selfTest, std::uint32_t faults) {
         SUnitFaults published;
         published.silenceFaultActive = silent;
-        published.powerOnBitFaultActive = powerOnBit;
+        published.selfTestFaultActive = selfTest;
         published.activeFaults = faults;
         engine_.publish(published);
     }

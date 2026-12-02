@@ -78,9 +78,10 @@ protected:
         return clock_;
     }
 
-    // Passes the power-on BIT result carried by an accepted status message; call from onMessage().
+    // Passes the self-test status carried by an accepted status message, of the power-on or of an initiated
+    // self-test (ADR 0012, ADR 0016); call from onMessage().
     // [SW_MGR_011]
-    void reportPowerOnBit(faults::EBitStatus status) noexcept;
+    void reportBitStatus(faults::EBitStatus status) noexcept;
 
 private:
     CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
@@ -118,8 +119,8 @@ private:
     std::array<faults::EFaultSeverity, kMaxUnitFaults> unitFaultSeverities_{};
     const std::size_t unitFaultCount_;
     faults::CFaultDebouncer silenceFault_;
-    faults::CFaultDebouncer powerOnBitFault_;
-    faults::EBitStatus powerOnBit_ = faults::EBitStatus::kRunning;
+    faults::CFaultDebouncer selfTestFault_;
+    faults::EBitStatus bitStatus_ = faults::EBitStatus::kRunning;
     bool powerOnBitPassed_ = false;
     std::array<faults::CFaultDebouncer, kMaxUnitFaults> unitFaults_{};
 

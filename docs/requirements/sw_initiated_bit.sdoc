@@ -1,0 +1,104 @@
+[DOCUMENT]
+TITLE: Software Requirements - Initiated Self-Test
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the runner of initiated self-tests (IBIT,
+CInitiatedBitRunner). It runs a unit's self-test when the diagnostic server asks for it (SW_DIAG_011),
+and gives the result: Passed, Failed or No response (ADR 0016).
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_IBIT_001
+STATUS: Approved
+TAGS: initiated_bit
+TITLE: Request
+STATEMENT: On a request to test a unit it knows, while no self-test is running, the runner shall start the self-test: it shall send BIT_REQUEST every cycle, with E2E protection, naming that unit until the unit reports its self-test Running, and naming no unit otherwise. A request while a self-test is running shall be refused as busy, and a request for a unit it does not know as unknown.
+RATIONALE: One self-test at a time keeps the bus load and the result simple. The unit is named until it is seen Running, so a lost BIT_REQUEST is sent again, and the unit starts once, when it is first named (ADR 0016).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DIAG_003
+
+[REQUIREMENT]
+UID: SW_IBIT_002
+STATUS: Approved
+TAGS: initiated_bit
+TITLE: Result
+STATEMENT: Once the unit has reported Running, the runner shall take as the result the first status after it that is not Running, Passed or Failed, and give it once.
+RATIONALE: The status before Running is the result of an earlier self-test and must not be taken for this one.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DIAG_003
+
+[REQUIREMENT]
+UID: SW_IBIT_003
+STATUS: Approved
+TAGS: initiated_bit
+TITLE: No response
+STATEMENT: When the unit has not reported Running, or has not ended its self-test, within 900 ms of the request, or is silent, the runner shall give the result No response.
+RATIONALE: The system must report within 1 s (SYS_DIAG_003): 900 ms leaves a cycle for the diagnostic server to answer and the 20 ms of the bus. A silent unit is not trusted with its last status.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DIAG_003
+
+[REQUIREMENT]
+UID: SW_IBIT_004
+STATUS: Approved
+TAGS: initiated_bit, derived
+TITLE: Sending without allocation
+STATEMENT: The runner shall count each failed send of BIT_REQUEST, set the interface status to Lost when the bus component reports the interface lost (SW_CANRX_011), and shall not allocate memory while running a cycle.
+RATIONALE: Derived, as for the other messages the central computer sends (SW_VSM_004), and from ADR 0005.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_IBIT_005
+STATUS: Approved
+TAGS: initiated_bit, derived
+TITLE: Units
+STATEMENT: The runner shall take the published faults of up to 8 units, each with the unit name of the ICD, before the first cycle, and refuse a unit already added, no unit, more units or later ones without side effects.
+RATIONALE: Derived from ADR 0005: a fixed-size table, set up once.
+VERIFICATION: Test

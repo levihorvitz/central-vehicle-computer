@@ -52,7 +52,7 @@ const TDtcCode kAbs = makeDtc('C', 0x1001);
 SUnitDtcs engineDtcs() {
     SUnitDtcs dtcs;
     dtcs.silence = kEngineSilent;
-    dtcs.powerOnBit = kEngineBit;
+    dtcs.selfTest = kEngineBit;
     dtcs.faults[0] = kEngineFault;
     dtcs.faults[1] = kCoolant;
     return dtcs;  // Fault 2 has no DTC.
@@ -202,7 +202,7 @@ TEST_F(CDashboardManagerTest, LampsGoOutWhenTheFaultsClear) {
 TEST_F(CDashboardManagerTest, SendsTheActiveFaultListOneEntryPerCycleInTurn) {
     SUnitFaults engine = faultsWith(0b110U, EFaultSeverity::kDegraded);  // Fault 2 has no DTC.
     engine.silenceFaultActive = true;
-    engine.powerOnBitFaultActive = true;
+    engine.selfTestFaultActive = true;
     engine_.publish(engine);
     brakes_.publish(faultsWith(0b1U, EFaultSeverity::kCritical));
 
@@ -232,13 +232,13 @@ TEST_F(CDashboardManagerTest, SendsAtMost32Entries) {
     std::array<CStatusEntry<SUnitFaults>, 6U> more;
     SUnitDtcs dtcs;
     dtcs.silence = makeDtc('U', 0x0200);
-    dtcs.powerOnBit = makeDtc('U', 0x0201);
+    dtcs.selfTest = makeDtc('U', 0x0201);
     for (std::size_t i = 0U; i < SUnitDtcs::kMaxFaults; ++i) {
         dtcs.faults[i] = makeDtc('U', static_cast<std::uint16_t>(0x0210U + i));
     }
     SUnitFaults all = faultsWith(0xFFU, EFaultSeverity::kWarning);
     all.silenceFaultActive = true;
-    all.powerOnBitFaultActive = true;
+    all.selfTestFaultActive = true;
     for (CStatusEntry<SUnitFaults>& unit : more) {
         ASSERT_TRUE(manager_.addUnit(unit, dtcs));
         unit.publish(all);  // 10 DTCs each: 60 in all.

@@ -142,8 +142,8 @@ RELATIONS:
 UID: SW_LGT_008
 STATUS: Approved
 TAGS: lighting_manager
-TITLE: Lighting unit power-on BIT
-STATEMENT: The lighting manager shall pass the LightBitStatus of each accepted LIGHT_STATUS message to the manager base (SW_MGR_011); a value that the codec reports as invalid shall be passed as Failed.
+TITLE: Lighting unit self-test
+STATEMENT: The lighting manager shall pass the LightBitStatus of each accepted LIGHT_STATUS message to the manager base (SW_MGR_011, SW_MGR_013); a value that the codec reports as invalid shall be passed as Failed.
 RATIONALE: The lighting unit reports its power-on self-test in its status message (ADR 0012). A result that the ICD does not allow cannot be trusted as Passed.
 VERIFICATION: Test
 RELATIONS:

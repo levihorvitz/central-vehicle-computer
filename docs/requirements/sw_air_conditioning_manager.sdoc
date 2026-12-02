@@ -1,0 +1,119 @@
+[DOCUMENT]
+TITLE: Software Requirements - Air Conditioning Manager
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the air conditioning manager, a reacting manager
+(ADR 0002). It monitors AC_STATUS and sends AC_COMMAND, which allows the compressor only while the
+vehicle is in Normal, the engine runs and the battery is charged. It runs after the vehicle state
+manager, for the vehicle state of the same cycle.
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_AC_001
+STATUS: Approved
+TAGS: air_conditioning_manager
+TITLE: Compressor allowed
+STATEMENT: In each cycle, the air conditioning manager shall allow the compressor only when the vehicle state published in the same cycle is Normal, the engine state is Running and the battery voltage is known and at least 12.0 V.
+RATIONALE: The compressor is a comfort load. In Limited and Safe the system sheds it, so the power goes to what keeps the car safe; the engine drives the compressor; and a low or unknown battery is not loaded further. Anything unknown sheds it.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_STATE_001
+- TYPE: Parent
+  VALUE: SYS_MON_001
+
+[REQUIREMENT]
+UID: SW_AC_002
+STATUS: Approved
+TAGS: air_conditioning_manager
+TITLE: AC_COMMAND every cycle
+STATEMENT: The air conditioning manager shall send AC_COMMAND once in every cycle, with E2E protection, and count each failed send; when the bus component reports the interface lost, it shall set the interface status to Lost (SW_CANRX_011).
+RATIONALE: As for every message of the ICD (ADR 0008): a lost command is corrected in the next cycle.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_001
+
+[REQUIREMENT]
+UID: SW_AC_003
+STATUS: Approved
+TAGS: air_conditioning_manager
+TITLE: A/C unit silent
+STATEMENT: The air conditioning manager shall give the unit-silent fault (SW_MGR_009) the severity Warning.
+RATIONALE: Air conditioning is comfort, not safety: the driver is told.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_AC_004
+STATUS: Approved
+TAGS: air_conditioning_manager
+TITLE: Compressor not allowed
+STATEMENT: The air conditioning manager shall have a fault of severity Warning whose condition is that the last accepted AC_STATUS message, while the unit is not silent, reports the compressor on and the command sent in the same cycle does not allow it.
+RATIONALE: The unit does not follow the load shedding. The unit applies a command within one or two cycles, shorter than the 60 ms confirmation (SYS_FAULT_002). The compressor off while allowed is no fault: the driver may switch the A/C off.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_001
+
+[REQUIREMENT]
+UID: SW_AC_005
+STATUS: Approved
+TAGS: air_conditioning_manager
+TITLE: Self-test
+STATEMENT: The air conditioning manager shall pass on the self-test status of each accepted AC_STATUS message to the manager base (SW_MGR_011, SW_MGR_013); a value that the codec reports as invalid shall be passed as Failed.
+RATIONALE: The A/C unit reports its self-test in its status message, as every unit does (ADR 0012).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_BOOT_001
+- TYPE: Parent
+  VALUE: SYS_DIAG_003

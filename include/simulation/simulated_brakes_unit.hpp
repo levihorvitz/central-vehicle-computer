@@ -5,12 +5,14 @@
 #include "comm/can_bus.hpp"
 #include "comm/e2e_sender.hpp"
 #include "core/task.hpp"
-#include "simulation/simulated_power_on_bit.hpp"
+#include "simulation/simulated_bit_listener.hpp"
+#include "simulation/simulated_self_test.hpp"
 
 namespace cvc::simulation {
 
-// The brake unit of the simulated car: sends BRAKE_STATUS, E2E-protected, once per step.
-// Sending can be stopped to show how the central computer handles a silent unit.
+// The brake unit of the simulated car: sends BRAKE_STATUS, E2E-protected, once per step, with the pedal and
+// the vehicle speed. Sending can be stopped to show how the central computer handles a silent unit. Runs its
+// self-test again when BIT_REQUEST names it.
 class CSimulatedBrakesUnit final : public core::ITask {
 public:
     explicit CSimulatedBrakesUnit(comm::ICanBus& bus) noexcept;
@@ -26,6 +28,12 @@ public:
     [[nodiscard]]
     bool pedalPressed() const noexcept;
 
+    // The vehicle speed from the wheel speed sensors, sent in BRAKE_STATUS (0 to 300 km/h).
+    void setSpeedKmh(float speedKmh) noexcept;
+
+    [[nodiscard]]
+    float speedKmh() const noexcept;
+
     void setSending(bool sending) noexcept;
 
     [[nodiscard]]
@@ -34,11 +42,11 @@ public:
     [[nodiscard]]
     std::uint64_t failedSends() const noexcept;
 
-    // Makes the power-on self-test report Failed once it has run, to show the central computer's reaction.
-    void setPowerOnBitFailing(bool failing) noexcept;
+    // Makes every self-test report Failed once it has run, to show the central computer's reaction.
+    void setSelfTestFailing(bool failing) noexcept;
 
     [[nodiscard]]
-    bool isPowerOnBitFailing() const noexcept;
+    bool isSelfTestFailing() const noexcept;
 
     void step() noexcept override;
 
@@ -50,7 +58,9 @@ private:
     bool pedalPressed_ = false;
     bool sending_ = true;
     std::uint64_t failedSends_ = 0U;
-    CSimulatedPowerOnBit powerOnBit_;
+    float speedKmh_ = 0.0F;
+    CSimulatedSelfTest selfTest_;
+    CSimulatedBitListener bitListener_{comm::EBitTarget::kBrakes};
 };
 
 }  // namespace cvc::simulation
