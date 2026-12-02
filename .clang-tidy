@@ -1,0 +1,50 @@
+---
+# clang-tidy configuration for production code (src/, include/, apps/). See docs/coding-guidelines.md.
+# Every disabled check has a reason:
+#   bugprone-easily-swappable-parameters        flags most constructors that take two references.
+#   modernize-use-trailing-return-type          a style choice; the project uses leading return types.
+#   modernize-use-auto                          the project writes explicit types.
+#   readability-magic-numbers,
+#   cppcoreguidelines-avoid-magic-numbers       bit positions, masks and sizes come from the ICD and the requirements.
+#   readability-identifier-length               short names such as id and i are clear in context.
+#   readability-redundant-member-init           every member is initialised explicitly, even with {}.
+#   cppcoreguidelines-avoid-const-or-ref-data-members
+#                                               dependencies are injected by reference (ADR 0009); such classes
+#                                               delete copy and move instead.
+#   cppcoreguidelines-pro-bounds-constant-array-index
+#                                               std::array indexing with checked run-time indexes; no GSL.
+#   cppcoreguidelines-pro-bounds-pointer-arithmetic,
+#   cppcoreguidelines-pro-type-union-access     needed by C APIs: argv, CMSG_* macros, SocketCAN's can_frame.
+#   cppcoreguidelines-pro-type-vararg           std::snprintf and std::printf are the formatting functions that
+#                                               do not allocate (ADR 0005).
+#   misc-include-cleaner                        reports glibc's internal headers instead of the public ones.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  cert-*,
+  concurrency-*,
+  cppcoreguidelines-*,
+  -cppcoreguidelines-avoid-const-or-ref-data-members,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -cppcoreguidelines-pro-bounds-constant-array-index,
+  -cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  -cppcoreguidelines-pro-type-union-access,
+  -cppcoreguidelines-pro-type-vararg,
+  misc-*,
+  -misc-include-cleaner,
+  modernize-*,
+  -modernize-use-auto,
+  -modernize-use-trailing-return-type,
+  performance-*,
+  readability-*,
+  -readability-identifier-length,
+  -readability-magic-numbers,
+  -readability-redundant-member-init
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/include/.*'
+CheckOptions:
+  # An interface declares only a virtual destructor; its implementations decide about copy and move.
+  - key: cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor
+    value: true
+...

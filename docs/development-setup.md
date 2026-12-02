@@ -27,7 +27,7 @@ sudo apt update && sudo apt upgrade -y
 ## 2. Base tools
 
 ```bash
-sudo apt install -y build-essential cmake git can-utils pipx unzip
+sudo apt install -y build-essential cmake git can-utils pipx unzip clang-format-18 clang-tidy-18
 pipx ensurepath
 ```
 
@@ -96,6 +96,8 @@ The first `cmake` downloads GoogleTest. The last line must end with `100% tests 
 
 Before opening a pull request, run `scripts/build_and_test.sh`. It builds and tests the release, AddressSanitizer + UBSan and ThreadSanitizer configurations with warnings as errors, as CI does.
 
+Then run `scripts/lint.sh`. It checks the formatting of every C++ file with clang-format (`.clang-format`) and runs clang-tidy (`.clang-tidy`) on `src/` and `apps/`, as CI does. To fix the formatting of a file: `clang-format-18 -i <file>`.
+
 ## 8. Virtual CAN
 
 The simulated car runs on a virtual CAN bus, `vcan0`:
@@ -130,6 +132,7 @@ If you use Claude Code, read `CLAUDE.md` first: it never commits, pushes or open
 | --- | --- |
 | Build and run all tests | `cmake --build build -j && ctest --test-dir build --output-on-failure` |
 | Build and test all CI configurations (before a pull request) | `scripts/build_and_test.sh` |
+| Check formatting and run clang-tidy (before a pull request) | `scripts/lint.sh` |
 | Browse the requirements | `strictdoc server .`, then open http://127.0.0.1:5111 |
 | Show the communication matrix | `cantools dump icd/central_vehicle_computer.dbc` |
 | Run the scheduler demo | `./build/apps/scheduler_demo 5` |

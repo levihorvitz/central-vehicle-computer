@@ -3,6 +3,7 @@
 [![Build and test](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/build.yml/badge.svg)](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/build.yml)
 [![Requirements](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/requirements.yml/badge.svg)](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/requirements.yml)
 [![ICD](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/icd.yml/badge.svg)](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/icd.yml)
+[![Static analysis](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/lint.yml/badge.svg)](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/lint.yml)
 
 A Central Vehicle Computer (CVC) for a car, in C++17 on Linux. It runs a 50 Hz cyclic scheduler, monitors the vehicle units over a CAN bus, detects and handles faults, decides one vehicle state, and shows the car's state on a dashboard.
 
@@ -39,7 +40,7 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 | Brakes and lighting managers: brake lights follow the pedal, and turn on when the brake unit falls silent | |
 | Simulated brake and lighting units, terminal dashboard | |
 | Communication matrix (ICD) v1.0.0 for engine, brakes and lighting | |
-| 232 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD and generated code | |
+| 232 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format) and static analysis (clang-tidy) | |
 
 Later phases: full simulation with built-in test and fault injection (`v0.2.0`), then the real car with GPS time and a hardware watchdog (`v1.0.0`). Work is tracked on the project board.
 
@@ -52,7 +53,7 @@ Later phases: full simulation with built-in test and fault injection (`v0.2.0`),
 | Interface control document under change requests and semantic versioning | [icd/central_vehicle_computer.dbc](icd/central_vehicle_computer.dbc), [docs/icd](docs/icd) |
 | Detailed design before implementation | [docs/design](docs/design) |
 | Test-driven development; injected clock for deterministic timing tests | [tests](tests) |
-| No dynamic allocation after initialisation; strict warnings as errors | [docs/coding-guidelines.md](docs/coding-guidelines.md) |
+| No dynamic allocation after initialisation; strict warnings as errors; clang-format and clang-tidy in CI | [docs/coding-guidelines.md](docs/coding-guidelines.md), [.clang-tidy](.clang-tidy) |
 | Protected `main`: pull request, review and green CI for every change | `.github/workflows` |
 
 ## Quick start

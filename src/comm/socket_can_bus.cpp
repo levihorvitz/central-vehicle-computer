@@ -5,6 +5,7 @@
 #include <sys/uio.h>
 #include <unistd.h>
 #include <algorithm>
+#include <array>
 #include <cerrno>
 #include <chrono>
 #include <cstddef>
@@ -28,6 +29,44 @@ bool isObdRequestId(std::uint32_t id) noexcept {
     return id == kObdFunctionalRequestId || (kObdFirstPhysicalRequestId <= id && id <= kObdLastPhysicalRequestId);
 }
 
+// Milliseconds left until the deadline, rounded up, as poll() takes them.
+[[nodiscard]]
+int pollTimeoutMs(TSteadyClock::time_point deadline) noexcept {
+    const TSteadyClock::duration remaining = std::max(deadline - TSteadyClock::now(), TSteadyClock::duration::zero());
+    const std::chrono::milliseconds remainingMs = std::chrono::ceil<std::chrono::milliseconds>(remaining);
+    return static_cast<int>(
+        std::min<std::chrono::milliseconds::rep>(remainingMs.count(), std::numeric_limits<int>::max()));
+}
+
+// Finds the kernel's dropped frame count, which SO_RXQ_OVFL attaches to a received message.
+[[nodiscard]]
+bool findDroppedCount(msghdr& message, std::uint32_t& count) noexcept {
+    for (cmsghdr* header = CMSG_FIRSTHDR(&message); header != nullptr; header = CMSG_NXTHDR(&message, header)) {
+        if (header->cmsg_level == SOL_SOCKET && header->cmsg_type == SO_RXQ_OVFL) {
+            std::memcpy(&count, CMSG_DATA(header), sizeof(count));
+            return true;
+        }
+    }
+    return false;
+}
+
+// [SW_CAN_002] [SW_CAN_011]
+[[nodiscard]]
+bool isStandardDataFrame(const can_frame& frame) noexcept {
+    return (frame.can_id & (CAN_EFF_FLAG | CAN_RTR_FLAG | CAN_ERR_FLAG)) == 0U && frame.len <= kMaxCanDlc;
+}
+
+[[nodiscard]]
+SCanFrame toCanFrame(const can_frame& kernelFrame) noexcept {
+    SCanFrame frame{};
+    frame.id = kernelFrame.can_id;
+    frame.dlc = kernelFrame.len;
+    for (std::size_t i = 0U; i < static_cast<std::size_t>(kernelFrame.len); ++i) {
+        frame.data[i] = kernelFrame.data[i];
+    }
+    return frame;
+}
+
 }  // namespace
 
 CSocketCanBus::CSocketCanBus(core::IClock& clock) : clock_(clock) {}
@@ -45,7 +84,7 @@ EOpenResult CSocketCanBus::open(std::string_view interfaceName, EBusMode mode) {
         return EOpenResult::kFailed;
     }
 
-    char name[IFNAMSIZ]{};
+    std::array<char, IFNAMSIZ> name{};
     for (std::size_t i = 0U; i < interfaceName.size(); ++i) {
         name[i] = interfaceName[i];
     }
@@ -60,7 +99,7 @@ EOpenResult CSocketCanBus::open(std::string_view interfaceName, EBusMode mode) {
         return EOpenResult::kFailed;
     };
 
-    const unsigned int index = ::if_nametoindex(name);
+    const unsigned int index = ::if_nametoindex(name.data());
     if (index == 0U) {
         return fail();
     }
@@ -68,6 +107,7 @@ EOpenResult CSocketCanBus::open(std::string_view interfaceName, EBusMode mode) {
     sockaddr_can address{};
     address.can_family = static_cast<sa_family_t>(AF_CAN);
     address.can_ifindex = static_cast<int>(index);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): bind() takes the generic sockaddr type.
     if (::bind(fd, reinterpret_cast<const sockaddr*>(&address), static_cast<socklen_t>(sizeof(address))) != 0) {
         return fail();
     }
@@ -146,18 +186,8 @@ EReceiveResult CSocketCanBus::receive(SReceivedFrame& received, core::TDuration 
         TSteadyClock::now() + std::chrono::duration_cast<TSteadyClock::duration>(timeout);
 
     while (true) {
-        const TSteadyClock::duration remaining =
-            std::max(deadline - TSteadyClock::now(), TSteadyClock::duration::zero());
-
-        const std::chrono::milliseconds remainingMs = std::chrono::ceil<std::chrono::milliseconds>(remaining);
-
-        const int pollTimeout = static_cast<int>(
-            std::min<std::chrono::milliseconds::rep>(remainingMs.count(), std::numeric_limits<int>::max()));
-
         pollfd pollEntry{fd_, POLLIN, 0};
-
-        const int ready = ::poll(&pollEntry, 1U, pollTimeout);
-
+        const int ready = ::poll(&pollEntry, 1U, pollTimeoutMs(deadline));
         if (ready == 0) {
             return EReceiveResult::kTimeout;
         }
@@ -173,13 +203,13 @@ EReceiveResult CSocketCanBus::receive(SReceivedFrame& received, core::TDuration 
 
         can_frame kernelFrame{};
         iovec ioVector{&kernelFrame, sizeof(kernelFrame)};
-        alignas(cmsghdr) char control[CMSG_SPACE(sizeof(std::uint32_t))]{};
+        alignas(cmsghdr) std::array<char, CMSG_SPACE(sizeof(std::uint32_t))> control{};
 
         msghdr message{};
         message.msg_iov = &ioVector;
         message.msg_iovlen = 1U;
-        message.msg_control = control;
-        message.msg_controllen = sizeof(control);
+        message.msg_control = control.data();
+        message.msg_controllen = control.size();
 
         const ssize_t bytes = ::recvmsg(fd_, &message, MSG_DONTWAIT);
         if (bytes == -1) {
@@ -192,26 +222,16 @@ EReceiveResult CSocketCanBus::receive(SReceivedFrame& received, core::TDuration 
             continue;
         }
 
-        for (cmsghdr* header = CMSG_FIRSTHDR(&message); header != nullptr; header = CMSG_NXTHDR(&message, header)) {
-            if (header->cmsg_level == SOL_SOCKET && header->cmsg_type == SO_RXQ_OVFL) {
-                std::uint32_t droppedCount = 0U;
-                std::memcpy(&droppedCount, CMSG_DATA(header), sizeof(droppedCount));
-                dropped_.store(droppedCount);
-            }
+        std::uint32_t droppedCount = 0U;
+        if (findDroppedCount(message, droppedCount)) {
+            dropped_.store(droppedCount);
         }
 
-        if ((kernelFrame.can_id & (CAN_EFF_FLAG | CAN_RTR_FLAG | CAN_ERR_FLAG)) != 0U || kernelFrame.len > kMaxCanDlc) {
+        if (!isStandardDataFrame(kernelFrame)) {
             continue;
         }
 
-        SCanFrame frame{};
-        frame.id = kernelFrame.can_id;
-        frame.dlc = kernelFrame.len;
-        for (std::size_t i = 0U; i < static_cast<std::size_t>(kernelFrame.len); ++i) {
-            frame.data[i] = kernelFrame.data[i];
-        }
-
-        received.frame = frame;
+        received.frame = toCanFrame(kernelFrame);
         received.timestamp = clock_.now();
         return EReceiveResult::kReceived;
     }

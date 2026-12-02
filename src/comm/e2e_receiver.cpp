@@ -6,11 +6,11 @@ CE2eReceiver::CE2eReceiver(TMessageId id) noexcept : id_(id) {}
 
 EE2eResult CE2eReceiver::check(const TPayload& payload) noexcept {
     lostMessages_ = 0;
-    std::uint8_t crc = e2eCrc(id_, payload);
+    const std::uint8_t crc = e2eCrc(id_, payload);
     if (payload[kCrcByte] != crc) {
         return EE2eResult::kCorrupted;
     }
-    std::uint8_t newCounter = static_cast<std::uint8_t>(payload[kCounterByte] & kCounterMask);
+    const std::uint8_t newCounter = static_cast<std::uint8_t>(payload[kCounterByte] & kCounterMask);
 
     if (!hasLastCounter_) {
         hasLastCounter_ = true;
@@ -18,7 +18,7 @@ EE2eResult CE2eReceiver::check(const TPayload& payload) noexcept {
         return EE2eResult::kOk;
     }
 
-    std::uint8_t diff = static_cast<std::uint8_t>((newCounter + kCounterModulo - lastCounter_) % kCounterModulo);
+    const std::uint8_t diff = static_cast<std::uint8_t>((newCounter + kCounterModulo - lastCounter_) % kCounterModulo);
     lastCounter_ = newCounter;
     if (diff == 0) {
         return EE2eResult::kRepeated;
