@@ -142,6 +142,8 @@ If you use Claude Code, read `CLAUDE.md` first: it never commits, pushes or open
 | Watch the bus on the terminal dashboard | `./build/apps/terminal_dashboard` |
 | Open the web dashboard | `./build/apps/web_dashboard`, then `http://localhost:8080/`; from a phone see [the dashboard design](design/dashboard.md) |
 | Read or clear the central computer's DTCs | `./build/apps/diagnostic_tool read`, `./build/apps/diagnostic_tool clear` |
+| Run the car stage at the desk | `./build/apps/simulated_obd_ecu`, then `./build/apps/drive_logger vcan0 none drives` ([design](design/drive_logger.md)) |
+| Read the car's fault codes | `./build/apps/diagnostic_tool vehicle-dtcs` (`can0`; or `vcan0` with the simulated ECU) |
 | Run a unit's self-test | `./build/apps/diagnostic_tool selftest engine` (or `brakes`, `lighting`, `battery`, `doors`, `aircon`) |
 | See local and GitHub branches | `git branch -vv` |
 

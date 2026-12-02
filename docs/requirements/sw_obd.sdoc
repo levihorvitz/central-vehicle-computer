@@ -1,0 +1,135 @@
+[DOCUMENT]
+TITLE: Software Requirements - OBD-II on the Vehicle
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of reading the real vehicle with OBD-II in the car
+stage (ADR 0017): the OBD poller of the drive logger, and reading the vehicle's fault codes with the
+diagnostic tool. The bus component sends nothing in real-vehicle mode but OBD-II requests (SW_CAN_009).
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_OBD_001
+STATUS: Approved
+TAGS: obd
+TITLE: Requests
+STATEMENT: The OBD poller shall request vehicle speed (PID 0D), engine speed (0C), coolant temperature (05) and control-module voltage (42) with OBD-II service 01, in turn, as single frames 02 01 <PID> on the functional address 0x7DF, with one request at a time and at most one request per cycle.
+RATIONALE: The four values of SYS_VEH_001 are standard PIDs (SAE J1979). The functional address reaches the engine control unit without knowing its address. One request at a time keeps the load and the matching of answers simple.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_VEH_001
+- TYPE: Parent
+  VALUE: SYS_SAFE_001
+
+[REQUIREMENT]
+UID: SW_OBD_002
+STATUS: Approved
+TAGS: obd
+TITLE: Rate limit
+STATEMENT: The OBD poller shall send no more than 20 requests in any interval of 1 s, counting a request whose send failed.
+RATIONALE: SYS_SAFE_002. A sliding window, so no burst at the edge of a second can exceed the limit; a failed send may still have reached the bus, so it counts.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_SAFE_002
+
+[REQUIREMENT]
+UID: SW_OBD_003
+STATUS: Approved
+TAGS: obd
+TITLE: No answer
+STATEMENT: When no answer to a request has been taken within 100 ms of sending it, the OBD poller shall count a timeout and go on with the next request.
+RATIONALE: An engine control unit answers within P2CAN, 50 ms (ISO 15765-4); twice that leaves a margin for the bus and the cycle. A missing answer must not stop the polling.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_VEH_001
+
+[REQUIREMENT]
+UID: SW_OBD_004
+STATUS: Approved
+TAGS: obd
+TITLE: Answers
+STATEMENT: The OBD poller shall take, for the request outstanding, the first single frame 41 <PID> <data> of the right length on 0x7E8 to 0x7EF, and compute the value with the formula of SAE J1979 for the PID; a single frame 7F 01 <code> shall end the request without a value and be counted; any other frame shall be ignored.
+RATIONALE: Several control units may answer a functional request; the first answer is enough. An unsupported PID is answered 7F and should not wait for the timeout.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_VEH_001
+
+[REQUIREMENT]
+UID: SW_OBD_005
+STATUS: Approved
+TAGS: obd
+TITLE: Published values
+STATEMENT: The OBD poller shall publish, every cycle, the last value read of each of the four, or that it is unknown: never read, or not read again for 1 s.
+RATIONALE: The drive logger reads them through the shared buffer (ADR 0003). 1 s is five rounds of the four values at 20 requests per second: a value older than that is not current.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_VEH_001
+
+[REQUIREMENT]
+UID: SW_OBD_006
+STATUS: Approved
+TAGS: obd, derived
+TITLE: Sending without waiting
+STATEMENT: The OBD poller shall count each failed send, never wait in the cycle for an answer, and not allocate memory while running a cycle.
+RATIONALE: Derived from ADR 0001 and ADR 0005: a request is sent in one cycle and its answer taken in a later one.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_OBD_007
+STATUS: Approved
+TAGS: obd
+TITLE: Vehicle fault codes
+STATEMENT: The diagnostic tool shall read the stored DTCs of the vehicle's engine control unit with OBD-II service 03, on 0x7E0 with the answer on 0x7E8, with the bus in real-vehicle mode, and list them.
+RATIONALE: SYS_VEH_002. Real-vehicle mode lets nothing but diagnostic requests leave (SW_CAN_009). The tool lists the car's codes next to the system's (diagnostic_tool read).
+VERIFICATION: Demonstration
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_VEH_002
+- TYPE: Parent
+  VALUE: SYS_SAFE_001

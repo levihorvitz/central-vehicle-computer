@@ -1,7 +1,10 @@
 // A diagnostic tool for the central computer on the CAN bus: reads or clears its stored DTCs with OBD-II
 // services 03 and 04 over ISO-TP (ADR 0014), and runs the self-test of a unit with UDS service 31 (ADR 0016).
+// It also reads the stored DTCs of the real vehicle's engine control unit with OBD-II service 03, in
+// real-vehicle mode (SYS_VEH_002).
 // Usage: diagnostic_tool read|clear [interface]
 //        diagnostic_tool selftest engine|brakes|lighting|battery|doors|aircon [interface]
+//        diagnostic_tool vehicle-dtcs [interface, default can0]
 
 #include <array>
 #include <cstddef>
@@ -50,7 +53,8 @@ constexpr std::array<SUnitName, 6> kUnits{{
 void printUsage() {
     std::fprintf(stderr,
                  "usage: diagnostic_tool read|clear [interface]\n"
-                 "       diagnostic_tool selftest engine|brakes|lighting|battery|doors|aircon [interface]\n");
+                 "       diagnostic_tool selftest engine|brakes|lighting|battery|doors|aircon [interface]\n"
+                 "       diagnostic_tool vehicle-dtcs [interface, default can0]\n");
 }
 
 const char* resultText(ERequestResult result) {
@@ -67,6 +71,11 @@ const char* resultText(ERequestResult result) {
     return "?";
 }
 
+// The engine control unit of the real vehicle (ISO 15765-4 physical addressing).
+constexpr cvc::comm::TMessageId kVehicleEcuRequestId = 0x7E0U;
+constexpr cvc::comm::TMessageId kVehicleEcuResponseId = 0x7E8U;
+constexpr std::string_view kDefaultVehicleInterface = "can0";
+
 int printDtcs(const CDiagnosticClient::TResponse& response, std::size_t length) {
     const std::uint8_t expected = CDiagnosticServer::kServiceReadDtcs + CDiagnosticServer::kPositiveResponseOffset;
     if (length < 2U || response[0] != expected || length != 2U + 2U * response[1]) {
@@ -80,7 +89,7 @@ int printDtcs(const CDiagnosticClient::TResponse& response, std::size_t length) 
         TDtcText text{};
         cvc::diagnostics::formatDtc(code, text);
         const char* const description = cvc::app::dtc::describe(code);
-        std::printf("  %s  %s\n", text.data(), description != nullptr ? description : "(not assigned)");
+        std::printf("  %s  %s\n", text.data(), description != nullptr ? description : "(no description here)");
     }
     return EXIT_SUCCESS;
 }
@@ -109,69 +118,67 @@ int printSelfTest(const CDiagnosticClient::TResponse& response, std::size_t leng
     }
 }
 
-}  // namespace
-
-int main(int argc, char** argv) {
-    const std::string_view command = argc > 1 ? std::string_view(argv[1]) : std::string_view();
+// What the command line asks for.
+struct SCommand {
     std::array<std::uint8_t, 4> request{};
     std::size_t requestLength = 1U;
-    std::uint16_t routine = 0U;
+    std::uint16_t routine = 0U;  // For selftest.
+    bool vehicle = false;        // The real vehicle's engine control unit rather than the central computer.
+    std::string_view interfaceName;
+};
+
+const SUnitName* findUnit(std::string_view name) {
+    for (const SUnitName& unit : kUnits) {
+        if (unit.name == name) {
+            return &unit;
+        }
+    }
+    return nullptr;
+}
+
+bool parseCommand(int argc, char** argv, SCommand& command) {
+    const std::string_view name = argc > 1 ? std::string_view(argv[1]) : std::string_view();
     int interfaceArgument = 2;
-    if (command == "read") {
-        request[0] = CDiagnosticServer::kServiceReadDtcs;
-    } else if (command == "clear") {
-        request[0] = CDiagnosticServer::kServiceClearDtcs;
-    } else if (command == "selftest" && argc > 2) {
-        const std::string_view unitName(argv[2]);
-        const SUnitName* found = nullptr;
-        for (const SUnitName& unit : kUnits) {
-            if (unit.name == unitName) {
-                found = &unit;
-            }
+    if (name == "read" || name == "vehicle-dtcs") {
+        command.vehicle = name == "vehicle-dtcs";
+        command.request[0] = CDiagnosticServer::kServiceReadDtcs;
+    } else if (name == "clear") {
+        command.request[0] = CDiagnosticServer::kServiceClearDtcs;
+    } else if (name == "selftest" && argc > 2) {
+        const SUnitName* const unit = findUnit(argv[2]);
+        if (unit == nullptr) {
+            return false;
         }
-        if (found == nullptr) {
-            printUsage();
-            return EXIT_FAILURE;
-        }
-        routine = static_cast<std::uint16_t>(CDiagnosticServer::kSelfTestRoutineBase +
-                                             static_cast<unsigned int>(found->unit));
-        request = {CDiagnosticServer::kServiceRoutineControl, CDiagnosticServer::kStartRoutine,
-                   static_cast<std::uint8_t>(routine >> 8U), static_cast<std::uint8_t>(routine & 0xFFU)};
-        requestLength = request.size();
+        command.routine =
+            static_cast<std::uint16_t>(CDiagnosticServer::kSelfTestRoutineBase + static_cast<unsigned int>(unit->unit));
+        command.request = {CDiagnosticServer::kServiceRoutineControl, CDiagnosticServer::kStartRoutine,
+                           static_cast<std::uint8_t>(command.routine >> 8U),
+                           static_cast<std::uint8_t>(command.routine & 0xFFU)};
+        command.requestLength = command.request.size();
         interfaceArgument = 3;
     } else {
-        printUsage();
-        return EXIT_FAILURE;
+        return false;
     }
-    const std::string_view interfaceName =
-        argc > interfaceArgument ? std::string_view(argv[interfaceArgument]) : kDefaultInterface;
-    const std::uint8_t service = request[0];
+    if (argc > interfaceArgument) {
+        command.interfaceName = argv[interfaceArgument];
+    } else {
+        command.interfaceName = command.vehicle ? kDefaultVehicleInterface : kDefaultInterface;
+    }
+    return true;
+}
 
-    CSystemClock clock;
-    CSocketCanBus bus(clock);
-    if (bus.open(interfaceName, EBusMode::kSimulation) != EOpenResult::kOpened) {
-        std::fprintf(stderr, "cannot open CAN interface %.*s\n", static_cast<int>(interfaceName.size()),
-                     interfaceName.data());
-        return EXIT_FAILURE;
-    }
-    CDiagnosticClient client(bus, CDiagnosticServer::kRequestId, CDiagnosticServer::kResponseId);
-    CDiagnosticClient::TResponse response{};
-    std::size_t length = 0U;
-    const ERequestResult result = client.request(request.data(), requestLength, response, length);
-    bus.close();
-    if (result != ERequestResult::kOk) {
-        std::fprintf(stderr, "%s\n", resultText(result));
-        return EXIT_FAILURE;
-    }
+int printResponse(const SCommand& command, const CDiagnosticClient::TResponse& response, std::size_t length) {
     if (length >= 3U && response[0] == CDiagnosticServer::kNegativeResponse) {
         std::fprintf(stderr, "negative response: service 0x%02X, code 0x%02X\n", response[1], response[2]);
         return EXIT_FAILURE;
     }
-    if (service == CDiagnosticServer::kServiceReadDtcs) {
-        return printDtcs(response, length);
-    }
-    if (service == CDiagnosticServer::kServiceRoutineControl) {
-        return printSelfTest(response, length, routine);
+    switch (command.request[0]) {
+        case CDiagnosticServer::kServiceReadDtcs:
+            return printDtcs(response, length);
+        case CDiagnosticServer::kServiceRoutineControl:
+            return printSelfTest(response, length, command.routine);
+        default:
+            break;
     }
     if (length != 1U ||
         response[0] != CDiagnosticServer::kServiceClearDtcs + CDiagnosticServer::kPositiveResponseOffset) {
@@ -180,4 +187,35 @@ int main(int argc, char** argv) {
     }
     std::printf("DTCs and faults cleared\n");
     return EXIT_SUCCESS;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    SCommand command;
+    if (!parseCommand(argc, argv, command)) {
+        printUsage();
+        return EXIT_FAILURE;
+    }
+
+    CSystemClock clock;
+    CSocketCanBus bus(clock);
+    // On the real vehicle only OBD-II requests may leave (SYS_SAFE_001): real-vehicle mode enforces it.
+    const EBusMode mode = command.vehicle ? EBusMode::kRealVehicle : EBusMode::kSimulation;
+    if (bus.open(command.interfaceName, mode) != EOpenResult::kOpened) {
+        std::fprintf(stderr, "cannot open CAN interface %.*s\n", static_cast<int>(command.interfaceName.size()),
+                     command.interfaceName.data());
+        return EXIT_FAILURE;
+    }
+    CDiagnosticClient client(bus, command.vehicle ? kVehicleEcuRequestId : CDiagnosticServer::kRequestId,
+                             command.vehicle ? kVehicleEcuResponseId : CDiagnosticServer::kResponseId);
+    CDiagnosticClient::TResponse response{};
+    std::size_t length = 0U;
+    const ERequestResult result = client.request(command.request.data(), command.requestLength, response, length);
+    bus.close();
+    if (result != ERequestResult::kOk) {
+        std::fprintf(stderr, "%s\n", resultText(result));
+        return EXIT_FAILURE;
+    }
+    return printResponse(command, response, length);
 }

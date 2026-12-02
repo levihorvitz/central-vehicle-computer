@@ -6,7 +6,7 @@ This document describes how the car central computer is built: its components, h
 
 The system is a Central Vehicle Computer (CVC) for a car. It monitors seven vehicle units over a CAN bus, detects and handles faults, decides one vehicle state, and shows the car's state on a dashboard.
 
-During development, every vehicle unit is a separate simulated process on a virtual CAN bus (`vcan0`). In the car, the same code runs on a Raspberry Pi and reads the real vehicle through its OBD-II port (`can0`), read-only.
+During development, every vehicle unit is a separate simulated process on a virtual CAN bus (`vcan0`). In the car, a drive logger built from the same libraries runs on a Raspberry Pi and reads the real vehicle through its OBD-II port (`can0`), read-only, with a GPS receiver ([ADR 0017](adr/0017-car-stage-drive-logger.md)).
 
 ```mermaid
 flowchart TB
@@ -62,6 +62,7 @@ flowchart TB
 | Diagnostics | DTC storage across restarts; reading and clearing DTCs, and running a unit's self-test, from a diagnostic tool over the CAN bus | `docs/requirements/sw_diagnostics.sdoc`, [design](design/diagnostics.md) |
 | Dashboard manager | Decides the warning lamps and the alert, and sends them with the active fault list to the dashboard | `docs/requirements/sw_dashboard_manager.sdoc`, [design](design/dashboard.md) |
 | Dashboard unit | Listens to the bus; terminal view for development, and a web dashboard for a phone's browser over Server-Sent Events | `docs/requirements/sw_dashboard.sdoc`, [design](design/dashboard.md), [ADR 0015](adr/0015-web-dashboard-server-sent-events.md) |
+| Car stage | On the Raspberry Pi in the car: OBD-II poller within 20 requests per second, GPS (NMEA), gear estimation, drive log; supervised by the systemd watchdog | `sw_obd.sdoc`, `sw_gps.sdoc`, `sw_gear.sdoc`, `sw_drive_log.sdoc`, `sw_watchdog.sdoc`; [design](design/drive_logger.md), [ADR 0017](adr/0017-car-stage-drive-logger.md), [ADR 0018](adr/0018-systemd-watchdog.md) |
 | Simulated car | Simulated vehicle units and the fault-injection interface (test environment) | engine, brake, lighting, battery, door and A/C units with keys to inject faults: [design](design/simulation_and_dashboard.md); scripted fault injection planned |
 
 ## Runtime view
@@ -105,7 +106,7 @@ Every message on the bus carries an alive counter and a CRC. See [ADR 0004](adr/
 | --- | --- | --- |
 | Development | Ubuntu 24.04 (WSL2 or virtual machine) | `vcan0` with simulated units |
 | CI | GitHub Actions, Ubuntu | `vcan0` where available, otherwise the in-memory bus |
-| Car | Raspberry Pi, Raspberry Pi OS | `can0` through a CAN HAT and the OBD-II port |
+| Car | Raspberry Pi, Raspberry Pi OS; `drive_logger` as a systemd service | `can0` through a CAN HAT and the OBD-II port, read-only; GPS on the serial port |
 
 The same source code builds for x86 (development) and ARM (Raspberry Pi).
 
@@ -120,4 +121,3 @@ The same source code builds for x86 (development) and ARM (Raspberry Pi).
 These decisions are still open; each gets an ADR when it is made:
 
 - Use of C++ exceptions.
-- How the scheduler's liveness signal reaches the watchdog.

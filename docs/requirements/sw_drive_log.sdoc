@@ -1,0 +1,103 @@
+[DOCUMENT]
+TITLE: Software Requirements - Drive Log
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the drive log of the car stage (ADR 0017): finding
+the drives, sampling them, and writing them to files.
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_LOG_001
+STATUS: Approved
+TAGS: drive_log
+TITLE: Drives
+STATEMENT: The drive logger shall start a drive when the engine speed is known and above 0, and end it when the engine has not run for 30 s, or when the logger stops; at the end it shall record the end time and the number of samples.
+RATIONALE: SYS_VEH_004. The engine running is the drive; 30 s keeps a stall or a stop at a level crossing in the same drive.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_VEH_004
+
+[REQUIREMENT]
+UID: SW_LOG_002
+STATUS: Approved
+TAGS: drive_log
+TITLE: Samples
+STATEMENT: During a drive, the drive logger shall record a sample every 200 ms: the timestamp (SW_GPS_005), the position and GPS speed if there is a fix, the four vehicle values, and the estimated gear, each as known or unknown.
+RATIONALE: 5 samples a second matches the rate the values are read at (SW_OBD_002) and gives the position more than once a second (SYS_LOC_001).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_VEH_004
+- TYPE: Parent
+  VALUE: SYS_LOC_001
+- TYPE: Parent
+  VALUE: SYS_TIME_001
+- TYPE: Parent
+  VALUE: SYS_TIME_002
+
+[REQUIREMENT]
+UID: SW_LOG_003
+STATUS: Approved
+TAGS: drive_log
+TITLE: Files
+STATEMENT: The drive logger shall hand its records to a writer thread through a queue of 256 records, counting a record the queue cannot take, and the writer shall write each drive to a CSV file of its own, named by its start time, with a line per sample, never overwriting an existing file, and at the end sync it to storage and write a summary file; a failed write shall be counted.
+RATIONALE: Writing files must not wait in the cycle (ADR 0001). One CSV per drive can be reviewed in any spreadsheet and replayed as a test scenario (SYS_VEH_004). Syncing before the summary means a summary never describes data a power loss could still take.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_VEH_004
+
+[REQUIREMENT]
+UID: SW_LOG_004
+STATUS: Approved
+TAGS: drive_log
+TITLE: Speed comparison
+STATEMENT: The drive logger shall report, in the summary of each drive, the number of samples with both a GPS fix and a vehicle speed of at least 10 km/h, and over them the mean, the mean absolute and the largest absolute difference of GPS speed minus vehicle speed.
+RATIONALE: SYS_LOC_002: the mean shows the speedometer's error with its sign. Below 10 km/h GPS speed is mostly noise.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_LOC_002

@@ -1,0 +1,85 @@
+[DOCUMENT]
+TITLE: Software Requirements - Watchdog
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of supervising the drive logger in the car with the
+systemd service watchdog (ADR 0018).
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_WDG_001
+STATUS: Approved
+TAGS: watchdog
+TITLE: Keep-alive
+STATEMENT: After each completed scheduler cycle, the watchdog feeder shall send WATCHDOG=1 to systemd's notification socket, at most once every half watchdog interval; without a notification socket or a watchdog interval it shall send nothing.
+RATIONALE: SYS_ROB_001: if the cycle stops completing, the keep-alives stop and systemd restarts the service (ADR 0018). Half the interval is what sd_notify(3) advises.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_ROB_001
+
+[REQUIREMENT]
+UID: SW_WDG_002
+STATUS: Approved
+TAGS: watchdog
+TITLE: Ready and stopping
+STATEMENT: The watchdog feeder shall send READY=1 when start-up is done and STOPPING=1 when a clean shutdown begins.
+RATIONALE: With Type=notify, systemd counts the start-up as done only after READY=1, and a clean stop is not taken for a hang.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_ROB_001
+
+[REQUIREMENT]
+UID: SW_WDG_003
+STATUS: Approved
+TAGS: watchdog
+TITLE: Service
+STATEMENT: The drive logger shall run as a systemd service with a watchdog interval of 10 s, restarted always, 2 s after it stops.
+RATIONALE: A hang is found within 10 s and the logger runs again within about 12 s plus its start-up, inside the 30 s of SYS_ROB_001 (deploy/drive_logger.service).
+VERIFICATION: Inspection
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_ROB_001

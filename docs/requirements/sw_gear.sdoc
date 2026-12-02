@@ -1,0 +1,72 @@
+[DOCUMENT]
+TITLE: Software Requirements - Gear Estimation
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the gear estimator of the drive logger (ADR 0017).
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_GEAR_001
+STATUS: Approved
+TAGS: gear
+TITLE: Gear
+STATEMENT: The gear estimator shall give the gear whose configured engine speed per vehicle speed (rpm per km/h) is nearest to the measured one, if it is within 8 % of it, and no gear otherwise.
+RATIONALE: In a manual car, engine speed over vehicle speed is fixed for each gear by the gearbox and final drive (SYS_VEH_003). Outside the tolerance the clutch is slipping or the gearbox is in neutral. The ratios are measured on the car (docs/design/drive_logger.md).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_VEH_003
+
+[REQUIREMENT]
+UID: SW_GEAR_002
+STATUS: Approved
+TAGS: gear
+TITLE: Too slow to tell
+STATEMENT: The gear estimator shall give no gear when the vehicle speed is unknown or below 10 km/h, or the engine speed is unknown or below 600 rpm.
+RATIONALE: At low speed the ratio is dominated by clutch slip and the 1 km/h resolution of PID 0D.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_VEH_003

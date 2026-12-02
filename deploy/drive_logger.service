@@ -1,0 +1,24 @@
+# systemd unit for the drive logger on the Raspberry Pi (ADR 0018).
+# Install: sudo cp deploy/drive_logger.service /etc/systemd/system/ && sudo systemctl enable --now drive_logger
+# The paths assume the repository is built in /home/pi/central-vehicle-computer; adjust them if it is not.
+
+[Unit]
+Description=Central vehicle computer - drive logger (OBD-II, GPS, drive log)
+After=network.target
+# The CAN interface is set up by the system (can0 at 500 kbit/s, see docs/design/drive_logger.md).
+
+[Service]
+Type=notify
+WorkingDirectory=/home/pi/central-vehicle-computer
+ExecStartPre=/bin/mkdir -p drives
+ExecStart=/home/pi/central-vehicle-computer/build/apps/drive_logger can0 /dev/serial0 drives 9600
+# The logger sends WATCHDOG=1 at least every 5 s while its cycle runs. Without it for 10 s, systemd stops it
+# with SIGABRT and starts it again after 2 s: back within 30 s of a hang (SYS_ROB_001).
+WatchdogSec=10
+Restart=always
+RestartSec=2
+NotifyAccess=main
+User=pi
+
+[Install]
+WantedBy=multi-user.target

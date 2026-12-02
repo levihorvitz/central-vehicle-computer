@@ -101,13 +101,37 @@ add_library(cvc_simulation
     src/simulation/simulated_air_conditioning_unit.cpp
     src/simulation/simulated_battery_unit.cpp
     src/simulation/simulated_bit_listener.cpp
-    src/simulation/simulated_doors_unit.cpp
     src/simulation/simulated_brakes_unit.cpp
+    src/simulation/simulated_doors_unit.cpp
     src/simulation/simulated_engine_unit.cpp
     src/simulation/simulated_lighting_unit.cpp
+    src/simulation/simulated_obd_ecu.cpp
 )
 target_include_directories(cvc_simulation PUBLIC include)
 target_link_libraries(cvc_simulation PUBLIC cvc_comm cvc_core)
+
+# The car stage: OBD-II on the real vehicle, GPS, gear estimation and the drive log (ADR 0017).
+add_library(cvc_car
+    src/drive_log/drive_log_format.cpp
+    src/drive_log/drive_log_writer.cpp
+    src/drive_log/drive_logger.cpp
+    src/gps/gps_receiver.cpp
+    src/gps/nmea.cpp
+    src/gps/nmea_line_reader.cpp
+    src/vehicle/gear_estimator.cpp
+    src/vehicle/obd_poller.cpp
+    src/vehicle/request_rate_limiter.cpp
+)
+target_include_directories(cvc_car PUBLIC include)
+target_link_libraries(cvc_car PUBLIC cvc_comm cvc_core cvc_shared_buffer Threads::Threads)
+
+# Operating-system services: the serial port and the systemd watchdog (ADR 0018).
+add_library(cvc_platform
+    src/platform/posix_serial_port.cpp
+    src/platform/systemd_watchdog.cpp
+)
+target_include_directories(cvc_platform PUBLIC include)
+target_link_libraries(cvc_platform PUBLIC cvc_core)
 
 # The dashboard unit: the terminal and the web dashboard.
 add_library(cvc_dashboard
