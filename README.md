@@ -33,19 +33,20 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 
 | Done | Next |
 | --- | --- |
-| 40 system requirements and 133 software requirements across 14 components, managed in StrictDoc with traceability | What each unit does in the Limited and Safe states |
-| Software architecture and ADRs 0001–0014 | Initiated BIT |
+| 40 system requirements and 149 software requirements across 16 components, managed in StrictDoc with traceability | What each unit does in the Limited and Safe states |
+| Software architecture and ADRs 0001–0015 | Initiated BIT |
 | Cyclic scheduler at 50 Hz with timing statistics and overrun handling | Event entries of the shared buffer |
 | Communication layer: SocketCAN bus, receive thread with a lock-free queue, receive dispatcher, E2E protection, message codec generated from the DBC | Battery, doors and A/C units |
-| Shared buffer (status entries); manager base with E2E checks and silent-unit detection | Web dashboard |
+| Shared buffer (status entries); manager base with E2E checks and silent-unit detection | Vehicle speed and battery voltage on the dashboard |
 | Engine, brakes and lighting managers: brake lights follow the pedal, and turn on when the brake unit falls silent | |
 | Fault handling: severity, time-based confirmation and clearing, latching of Critical faults; faults of the engine, brake and lighting units | |
 | Vehicle state manager: Normal, Limited and Safe from the active faults, sent to the units in VEHICLE_STATE | |
 | Built-in test: power-on BIT of every unit, continuous BIT of the units (plausibility, actuator feedback) and of the central computer (interface, overruns, lost frames) | |
 | Diagnostics: every confirmed fault stored as an OBD-II DTC, kept across restarts and power loss; read and cleared with OBD-II services 03 and 04 over ISO-TP | |
-| Simulated engine, brake and lighting units, terminal dashboard | |
-| Communication matrix (ICD) v1.1.0 for engine, brakes and lighting | |
-| 380 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
+| Dashboard: amber and red warning lamps, alert sound and the active fault list with DTCs and descriptions; a web dashboard for a phone's browser (Server-Sent Events) and a terminal dashboard | |
+| Simulated engine, brake and lighting units | |
+| Communication matrix (ICD) v1.2.0 for engine, brakes, lighting and the dashboard | |
+| 439 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
 
 Later phases: full simulation with built-in test and fault injection (`v0.2.0`), then the real car with GPS time and a hardware watchdog (`v1.0.0`). Work is tracked on the project board.
 
@@ -81,7 +82,7 @@ cantools dump icd/central_vehicle_computer.dbc      # the communication matrix, 
 The brake lights chain, the engine and the vehicle state on `vcan0`, after `scripts/setup_vcan.sh`. Run each line in its own terminal, the central computer last (a unit has 1 s after it starts to report):
 
 ```bash
-./build/apps/terminal_dashboard
+./build/apps/web_dashboard            # then open http://localhost:8080/ (or ./build/apps/terminal_dashboard)
 ./build/apps/simulated_lighting_unit
 ./build/apps/simulated_engine_unit     # e: start/stop, +/-: speed, h: hot coolant, f: fault, b: fail self-test, s: stop sending, q: quit
 ./build/apps/simulated_brakes_unit     # space: press or release the pedal, b: fail self-test, s: stop or resume sending, q: quit
@@ -89,15 +90,15 @@ The brake lights chain, the engine and the vehicle state on `vcan0`, after `scri
 ./build/apps/diagnostic_tool read      # the stored DTCs; "clear" clears them and the faults
 ```
 
-Pressing space turns the brake lights on and off. Pressing `s` silences the brake unit: the central computer no longer knows the pedal state, so it turns the brake lights on until the unit reports again, and the silent brake unit is a Critical fault, so the vehicle state turns Safe until the central computer restarts. In the engine unit, `h` (coolant 120 °C) turns the vehicle state Limited, and pressing it again returns it to Normal after 1 s. Every fault is stored as a DTC in `cvc_dtcs.txt`: `diagnostic_tool read` lists them, and `diagnostic_tool clear` clears them and the faults, which takes the vehicle out of Safe once the cause is gone. Details: [docs/design/simulation_and_dashboard.md](docs/design/simulation_and_dashboard.md).
+Pressing space turns the brake lights on and off. Pressing `s` silences the brake unit: the central computer no longer knows the pedal state, so it turns the brake lights on until the unit reports again, and the silent brake unit is a Critical fault, so the vehicle state turns Safe until the central computer restarts. In the engine unit, `h` (coolant 120 °C) turns the vehicle state Limited, and pressing it again returns it to Normal after 1 s. Every fault is stored as a DTC in `cvc_dtcs.txt`: `diagnostic_tool read` lists them, and `diagnostic_tool clear` clears them and the faults, which takes the vehicle out of Safe once the cause is gone. The dashboard shows each fault as it is confirmed: the amber lamp for a Warning or Degraded fault, the red lamp and an alert for a Critical one, and the list of active DTCs with their descriptions. Details: [docs/design/simulation_and_dashboard.md](docs/design/simulation_and_dashboard.md).
 
 ## Repository layout
 
 ```
-apps/            Executables: central vehicle computer, simulated units, terminal dashboard, scheduler demo
+apps/            Executables: central vehicle computer, simulated units, terminal and web dashboards, diagnostic tool, scheduler demo
 docs/            Architecture, ADRs, requirements, design notes, ICD rules, guidelines
 icd/             Communication matrix (DBC)
-include/         Public headers, by area (core, comm, faults, shared_buffer, managers, simulation, dashboard, app)
+include/         Public headers, by area (core, comm, faults, shared_buffer, managers, diagnostics, simulation, dashboard, app)
 src/             Implementation, by area
 tests/           Unit tests, fakes and test support
 tools/           Code generator: message codec from the DBC

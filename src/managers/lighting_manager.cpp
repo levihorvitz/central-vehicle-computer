@@ -4,7 +4,6 @@
 
 #include "managers/bit_status_from_message.hpp"
 
-#include "comm/can_frame.hpp"
 #include "comm/message_codec.hpp"
 
 namespace cvc::managers {
@@ -18,17 +17,14 @@ CLightingManager::CLightingManager(core::IClock& clock, comm::CCanRxDispatcher& 
                                    shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept
     : CManagerBase(clock, dispatcher, comm::SLightStatus::kId, faults, kSilenceSeverity, kFaultSeverities),
       brakeUnit_(brakeUnit),
-      bus_(bus),
-      interfaceStatus_(interfaceStatus),
-      commandE2e_(comm::SLightCommand::kId) {}
+      commandSender_(bus, interfaceStatus) {}
 
 std::uint64_t CLightingManager::failedSends() const noexcept {
-    return failedSends_;
+    return commandSender_.failedSends();
 }
 
 bool CLightingManager::onInit() noexcept {
-    commandE2e_ = comm::CE2eSender(comm::SLightCommand::kId);
-    failedSends_ = 0U;
+    commandSender_.reset();
     latest_ = comm::SLightStatus{};
     hasMessage_ = false;
     lastRequested_ = true;
@@ -54,29 +50,7 @@ bool CLightingManager::brakeLightsRequested() const noexcept {
 void CLightingManager::sendCommand(bool brakeLightsOn) noexcept {
     comm::SLightCommand command;
     command.brakeLightsRequest = brakeLightsOn;
-
-    comm::SCanFrame frame;
-    frame.id = comm::SLightCommand::kId;
-    frame.dlc = comm::kMaxCanDlc;
-    if (comm::encode(command, frame.data) != comm::EEncodeResult::kOk) {
-        ++failedSends_;
-        return;
-    }
-    commandE2e_.protect(frame.data);
-
-    switch (bus_.send(frame)) {
-        case comm::ESendResult::kAccepted:
-            return;
-        case comm::ESendResult::kInterfaceLost:
-            interfaceStatus_.markLost();
-            break;
-        case comm::ESendResult::kNotOpen:
-        case comm::ESendResult::kInvalidFrame:
-        case comm::ESendResult::kNotPermitted:
-        case comm::ESendResult::kBufferFull:
-            break;
-    }
-    ++failedSends_;
+    commandSender_.send(command);
 }
 
 // Only a message from a unit that is reporting counts: a silent unit is the silence fault instead (SW_LGT_006).

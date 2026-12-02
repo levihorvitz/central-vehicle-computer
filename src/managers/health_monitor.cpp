@@ -43,9 +43,7 @@ void CHealthMonitor::step() noexcept {
             continue;
         }
         published.activeFaults |= std::uint32_t{1U} << i;
-        if (!published.highestSeverity.has_value() || kFaultSeverities[i] > *published.highestSeverity) {
-            published.highestSeverity = kFaultSeverities[i];
-        }
+        shared_buffer::addActiveSeverity(published, kFaultSeverities[i]);
     }
     faults_.publish(published);
 }

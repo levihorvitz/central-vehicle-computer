@@ -20,3 +20,6 @@ target_link_libraries(simulated_lighting_unit PRIVATE cvc_simulation)
 
 add_executable(terminal_dashboard terminal_dashboard/main.cpp)
 target_link_libraries(terminal_dashboard PRIVATE cvc_dashboard)
+
+add_executable(web_dashboard web_dashboard/main.cpp)
+target_link_libraries(web_dashboard PRIVATE cvc_dashboard)

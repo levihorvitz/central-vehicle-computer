@@ -6,9 +6,9 @@
 
 #include "comm/can_bus.hpp"
 #include "comm/can_rx_dispatcher.hpp"
-#include "comm/e2e_sender.hpp"
 #include "comm/interface_status.hpp"
 #include "comm/message_codec.hpp"
+#include "comm/message_sender.hpp"
 #include "core/clock.hpp"
 #include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
@@ -64,10 +64,7 @@ private:
     void sendCommand(bool brakeLightsOn) noexcept;
 
     const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnit_;
-    comm::ICanBus& bus_;
-    comm::CInterfaceStatus& interfaceStatus_;
-    comm::CE2eSender commandE2e_;
-    std::uint64_t failedSends_ = 0U;
+    comm::CMessageSender<comm::SLightCommand> commandSender_;
     comm::SLightStatus latest_{};
     bool hasMessage_ = false;
     bool lastRequested_ = true;  // The brake lights request of the last LIGHT_COMMAND built.

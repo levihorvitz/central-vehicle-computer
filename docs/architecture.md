@@ -60,7 +60,8 @@ flowchart TB
 | Vehicle manager | Reads all unit faults and decides the vehicle state | `docs/requirements/sw_vehicle_state_manager.sdoc`, [design](design/vehicle_state_manager.md) |
 | Fault handling and BIT | Debounce, severity, latching, DTC storage; power-on, continuous and initiated BIT | `docs/requirements/sw_fault_handling.sdoc`, `docs/requirements/sw_health_monitor.sdoc`, [design](design/fault_handling.md) (initiated BIT planned) |
 | Diagnostics | DTC storage across restarts; reading and clearing DTCs from a diagnostic tool over the CAN bus | `docs/requirements/sw_diagnostics.sdoc`, [design](design/diagnostics.md) |
-| Dashboard | Terminal view for development; web dashboard over WebSocket | terminal view: [design](design/simulation_and_dashboard.md); web dashboard planned |
+| Dashboard manager | Decides the warning lamps and the alert, and sends them with the active fault list to the dashboard | `docs/requirements/sw_dashboard_manager.sdoc`, [design](design/dashboard.md) |
+| Dashboard unit | Listens to the bus; terminal view for development, and a web dashboard for a phone's browser over Server-Sent Events | `docs/requirements/sw_dashboard.sdoc`, [design](design/dashboard.md), [ADR 0015](adr/0015-web-dashboard-server-sent-events.md) |
 | Simulated car | Simulated vehicle units and the fault-injection interface (test environment) | engine, brakes and lighting units: [design](design/simulation_and_dashboard.md); other units and fault injection planned |
 
 ## Runtime view
@@ -87,7 +88,7 @@ With this order, a reaction happens in the same cycle as its cause. Each manager
 | Bus interface | I/O threads and `vcan0` / `can0` / in-memory bus | [communication design](design/communication.md) |
 | Shared buffer | All managers | shared buffer detailed design |
 | Diagnostic requests | Diagnostic tool and central computer: OBD-II services 03 and 04 over ISO-TP, `0x7E5`/`0x7ED` | [ADR 0014](adr/0014-diagnostics-over-can.md), [ICD rules](icd/README.md) |
-| WebSocket stream | Central computer and web dashboard | planned |
+| Dashboard page and event stream | Web dashboard and the browser: HTTP page at `/`, Server-Sent Events at `/events` | [ADR 0015](adr/0015-web-dashboard-server-sent-events.md), [dashboard design](design/dashboard.md) |
 | Fault injection | Test scenarios and dashboard buttons, and the simulated car | planned |
 
 A change to the DBC file or to a shared interface needs the approval of both developers, because it affects both sides.

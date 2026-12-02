@@ -22,6 +22,7 @@ using cvc::comm::EVehicleState;
 using cvc::comm::kCounterByte;
 using cvc::comm::kCrcByte;
 using cvc::comm::SBrakeStatus;
+using cvc::comm::SDashboardStatus;
 using cvc::comm::SEngineStatus;
 using cvc::comm::SLightCommand;
 using cvc::comm::SLightStatus;
@@ -294,6 +295,37 @@ TEST(MessageCodecTest, DecodesAndEncodesVehicleState) {
     EXPECT_EQ(payload, kPayloadVehicleLimited);
 }
 
+// SW_CODEC_001
+TEST(MessageCodecTest, DecodesAndEncodesDashboardStatus) {
+    // Amber lamp, 3 active faults, entry 2 is P0217 (0x0217) in bytes 3 and 4 (DBC 1.2.0).
+    constexpr TPayload kPayload{0x01, 0x03, 0x02, 0x17, 0x02, 0x00, 0x00, 0x00};
+    SDashboardStatus message{};
+    decode(kPayload, message);
+    EXPECT_TRUE(message.amberLamp);
+    EXPECT_FALSE(message.redLamp);
+    EXPECT_FALSE(message.alert);
+    EXPECT_EQ(message.faultCount, 3.0F);
+    EXPECT_EQ(message.faultIndex, 2.0F);
+    EXPECT_EQ(message.faultDtc, 535.0F);
+
+    TPayload payload{};
+    EXPECT_EQ(encode(message, payload), EEncodeResult::kOk);
+    EXPECT_EQ(payload, kPayload);
+}
+
+// SW_CODEC_003 SW_CODEC_004
+TEST(MessageCodecTest, AFaultCountAbove32IsInvalid) {
+    constexpr TPayload kPayload{0x00, 0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+    SDashboardStatus message{};
+    decode(kPayload, message);
+    EXPECT_FALSE(message.faultCount.has_value());
+
+    message.faultCount = 33.0F;
+    TPayload payload = filledWith(0xA5);
+    EXPECT_EQ(encode(message, payload), EEncodeResult::kInvalidValue);
+    EXPECT_EQ(payload, filledWith(0xA5));
+}
+
 // SW_CODEC_004
 TEST(MessageCodecTest, RejectsAnUnnamedVehicleState) {
     TPayload payload = filledWith(0xA5);
@@ -308,6 +340,7 @@ TEST(MessageCodecTest, MessagesHaveTheIdentifiersFromTheDbc) {
     EXPECT_EQ(SLightStatus::kId, TMessageId{0x310});
     EXPECT_EQ(SLightCommand::kId, TMessageId{0x110});
     EXPECT_EQ(SVehicleState::kId, TMessageId{0x200});
+    EXPECT_EQ(SDashboardStatus::kId, TMessageId{0x210});
 }
 
 // SW_CODEC_007

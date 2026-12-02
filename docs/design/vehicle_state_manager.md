@@ -60,6 +60,6 @@ Only on the logic thread; no allocation in `step()` (`SW_VSM_005`): the units ar
 | `SW_VSM_001` Vehicle state from the active faults | `decide()` |
 | `SW_VSM_002` Start-up | `decide()`, `init()`, `kVehicleStartupTime` |
 | `SW_VSM_003` Vehicle state published | `step()` |
-| `SW_VSM_004` VEHICLE_STATE every cycle | `send()`, `failedSends()` |
+| `SW_VSM_004` VEHICLE_STATE every cycle | `step()`, `comm::CMessageSender`, `failedSends()` |
 | `SW_VSM_005` No allocation while running | `CVehicleStateManager` |
 | `SW_VSM_006` Units | `addUnit()`, `kMaxUnits` |

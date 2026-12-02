@@ -102,7 +102,7 @@ UID: SW_HLT_004
 STATUS: Approved
 TAGS: health_monitor
 TITLE: Health faults published
-STATEMENT: In each cycle, the health monitor shall publish to the shared buffer which of its faults are active and the highest severity among them, or that none is active, in the same form as a unit manager (SW_MGR_010), with the power-on BIT reported as passed.
+STATEMENT: In each cycle, the health monitor shall publish to the shared buffer which of its faults are active, the highest severity among them and every severity among them, or that none is active, in the same form as a unit manager (SW_MGR_010), with the power-on BIT reported as passed.
 RATIONALE: The vehicle state manager decides the vehicle state from these faults as it does from the faults of a unit (SW_VSM_001). The central computer has no power-on BIT of its own yet, so it never holds the vehicle in Starting.
 VERIFICATION: Test
 RELATIONS:

@@ -38,7 +38,7 @@ flowchart LR
 ## Lighting manager
 
 - `onCycle()` sends LIGHT_COMMAND every cycle (`SW_LGT_003`): `BrakeLightsRequest` is off only when the pedal is `kReleased`; pressed, unknown, or no status published yet turns it on (`SW_LGT_001`, `SW_LGT_002`).
-- The frame is built with `comm::encode()` and protected with its own `CE2eSender`, then sent directly from the logic thread (`SW_CANRX_011`, no transmit queue).
+- The frame is built, protected and sent by a `comm::CMessageSender<SLightCommand>`: `comm::encode()`, then its own E2E counter and CRC, then sent directly from the logic thread (`SW_CANRX_011`, no transmit queue). The vehicle state and dashboard managers send the same way.
 - A failed send is counted in `failedSends()`; `kInterfaceLost` also marks the shared `CInterfaceStatus` as lost (`SW_LGT_004`). There is no retry: the next cycle sends again.
 - `onMessage()` decodes LIGHT_STATUS and keeps the last one.
 - `isFaultConditionPresent()`, only while the unit is reporting: `kBrakeLightBulbFault` when the last accepted message reports BrakeLightBulbFault (`SW_LGT_007`); `kCommandNotFollowed` when it reports the brake lights in a state other than the last request (`SW_LGT_009`). The unit reports a new command one or two cycles later, inside the 60 ms confirmation. The silence fault is Degraded (`SW_LGT_006`).
@@ -61,8 +61,8 @@ Both managers run only on the logic thread and allocate nothing in a cycle (`SW_
 | `SW_BRK_006` Implausible brake pressure | `CBrakesManager::isFaultConditionPresent()`, `kImplausiblePressure` |
 | `SW_LGT_001` Brake lights follow the pedal | `CLightingManager::brakeLightsRequested()` |
 | `SW_LGT_002` Unknown pedal | `CLightingManager::brakeLightsRequested()` |
-| `SW_LGT_003` Command every cycle | `CLightingManager::onCycle()`, `sendCommand()` |
-| `SW_LGT_004` Failed send | `CLightingManager::sendCommand()`, `failedSends()` |
+| `SW_LGT_003` Command every cycle | `CLightingManager::onCycle()`, `sendCommand()`, `comm::CMessageSender` |
+| `SW_LGT_004` Failed send | `comm::CMessageSender::send()`, `failedSends()` |
 | `SW_LGT_005` No allocation | `CLightingManager` |
 | `SW_LGT_006` Silent lighting unit | `CLightingManager::kSilenceSeverity` |
 | `SW_LGT_007` Brake light bulb fault | `CLightingManager::isFaultConditionPresent()`, `kBrakeLightBulbFault` |

@@ -120,9 +120,7 @@ void CManagerBase::updateFaults() noexcept {
     shared_buffer::SUnitFaults published;
 
     const auto addActive = [&published](faults::EFaultSeverity severity) noexcept {
-        if (!published.highestSeverity.has_value() || severity > *published.highestSeverity) {
-            published.highestSeverity = severity;
-        }
+        shared_buffer::addActiveSeverity(published, severity);
     };
 
     silenceFault_.update(unitSilent_, now);

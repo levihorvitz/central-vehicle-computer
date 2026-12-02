@@ -439,6 +439,9 @@ TEST_F(CManagerBaseTest, PublishesTheHighestSeverityOfTheActiveFaults) {
 
     EXPECT_EQ(faults_.value().activeFaults, 0b11U);
     EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+    EXPECT_TRUE(hasActiveSeverity(faults_.value(), EFaultSeverity::kWarning));
+    EXPECT_TRUE(hasActiveSeverity(faults_.value(), EFaultSeverity::kDegraded));
+    EXPECT_FALSE(hasActiveSeverity(faults_.value(), EFaultSeverity::kCritical));
 }
 
 // SW_MGR_010
@@ -451,6 +454,7 @@ TEST_F(CManagerBaseTest, PublishesNoSeverityWithoutActiveFaults) {
     ASSERT_TRUE(faults_.hasValue());
     EXPECT_EQ(faults_.value().activeFaults, 0U);
     EXPECT_FALSE(faults_.value().highestSeverity.has_value());
+    EXPECT_EQ(faults_.value().activeSeverities, 0U);
     EXPECT_EQ(faults_.publishCount(), 1U);
 }
 

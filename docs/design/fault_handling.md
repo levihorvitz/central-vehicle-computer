@@ -59,7 +59,7 @@ Each cycle, after `onCycle()`, the base (`SW_MGR_009`, `SW_MGR_010`):
 1. Updates the silence fault with `isUnitSilent()`.
 2. Updates fault i with `isFaultConditionPresent(i)`, for every fault of the table.
 3. Updates the power-on BIT fault (`SW_MGR_011`): the unit is not silent and its last result is Failed, or it has not reported Passed and 1 s has passed since `init()`. The derived manager passes the result from each accepted message with `reportPowerOnBit()`. Same severity as the silence fault.
-4. Publishes `SUnitFaults`: `powerOnBitPassed`, `powerOnBitFaultActive`, `silenceFaultActive`, `activeFaults` (bit i for fault i), and `highestSeverity`, empty when no fault is active.
+4. Publishes `SUnitFaults`: `powerOnBitPassed`, `powerOnBitFaultActive`, `silenceFaultActive`, `activeFaults` (bit i for fault i), `highestSeverity`, empty when no fault is active, and `activeSeverities` (bit s when a fault of severity s is active, for the dashboard lamps). Both severities are set with `addActiveSeverity()`, which the health monitor uses too.
 
 `init()` resets every fault, and so does `clearFaults()`, called when a diagnostic tool clears the DTCs; a latched Critical fault clears only then (`SW_MGR_007`, `SW_MGR_012`, `SW_FLT_004`).
 

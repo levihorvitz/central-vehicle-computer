@@ -101,6 +101,26 @@ constexpr SSignalLayout kBrakeLightsRequest{0U, 0x1U};
 constexpr SSignalLayout kVehicleState{0U, 0x3U};
 constexpr std::uint64_t kVehicleStateRawMax = 3U;
 
+constexpr SSignalLayout kAmberLamp{0U, 0x1U};
+constexpr SSignalLayout kRedLamp{1U, 0x1U};
+constexpr SSignalLayout kAlert{2U, 0x1U};
+constexpr SSignalLayout kFaultCount{8U, 0x3FU};
+constexpr SSignalLayout kFaultIndex{16U, 0x1FU};
+constexpr SSignalLayout kFaultDtc{24U, 0xFFFFU};
+constexpr float kFaultCountScale = 1.0F;
+constexpr float kFaultCountOffset = 0.0F;
+constexpr float kFaultCountMin = 0.0F;
+constexpr float kFaultCountMax = 32.0F;
+constexpr std::uint64_t kFaultCountRawMax = 32U;
+constexpr float kFaultIndexScale = 1.0F;
+constexpr float kFaultIndexOffset = 0.0F;
+constexpr float kFaultIndexMin = 0.0F;
+constexpr float kFaultIndexMax = 31.0F;
+constexpr float kFaultDtcScale = 1.0F;
+constexpr float kFaultDtcOffset = 0.0F;
+constexpr float kFaultDtcMin = 0.0F;
+constexpr float kFaultDtcMax = 65535.0F;
+
 }  // namespace
 
 void decode(const TPayload& payload, SEngineStatus& message) noexcept {
@@ -290,6 +310,58 @@ EEncodeResult encode(const SVehicleState& message, TPayload& payload) noexcept {
     std::uint64_t frame = loadIntel(payload) & kE2eBits;
 
     setRaw(frame, kVehicleState, vehicleStateRaw);
+
+    storeIntel(frame, payload);
+    return EEncodeResult::kOk;
+}
+
+void decode(const TPayload& payload, SDashboardStatus& message) noexcept {
+    const std::uint64_t frame = loadIntel(payload);
+
+    message.amberLamp = getRaw(frame, kAmberLamp) != 0U;
+    message.redLamp = getRaw(frame, kRedLamp) != 0U;
+    message.alert = getRaw(frame, kAlert) != 0U;
+    message.faultIndex = toPhysical(getRaw(frame, kFaultIndex), kFaultIndexScale, kFaultIndexOffset);
+    message.faultDtc = toPhysical(getRaw(frame, kFaultDtc), kFaultDtcScale, kFaultDtcOffset);
+
+    const std::uint64_t faultCountRaw = getRaw(frame, kFaultCount);
+    if (faultCountRaw <= kFaultCountRawMax) {
+        message.faultCount = toPhysical(faultCountRaw, kFaultCountScale, kFaultCountOffset);
+    } else {
+        message.faultCount = std::nullopt;
+    }
+}
+
+EEncodeResult encode(const SDashboardStatus& message, TPayload& payload) noexcept {
+    if (!message.faultCount.has_value()) {
+        return EEncodeResult::kInvalidValue;
+    }
+    const float faultCount = *message.faultCount;
+    const bool faultCountInRange = faultCount >= kFaultCountMin && faultCount <= kFaultCountMax;
+    if (!faultCountInRange) {
+        return EEncodeResult::kInvalidValue;
+    }
+
+    const float faultIndex = message.faultIndex;
+    const bool faultIndexInRange = faultIndex >= kFaultIndexMin && faultIndex <= kFaultIndexMax;
+    if (!faultIndexInRange) {
+        return EEncodeResult::kInvalidValue;
+    }
+
+    const float faultDtc = message.faultDtc;
+    const bool faultDtcInRange = faultDtc >= kFaultDtcMin && faultDtc <= kFaultDtcMax;
+    if (!faultDtcInRange) {
+        return EEncodeResult::kInvalidValue;
+    }
+
+    std::uint64_t frame = loadIntel(payload) & kE2eBits;
+
+    setRaw(frame, kAmberLamp, static_cast<std::uint64_t>(message.amberLamp));
+    setRaw(frame, kRedLamp, static_cast<std::uint64_t>(message.redLamp));
+    setRaw(frame, kAlert, static_cast<std::uint64_t>(message.alert));
+    setRaw(frame, kFaultCount, toRaw(faultCount, kFaultCountScale, kFaultCountOffset));
+    setRaw(frame, kFaultIndex, toRaw(faultIndex, kFaultIndexScale, kFaultIndexOffset));
+    setRaw(frame, kFaultDtc, toRaw(faultDtc, kFaultDtcScale, kFaultDtcOffset));
 
     storeIntel(frame, payload);
     return EEncodeResult::kOk;
