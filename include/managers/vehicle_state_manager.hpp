@@ -5,8 +5,9 @@
 #include <cstdint>
 
 #include "comm/can_bus.hpp"
-#include "comm/e2e_sender.hpp"
 #include "comm/interface_status.hpp"
+#include "comm/message_codec.hpp"
+#include "comm/message_sender.hpp"
 #include "core/clock.hpp"
 #include "core/task.hpp"
 #include "shared_buffer/status_entry.hpp"
@@ -53,17 +54,12 @@ private:
     [[nodiscard]]
     shared_buffer::EVehicleState decide() const noexcept;
 
-    void send(shared_buffer::EVehicleState state) noexcept;
-
     core::IClock& clock_;
     shared_buffer::CStatusEntry<shared_buffer::EVehicleState>& state_;
-    comm::ICanBus& bus_;
-    comm::CInterfaceStatus& interfaceStatus_;
-    comm::CE2eSender e2e_;
+    comm::CMessageSender<comm::SVehicleState> sender_;
     std::array<const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>*, kMaxUnits> units_{};
     std::size_t unitCount_ = 0U;
     core::TTimePoint initTime_{};
-    std::uint64_t failedSends_ = 0U;
     bool initialized_ = false;
     bool started_ = false;
 };

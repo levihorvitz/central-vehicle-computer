@@ -34,6 +34,7 @@ add_executable(comm_tests
     comm/fake_can_bus_test.cpp
     comm/interface_status_test.cpp
     comm/message_codec_test.cpp
+    comm/message_sender_test.cpp
     fakes/fake_can_bus.cpp
     support/allocation_counter.cpp
 )
@@ -74,6 +75,7 @@ gtest_discover_tests(diagnostics_tests NO_PRETTY_VALUES)
 add_executable(manager_tests
     fakes/fake_can_bus.cpp
     managers/brakes_manager_test.cpp
+    managers/dashboard_manager_test.cpp
     managers/engine_manager_test.cpp
     managers/health_monitor_test.cpp
     managers/lighting_manager_test.cpp
@@ -85,15 +87,26 @@ target_include_directories(manager_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(manager_tests PRIVATE cvc_managers GTest::gtest_main)
 gtest_discover_tests(manager_tests)
 
+add_executable(dashboard_tests
+    dashboard/dashboard_model_test.cpp
+    dashboard/event_stream_server_test.cpp
+    dashboard/terminal_view_test.cpp
+    dashboard/text_buffer_test.cpp
+    dashboard/web_view_test.cpp
+    support/allocation_counter.cpp
+)
+target_include_directories(dashboard_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(dashboard_tests PRIVATE cvc_dashboard GTest::gtest_main)
+gtest_discover_tests(dashboard_tests NO_PRETTY_VALUES)
+
 add_executable(simulation_tests
-    dashboard/terminal_dashboard_test.cpp
     fakes/fake_can_bus.cpp
     simulation/simulated_brakes_unit_test.cpp
     simulation/simulated_engine_unit_test.cpp
     simulation/simulated_lighting_unit_test.cpp
 )
 target_include_directories(simulation_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(simulation_tests PRIVATE cvc_simulation cvc_dashboard GTest::gtest_main)
+target_link_libraries(simulation_tests PRIVATE cvc_simulation GTest::gtest_main)
 gtest_discover_tests(simulation_tests NO_PRETTY_VALUES)
 
 add_executable(socketcan_tests

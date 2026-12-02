@@ -1,5 +1,5 @@
-// Terminal dashboard: listens to the CAN bus and shows the messages of the brake lights chain,
-// refreshed 10 times per second. It only receives; it never sends.
+// Terminal dashboard: listens to the CAN bus and shows the warning lamps, the messages and the active
+// faults, redrawn every 50 ms; rings the terminal bell when the alert starts. It only receives; it never sends.
 
 #include <chrono>
 #include <csignal>
@@ -11,7 +11,9 @@
 #include "comm/can_frame.hpp"
 #include "comm/socket_can_bus.hpp"
 #include "core/system_clock.hpp"
-#include "dashboard/terminal_dashboard.hpp"
+#include "dashboard/dashboard_model.hpp"
+#include "dashboard/terminal_view.hpp"
+#include "dashboard/text_buffer.hpp"
 
 namespace {
 
@@ -22,16 +24,22 @@ using cvc::comm::EReceiveResult;
 using cvc::comm::SReceivedFrame;
 using cvc::core::CSystemClock;
 using cvc::core::TTimePoint;
-using cvc::dashboard::CTerminalDashboard;
+using cvc::dashboard::CDashboardModel;
+using cvc::dashboard::CTextBuffer;
 
 constexpr std::string_view kDefaultInterface = "vcan0";
-constexpr auto kRefreshPeriod = std::chrono::milliseconds(100);
+// With the 20 ms of the bus, a lamp shows within 70 ms of its fault being confirmed (SYS_DISP_002).
+constexpr auto kRefreshPeriod = std::chrono::milliseconds(50);
 
 volatile std::sig_atomic_t gStop = 0;
 
 extern "C" void onStopSignal(int /*signal*/) {
     gStop = 1;
 }
+
+// Large objects with static storage, so they do not depend on the stack size.
+CDashboardModel gModel;
+CTextBuffer gText;
 
 }  // namespace
 
@@ -48,25 +56,27 @@ int main(int argc, char** argv) {
     std::signal(SIGINT, onStopSignal);
     std::signal(SIGTERM, onStopSignal);
 
-    CTerminalDashboard dashboard;
-    CTerminalDashboard::TText text{};
     SReceivedFrame received{};
     TTimePoint nextRefresh = clock.now();
+    bool alertShown = false;
     int exitCode = EXIT_SUCCESS;
 
     while (gStop == 0) {
         const TTimePoint now = clock.now();
         if (now >= nextRefresh) {
-            static_cast<void>(dashboard.render(now, text));
-            std::printf("\033[H\033[2JCentral vehicle computer - terminal dashboard on %.*s (Ctrl+C quits)\n\n%s",
-                        static_cast<int>(interfaceName.size()), interfaceName.data(), text.data());
+            const bool alert = gModel.alert(now);
+            renderTerminal(gModel, now, gText);
+            std::printf("\033[H\033[2J%sCentral vehicle computer - terminal dashboard on %.*s (Ctrl+C quits)\n\n%s",
+                        alert && !alertShown ? "\a" : "", static_cast<int>(interfaceName.size()), interfaceName.data(),
+                        gText.data());
             std::fflush(stdout);
+            alertShown = alert;
             nextRefresh = now + kRefreshPeriod;
             continue;
         }
         const EReceiveResult result = bus.receive(received, nextRefresh - now);
         if (result == EReceiveResult::kReceived) {
-            dashboard.onFrame(received);
+            gModel.onFrame(received);
         } else if (result != EReceiveResult::kTimeout) {
             std::fprintf(stderr, "\nCAN interface lost\n");
             exitCode = EXIT_FAILURE;

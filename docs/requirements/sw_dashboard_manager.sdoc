@@ -1,0 +1,130 @@
+[DOCUMENT]
+TITLE: Software Requirements - Dashboard Manager
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the dashboard manager. It runs in the central
+computer as a reacting manager, after the vehicle state manager (ADR 0002), and tells the dashboard
+which warning lamps to show and which faults are active, in DASHBOARD_STATUS. What the dashboard
+does with it is stated in sw_dashboard.sdoc.
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_DSH_001
+STATUS: Approved
+TAGS: dashboard_manager
+TITLE: Warning lamps and alert
+STATEMENT: In each cycle, the dashboard manager shall set the amber lamp when any unit it watches has an active fault of Warning or Degraded severity, and the red lamp and the alert when any has an active fault of Critical severity, from the faults published in the same cycle (SW_MGR_010, SW_HLT_004).
+RATIONALE: The lamps follow the faults as they are confirmed, with no delay of their own; with the 20 ms of the bus and the redraw of the dashboard this keeps within the 100 ms of the system requirements. An Info fault is recorded but does not warn the driver. Both lamps can be on together.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_002
+- TYPE: Parent
+  VALUE: SYS_DISP_003
+
+[REQUIREMENT]
+UID: SW_DSH_002
+STATUS: Approved
+TAGS: dashboard_manager
+TITLE: DASHBOARD_STATUS every cycle
+STATEMENT: The dashboard manager shall send DASHBOARD_STATUS once in every cycle, with E2E protection (SW_E2E_002, SW_E2E_003).
+RATIONALE: Every message of the ICD is sent every 20 ms (ADR 0008), so the dashboard can tell a stopped central computer from one with nothing to report, and a lost message is corrected in the next cycle.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_002
+- TYPE: Parent
+  VALUE: SYS_DISP_003
+
+[REQUIREMENT]
+UID: SW_DSH_003
+STATUS: Approved
+TAGS: dashboard_manager
+TITLE: Active fault list
+STATEMENT: The dashboard manager shall send the list of active faults that have a DTC, at most 32: in each DASHBOARD_STATUS, the number of entries and one entry, its index and its DTC, taking the entries in turn and starting again from the first after the last or when the list becomes shorter than the next index. The list is in the order the units were added, and for each unit the unit-silent fault, the power-on BIT fault, then the faults in the order of the fault table of its manager. With no active fault, it shall send 0 entries, index 0 and DTC 0.
+RATIONALE: One 8-byte message cannot carry the whole list; one entry per cycle brings a list of n faults to the dashboard within n cycles, which suits a list the driver reads rather than a warning. 32 entries is the range of the count signal and more than the units can have active at once today.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_004
+
+[REQUIREMENT]
+UID: SW_DSH_004
+STATUS: Approved
+TAGS: dashboard_manager, derived
+TITLE: Failed send
+STATEMENT: When sending DASHBOARD_STATUS fails, the dashboard manager shall add one to a count of failed sends, readable at any time. When the bus component reports the interface lost, it shall also set the interface status to Lost (SW_CANRX_011).
+RATIONALE: Derived. As for the other messages the central computer sends (SW_VSM_004, SW_LGT_004): a failed send is not retried, because the message is sent again in the next cycle, and the count makes the failures visible.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_DSH_005
+STATUS: Approved
+TAGS: dashboard_manager, derived
+TITLE: Units watched
+STATEMENT: The dashboard manager shall take the published faults and the DTCs of up to 8 units, given before the first cycle, and refuse more or later ones without side effects.
+RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005): the units are stored in a fixed-size table, set up once.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_DSH_006
+STATUS: Approved
+TAGS: dashboard_manager, derived
+TITLE: No allocation while running
+STATEMENT: Running a cycle of the dashboard manager shall not allocate memory.
+RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005).
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_DSH_007
+STATUS: Approved
+TAGS: dashboard_manager
+TITLE: No dependency on the dashboard
+STATEMENT: The dashboard manager shall only send; nothing in the central computer shall wait for, or depend on, any message or connection from a dashboard.
+RATIONALE: The display must never be a single point of failure (SYS_DISP_006). The dashboard is a listener on the bus (ADR 0015).
+VERIFICATION: Inspection
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_006

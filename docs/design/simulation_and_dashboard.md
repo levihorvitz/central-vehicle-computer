@@ -1,6 +1,6 @@
-# Detailed design — Simulated car and terminal dashboard
+# Detailed design — Simulated car
 
-The simulated units and the terminal dashboard are the test environment around the central computer: each runs as its own process on `vcan0`, exactly as a real unit would sit on the bus (`docs/architecture.md`). They are development tools, so they have no software requirements; their behaviour follows the ICD (`icd/central_vehicle_computer.dbc`).
+The simulated units are the test environment around the central computer: each runs as its own process on `vcan0`, exactly as a real unit would sit on the bus (`docs/architecture.md`). They are development tools, so they have no software requirements; their behaviour follows the ICD (`icd/central_vehicle_computer.dbc`). The dashboards that show them are in the [dashboard design](dashboard.md).
 
 ## Processes
 
@@ -9,10 +9,11 @@ The simulated units and the terminal dashboard are the test environment around t
 | `simulated_engine_unit` | ENGINE_STATUS every 20 ms | — | `e`: start or stop the engine; `+`/`-`: engine speed in 500 rpm steps (800 to 7000); `h`: coolant 120 °C or 90 °C; `f`: report an engine fault or clear it; `b`: make the power-on self-test fail or pass; `s`: stop or resume sending; `q`: quit |
 | `simulated_brakes_unit` | BRAKE_STATUS every 20 ms | — | space: press or release the pedal; `b`: make the power-on self-test fail or pass; `s`: stop or resume sending; `q`: quit |
 | `simulated_lighting_unit` | LIGHT_STATUS every 20 ms | LIGHT_COMMAND | prints each change of the brake lights |
-| `terminal_dashboard` | — | ENGINE_STATUS, BRAKE_STATUS, LIGHT_COMMAND, LIGHT_STATUS, VEHICLE_STATE | redraws 10 times per second |
-| `central_vehicle_computer` | LIGHT_COMMAND and VEHICLE_STATE every 20 ms | ENGINE_STATUS, BRAKE_STATUS, LIGHT_STATUS | summary on exit |
+| `terminal_dashboard` | — | ENGINE_STATUS, BRAKE_STATUS, LIGHT_COMMAND, LIGHT_STATUS, VEHICLE_STATE, DASHBOARD_STATUS | redraws every 50 ms |
+| `web_dashboard` | — | the same | serves the browser; prints its port |
+| `central_vehicle_computer` | LIGHT_COMMAND, VEHICLE_STATE and DASHBOARD_STATUS every 20 ms | ENGINE_STATUS, BRAKE_STATUS, LIGHT_STATUS | summary on exit |
 
-Each takes the CAN interface as its only argument (default `vcan0`).
+Each takes the CAN interface as its first argument (default `vcan0`); `web_dashboard` takes the port as its second (default 8080), and `central_vehicle_computer` the DTC file ([main design](main.md)).
 
 ## Simulated units
 
@@ -26,10 +27,6 @@ Each unit runs a simulated power-on self-test (`CSimulatedPowerOnBit`): its stat
 
 The keyboards of the engine and brakes units are read in the cycle, from a terminal in non-canonical mode without echo (`CRawTerminal`, `apps/common/raw_terminal.hpp`), so a key press needs no Enter. The previous terminal mode is restored on exit.
 
-## Terminal dashboard
-
-`CTerminalDashboard` (`include/dashboard/`, namespace `cvc::dashboard`) keeps the last decoded content and receive time of each message it shows, and renders a text table into a fixed buffer. A message not received for 100 ms is shown as SILENT. The dashboard does not check E2E: it shows what is on the bus. The executable only receives, so it never disturbs the bus; it redraws with ANSI escape codes.
-
 ## Demo
 
-On `vcan0` (`scripts/setup_vcan.sh`), in five terminals: `terminal_dashboard`, `simulated_lighting_unit`, `simulated_engine_unit` and `simulated_brakes_unit`, then `central_vehicle_computer` last. A unit has 1 s after the central computer starts to send its first message; a unit started later is a silence fault, Critical and latched for the engine and the brakes, and the vehicle state stays Safe until the central computer is restarted. Pressing space turns the brake lights on, and pressing it again turns them off; `s` stops the brake unit, and the central computer turns the brake lights on until it reports again. In the engine unit, `e`, `+`, `-` and `h` change the engine row of the dashboard, and `s` turns it SILENT. The VEHICLE_STATE row follows the faults: `h` (coolant 120 °C) turns it LIMITED after 60 ms and back to Normal 1 s after `h` again; `f` (engine fault) or `s` on the engine or brake unit turns it SAFE until the central computer restarts. Pressing `b` on the engine or brake unit makes its self-test report Failed: a Critical fault, so SAFE.
+On `vcan0` (`scripts/setup_vcan.sh`), in five terminals: `terminal_dashboard` (or `web_dashboard`, then open `http://localhost:8080/`), `simulated_lighting_unit`, `simulated_engine_unit` and `simulated_brakes_unit`, then `central_vehicle_computer` last. A unit has 1 s after the central computer starts to send its first message; a unit started later is a silence fault, Critical and latched for the engine and the brakes, and the vehicle state stays Safe until the central computer is restarted. Pressing space turns the brake lights on, and pressing it again turns them off; `s` stops the brake unit, and the central computer turns the brake lights on until it reports again. In the engine unit, `e`, `+`, `-` and `h` change the engine row of the dashboard, and `s` turns it SILENT. The VEHICLE_STATE row follows the faults: `h` (coolant 120 °C) turns it LIMITED after 60 ms and back to Normal 1 s after `h` again; `f` (engine fault) or `s` on the engine or brake unit turns it SAFE until the central computer restarts. Pressing `b` on the engine or brake unit makes its self-test report Failed: a Critical fault, so SAFE. The lamps and the fault list follow: `h` lights the amber lamp and lists P0217; `f`, `s` or `b` lights the red lamp, rings the bell and lists the fault's DTC.

@@ -1,0 +1,173 @@
+[DOCUMENT]
+TITLE: Software Requirements - Dashboard
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the dashboard unit: the terminal dashboard and the
+web dashboard. Both are separate processes that only listen to the CAN bus (ADR 0015), and both show
+the same model of the latest messages (CDashboardModel). The terminal dashboard is a development view;
+the web dashboard is the display in the car, on a phone's browser.
+
+Vehicle speed and battery voltage (SYS_DISP_001) come with the battery unit and the vehicle speed,
+later.
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_DSP_001
+STATUS: Approved
+TAGS: dashboard
+TITLE: Received messages
+STATEMENT: The dashboard shall take in ENGINE_STATUS, BRAKE_STATUS, LIGHT_COMMAND, LIGHT_STATUS, VEHICLE_STATE and DASHBOARD_STATUS, and keep the latest content of each with its receive time. It shall ignore a frame whose length is not 8 bytes or that the E2E check finds corrupted or repeated (SW_E2E_005, SW_E2E_006); a frame after lost ones is taken in.
+RATIONALE: The dashboard shows what the units and the central computer last reported. A corrupted frame must not light a lamp or add a fault to the list; a lost frame only means the next one is newer.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_001
+- TYPE: Parent
+  VALUE: SYS_DISP_002
+- TYPE: Parent
+  VALUE: SYS_DISP_003
+
+[REQUIREMENT]
+UID: SW_DSP_002
+STATUS: Approved
+TAGS: dashboard
+TITLE: Lamps, alert and silence
+STATEMENT: The dashboard shall show the amber lamp, the red lamp and the alert as in the latest DASHBOARD_STATUS. A message not received for 100 ms shall be shown as not reporting (SILENT), and while DASHBOARD_STATUS is not reporting the dashboard shall show the central computer as not reporting instead of its lamps and fault list.
+RATIONALE: Showing the last lamps of a central computer that has stopped would tell the driver that nothing changed. 100 ms is five missed messages, the same bound the central computer uses for a silent unit (SYS_MON_002).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_002
+- TYPE: Parent
+  VALUE: SYS_DISP_003
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_DSP_003
+STATUS: Approved
+TAGS: dashboard
+TITLE: Active fault list
+STATEMENT: The dashboard shall build the active fault list from the entries of DASHBOARD_STATUS (SW_DSH_003): when the number of entries changes, it shall drop the entries it has and fill the list again as they arrive, and show each entry with its DTC and a short description, or as not received yet.
+RATIONALE: Entries may move when the list changes, so the old ones cannot be trusted. The DTC is for a mechanic and the description for the driver.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_004
+
+[REQUIREMENT]
+UID: SW_DSP_004
+STATUS: Approved
+TAGS: dashboard
+TITLE: Update rate
+STATEMENT: The terminal dashboard shall redraw, and the web dashboard shall send its state to every connected browser, every 50 ms.
+RATIONALE: At least 10 updates per second looks smooth (SYS_DISP_001). With the 20 ms of the bus, a lamp is shown within 70 ms of its fault being confirmed, inside the 100 ms of SYS_DISP_002 and SYS_DISP_003, plus the network time to the phone.
+VERIFICATION: Inspection
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_001
+- TYPE: Parent
+  VALUE: SYS_DISP_002
+- TYPE: Parent
+  VALUE: SYS_DISP_003
+
+[REQUIREMENT]
+UID: SW_DSP_005
+STATUS: Approved
+TAGS: dashboard
+TITLE: Web access
+STATEMENT: The web dashboard shall listen for HTTP on every network interface, on port 8080 unless another is given, answer GET / with the dashboard page, GET /events with a Server-Sent Events stream, any other request with an error, and close the connection after every answer but the stream.
+RATIONALE: A phone on the same network opens the dashboard in its browser with nothing to install (SYS_DISP_005, ADR 0015).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_005
+
+[REQUIREMENT]
+UID: SW_DSP_006
+STATUS: Approved
+TAGS: dashboard
+TITLE: Browsers do not hold the dashboard
+STATEMENT: The web dashboard shall serve up to 4 browsers at once and close any connection beyond that. It shall never wait for a browser: a browser that cannot take a whole event at once shall be disconnected.
+RATIONALE: A slow or stalled phone must not delay the other browsers or the reading of the bus. The browser reconnects by itself.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_005
+
+[REQUIREMENT]
+UID: SW_DSP_007
+STATUS: Approved
+TAGS: dashboard
+TITLE: No driver input
+STATEMENT: The dashboard page shall show the lamps, the values and the fault list without any input. Its only control shall be one optional tap, before driving, that lets the browser play the alert sound.
+RATIONALE: The driver keeps their attention on the road (SYS_SAFE_003). Browsers do not play sound on a page the user has not touched, so the sound needs the one tap.
+VERIFICATION: Inspection
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_SAFE_003
+- TYPE: Parent
+  VALUE: SYS_DISP_005
+
+[REQUIREMENT]
+UID: SW_DSP_008
+STATUS: Approved
+TAGS: dashboard
+TITLE: Alert sound
+STATEMENT: When the alert starts, the terminal dashboard shall ring the terminal bell, and the dashboard page shall play three beeps if the sound is turned on.
+RATIONALE: The alert of a Critical fault must be heard, not only seen (SYS_DISP_003). Sounding when it starts, not for as long as it lasts, warns without distracting.
+VERIFICATION: Demonstration
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DISP_003
+
+[REQUIREMENT]
+UID: SW_DSP_009
+STATUS: Approved
+TAGS: dashboard, derived
+TITLE: No allocation while running
+STATEMENT: After start-up, taking in a frame, rendering a view and serving the browsers shall not allocate memory.
+RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005), which the dashboard unit follows like the other units.
+VERIFICATION: Test

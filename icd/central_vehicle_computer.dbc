@@ -1,4 +1,4 @@
-VERSION "1.1.0"
+VERSION "1.2.0"
 
 
 NS_ :
@@ -71,6 +71,16 @@ BO_ 512 VEHICLE_STATE: 8 CENTRAL
  SG_ AliveCounter : 48|4@1+ (1,0) [0|15] "" ENGINE,BRAKES,LIGHTING,DASHBOARD
  SG_ Crc : 56|8@1+ (1,0) [0|255] "" ENGINE,BRAKES,LIGHTING,DASHBOARD
 
+BO_ 528 DASHBOARD_STATUS: 8 CENTRAL
+ SG_ AmberLamp : 0|1@1+ (1,0) [0|1] "" DASHBOARD
+ SG_ RedLamp : 1|1@1+ (1,0) [0|1] "" DASHBOARD
+ SG_ Alert : 2|1@1+ (1,0) [0|1] "" DASHBOARD
+ SG_ FaultCount : 8|6@1+ (1,0) [0|32] "" DASHBOARD
+ SG_ FaultIndex : 16|5@1+ (1,0) [0|31] "" DASHBOARD
+ SG_ FaultDtc : 24|16@1+ (1,0) [0|65535] "" DASHBOARD
+ SG_ AliveCounter : 48|4@1+ (1,0) [0|15] "" DASHBOARD
+ SG_ Crc : 56|8@1+ (1,0) [0|255] "" DASHBOARD
+
 
 CM_ "Car central computer - communication matrix, phase 1 (engine, brakes, lighting).";
 CM_ BU_ CENTRAL "Central Vehicle Computer (CVC).";
@@ -88,6 +98,13 @@ CM_ SG_ 768 EngineBitStatus "Result of the engine unit's power-on self-test (SYS
 CM_ SG_ 256 BrakeBitStatus "Result of the brake unit's power-on self-test (SYS_BOOT_001, ADR 0012).";
 CM_ SG_ 784 LightBitStatus "Result of the lighting unit's power-on self-test (SYS_BOOT_001, ADR 0012).";
 CM_ SG_ 512 VehicleState "One vehicle state for the whole car (SYS_STATE_001).";
+CM_ BO_ 528 "Warning lamps and active faults for the dashboard, sent every 20 ms (SYS_DISP_002 to SYS_DISP_004).";
+CM_ SG_ 528 AmberLamp "A Warning or Degraded fault is active (SYS_DISP_002).";
+CM_ SG_ 528 RedLamp "A Critical fault is active (SYS_DISP_003).";
+CM_ SG_ 528 Alert "Sound the alert: a Critical fault is active (SYS_DISP_003).";
+CM_ SG_ 528 FaultCount "Number of active faults with a DTC.";
+CM_ SG_ 528 FaultIndex "Index of FaultDtc in the list of active faults; the list is sent one entry per message, in turn.";
+CM_ SG_ 528 FaultDtc "OBD-II DTC of active fault FaultIndex, in its 2-byte form (SAE J1979); 0 when no fault is active.";
 BA_DEF_  "BusType" STRING ;
 BA_DEF_  "Baudrate" INT 0 1000000;
 BA_DEF_ BO_  "GenMsgCycleTime" INT 0 65535;
@@ -101,6 +118,7 @@ BA_ "GenMsgCycleTime" BO_ 256 20;
 BA_ "GenMsgCycleTime" BO_ 784 20;
 BA_ "GenMsgCycleTime" BO_ 272 20;
 BA_ "GenMsgCycleTime" BO_ 512 20;
+BA_ "GenMsgCycleTime" BO_ 528 20;
 VAL_ 768 EngineState 0 "Off" 1 "Running" 2 "Fault" ;
 VAL_ 512 VehicleState 0 "Starting" 1 "Normal" 2 "Limited" 3 "Safe" ;
 VAL_ 768 EngineBitStatus 0 "Running" 1 "Passed" 2 "Failed" ;

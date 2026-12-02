@@ -68,6 +68,7 @@ target_link_libraries(cvc_faults PUBLIC cvc_core)
 
 add_library(cvc_managers
     src/managers/brakes_manager.cpp
+    src/managers/dashboard_manager.cpp
     src/managers/engine_manager.cpp
     src/managers/health_monitor.cpp
     src/managers/lighting_manager.cpp
@@ -91,7 +92,7 @@ add_library(cvc_diagnostics
 target_include_directories(cvc_diagnostics PUBLIC include)
 target_link_libraries(cvc_diagnostics PUBLIC cvc_comm cvc_core cvc_faults cvc_shared_buffer Threads::Threads)
 
-# Test environment: simulated vehicle units and the terminal dashboard.
+# Test environment: simulated vehicle units.
 add_library(cvc_simulation
     src/simulation/simulated_brakes_unit.cpp
     src/simulation/simulated_engine_unit.cpp
@@ -100,11 +101,18 @@ add_library(cvc_simulation
 target_include_directories(cvc_simulation PUBLIC include)
 target_link_libraries(cvc_simulation PUBLIC cvc_comm cvc_core)
 
+# The dashboard unit: the terminal and the web dashboard.
 add_library(cvc_dashboard
-    src/dashboard/terminal_dashboard.cpp
+    src/dashboard/dashboard_model.cpp
+    src/dashboard/event_stream_server.cpp
+    src/dashboard/terminal_view.cpp
+    src/dashboard/text_buffer.cpp
+    src/dashboard/view_text.cpp
+    src/dashboard/web_page.cpp
+    src/dashboard/web_view.cpp
 )
 target_include_directories(cvc_dashboard PUBLIC include)
-target_link_libraries(cvc_dashboard PUBLIC cvc_comm cvc_core)
+target_link_libraries(cvc_dashboard PUBLIC cvc_comm cvc_core cvc_diagnostics)
 
 add_subdirectory(apps)
 

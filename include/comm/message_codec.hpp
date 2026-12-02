@@ -119,4 +119,22 @@ void decode(const TPayload& payload, SVehicleState& message) noexcept;
 [[nodiscard]]
 EEncodeResult encode(const SVehicleState& message, TPayload& payload) noexcept;
 
+// [SW_CODEC_001] [SW_CODEC_006]
+struct SDashboardStatus {
+    static constexpr TMessageId kId = 0x210U;
+    bool amberLamp{};
+    bool redLamp{};
+    bool alert{};
+    std::optional<float> faultCount{};
+    float faultIndex{};
+    float faultDtc{};
+};
+
+// [SW_CODEC_001] [SW_CODEC_002] [SW_CODEC_003] [SW_CODEC_007]
+void decode(const TPayload& payload, SDashboardStatus& message) noexcept;
+
+// [SW_CODEC_001] [SW_CODEC_002] [SW_CODEC_004] [SW_CODEC_005] [SW_CODEC_007]
+[[nodiscard]]
+EEncodeResult encode(const SDashboardStatus& message, TPayload& payload) noexcept;
+
 }  // namespace cvc::comm

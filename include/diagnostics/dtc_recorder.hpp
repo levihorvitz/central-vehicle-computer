@@ -8,20 +8,12 @@
 #include "diagnostics/dtc.hpp"
 #include "diagnostics/dtc_sink.hpp"
 #include "diagnostics/dtc_store.hpp"
+#include "diagnostics/unit_dtcs.hpp"
 #include "diagnostics/wall_clock.hpp"
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::diagnostics {
-
-// The DTC of each fault of one unit, as published in its SUnitFaults; kNoDtc for a fault without one.
-struct SUnitDtcs {
-    static constexpr std::size_t kMaxFaults = 8U;  // As CManagerBase::kMaxUnitFaults.
-
-    TDtcCode silence = kNoDtc;
-    TDtcCode powerOnBit = kNoDtc;
-    std::array<TDtcCode, kMaxFaults> faults{};  // faults[i] for bit i of SUnitFaults::activeFaults.
-};
 
 // Stores the DTC of every fault in the cycle in which it becomes active, and hands the stored DTCs over
 // to be made persistent whenever they change. Runs last in the cycle, after every fault is published.

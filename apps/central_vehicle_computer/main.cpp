@@ -24,8 +24,10 @@
 #include "diagnostics/dtc_store.hpp"
 #include "diagnostics/dtc_writer.hpp"
 #include "diagnostics/system_wall_clock.hpp"
+#include "diagnostics/unit_dtcs.hpp"
 #include "faults/fault_severity.hpp"
 #include "managers/brakes_manager.hpp"
+#include "managers/dashboard_manager.hpp"
 #include "managers/engine_manager.hpp"
 #include "managers/health_monitor.hpp"
 #include "managers/lighting_manager.hpp"
@@ -59,6 +61,7 @@ using cvc::diagnostics::ELoadResult;
 using cvc::diagnostics::SDtcSnapshot;
 using cvc::diagnostics::SUnitDtcs;
 using cvc::managers::CBrakesManager;
+using cvc::managers::CDashboardManager;
 using cvc::managers::CEngineManager;
 using cvc::managers::CHealthMonitor;
 using cvc::managers::CLightingManager;
@@ -188,6 +191,7 @@ int main(int argc, char** argv) {
     CLightingManager lighting(clock, dispatcher, brakeUnit, bus, interfaceStatus, lightingFaults);
     CStatusEntry<EVehicleState> vehicleState;
     CVehicleStateManager vehicle(clock, vehicleState, bus, interfaceStatus);
+    CDashboardManager dashboard(bus, interfaceStatus);
     CCyclicScheduler scheduler(clock, cvc::app::kCyclePeriod);
     const CSystemHealthCounters healthCounters(scheduler, bus, rxThread, interfaceStatus);
     CStatusEntry<SUnitFaults> healthFaults;
@@ -241,6 +245,13 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
+    if (!dashboard.addUnit(healthFaults, healthDtcs()) || !dashboard.addUnit(engineFaults, engineDtcs()) ||
+        !dashboard.addUnit(brakeFaults, brakesDtcs()) || !dashboard.addUnit(lightingFaults, lightingDtcs()) ||
+        !dashboard.init()) {
+        std::fprintf(stderr, "dashboard manager failed to initialise\n");
+        return EXIT_FAILURE;
+    }
+
     if (!dtcRecorder.addUnit(healthFaults, healthDtcs()) || !dtcRecorder.addUnit(engineFaults, engineDtcs()) ||
         !dtcRecorder.addUnit(brakeFaults, brakesDtcs()) || !dtcRecorder.addUnit(lightingFaults, lightingDtcs())) {
         std::fprintf(stderr, "DTC recorder failed to initialise\n");
@@ -252,7 +263,8 @@ int main(int argc, char** argv) {
     //    the reacting managers (ADR 0002), and the DTC recorder last, after every fault is published.
     if (!scheduler.registerTask(dispatcher) || !scheduler.registerTask(diagnostics) ||
         !scheduler.registerTask(health) || !scheduler.registerTask(engine) || !scheduler.registerTask(brakes) ||
-        !scheduler.registerTask(vehicle) || !scheduler.registerTask(lighting) || !scheduler.registerTask(dtcRecorder)) {
+        !scheduler.registerTask(vehicle) || !scheduler.registerTask(lighting) || !scheduler.registerTask(dashboard) ||
+        !scheduler.registerTask(dtcRecorder)) {
         std::fprintf(stderr, "failed to register the tasks\n");
         return EXIT_FAILURE;
     }
@@ -309,6 +321,7 @@ int main(int argc, char** argv) {
                 lighting.isUnitSilent() ? ", silent" : "", toUll(lighting.failedSends()));
     std::printf("Vehicle state: %s; %llu failed VEHICLE_STATE sends\n", vehicleStateText(vehicleState.value()),
                 toUll(vehicle.failedSends()));
+    std::printf("Dashboard: %llu failed DASHBOARD_STATUS sends\n", toUll(dashboard.failedSends()));
     printFaults("Central computer", healthFaults.value());
     printFaults("Engine", engineFaults.value());
     printFaults("Brakes", brakeFaults.value());

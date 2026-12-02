@@ -169,7 +169,7 @@ UID: SW_MGR_010
 STATUS: Approved
 TAGS: manager_base
 TITLE: Unit faults published
-STATEMENT: In each cycle, after checking the faults, the manager base shall publish to the shared buffer which of its manager's faults are active, the highest severity among them, or that none is active, and whether its unit has passed its power-on BIT (SW_MGR_011).
+STATEMENT: In each cycle, after checking the faults, the manager base shall publish to the shared buffer which of its manager's faults are active, the highest severity among them and every severity among them, or that none is active, and whether its unit has passed its power-on BIT (SW_MGR_011).
 RATIONALE: The vehicle state manager decides the vehicle state from the severity of the active faults (SYS_STATE_002 to SYS_STATE_005). Publishing every cycle keeps the published faults current.
 VERIFICATION: Test
 RELATIONS:

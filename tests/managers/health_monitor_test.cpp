@@ -121,6 +121,7 @@ TEST_F(CHealthMonitorTest, ALostReceivedFrameIsAWarning) {
 
     EXPECT_EQ(faults_.value().activeFaults, 1U << CHealthMonitor::kReceiveLosses);
     EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_TRUE(hasActiveSeverity(faults_.value(), EFaultSeverity::kWarning));
 }
 
 // SW_HLT_005
