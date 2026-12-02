@@ -164,6 +164,23 @@ git switch main && git pull
 git branch -D <branch>
 ```
 
+### Making a release
+
+Releases follow semantic versioning and are built by CI from a tag ([ADR 0019](adr/0019-versioning-and-releases.md)).
+
+1. In a pull request, set the new version in `project(central_vehicle_computer VERSION x.y.z)` in `CMakeLists.txt`, and merge it.
+2. Tag `main` with an annotated tag and push the tag:
+
+   ```bash
+   git switch main && git pull
+   git tag -a vx.y.z -m "vx.y.z — <what it brings>"
+   git push origin vx.y.z
+   ```
+
+3. The release workflow builds, tests and packages the tagged commit and attaches `central_vehicle_computer-x.y.z-linux-x86_64.tar.gz` and `SHA256SUMS` to the release, creating it if needed. To give the release a title of your own, create it right after pushing the tag, before the workflow ends: `gh release create vx.y.z --verify-tag --title "<title>" --generate-notes`.
+
+Every program prints its version: `./build/apps/central_vehicle_computer --version`.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |

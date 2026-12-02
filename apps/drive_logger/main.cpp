@@ -19,6 +19,7 @@
 #include "comm/can_rx_thread.hpp"
 #include "comm/interface_status.hpp"
 #include "comm/socket_can_bus.hpp"
+#include "common/version_option.hpp"
 #include "core/scheduler.hpp"
 #include "core/system_clock.hpp"
 #include "diagnostics/system_wall_clock.hpp"
@@ -68,6 +69,10 @@ TCanRxQueue gRxQueue;
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (cvc::apps::printVersionIfRequested("drive_logger", argc, argv)) {
+        return EXIT_SUCCESS;
+    }
+
     const char* const interfaceName = argc > 1 ? argv[1] : kDefaultInterface;
     const char* const gpsDevice = argc > 2 ? argv[2] : kDefaultGpsDevice;
     const char* const logDirectory = argc > 3 ? argv[3] : kDefaultLogDirectory;

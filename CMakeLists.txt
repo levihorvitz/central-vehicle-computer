@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(central_vehicle_computer LANGUAGES CXX)
+project(central_vehicle_computer VERSION 0.2.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -32,6 +32,11 @@ if(CVC_COVERAGE)
     target_compile_options(cvc_options INTERFACE --coverage)
     target_link_options(cvc_options INTERFACE --coverage)
 endif()
+
+# The version, set once in project() above (ADR 0019), built into every program as app/version.hpp.
+configure_file(cmake/version.hpp.in ${CMAKE_BINARY_DIR}/generated/app/version.hpp @ONLY)
+add_library(cvc_version INTERFACE)
+target_include_directories(cvc_version INTERFACE ${CMAKE_BINARY_DIR}/generated)
 
 find_package(Threads REQUIRED)
 
@@ -147,6 +152,13 @@ target_include_directories(cvc_dashboard PUBLIC include)
 target_link_libraries(cvc_dashboard PUBLIC cvc_comm cvc_core cvc_diagnostics)
 
 add_subdirectory(apps)
+
+# The release package (ADR 0019): the programs in bin/ and the README, as a .tar.gz.
+# Built by the release workflow with: cpack --config build/CPackConfig.cmake
+install(FILES README.md DESTINATION share/doc/${PROJECT_NAME})
+set(CPACK_GENERATOR TGZ)
+set(CPACK_PACKAGE_FILE_NAME ${PROJECT_NAME}-${PROJECT_VERSION}-linux-${CMAKE_SYSTEM_PROCESSOR})
+include(CPack)
 
 include(CTest)
 if(BUILD_TESTING)

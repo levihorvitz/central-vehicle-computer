@@ -1,0 +1,60 @@
+name: Release
+
+# Pushing a tag v<version> builds, tests and packages the tagged commit, and attaches the package to the
+# tag's GitHub release, creating the release if it does not exist yet (ADR 0019).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCVC_WERROR=ON
+
+      - name: Build
+        run: cmake --build build -j
+
+      # The tag must name the version built into the programs, set in project() of CMakeLists.txt.
+      - name: Check the tag against the version
+        run: |
+          built="$(./build/apps/central_vehicle_computer --version)"
+          expected="central_vehicle_computer ${GITHUB_REF_NAME#v}"
+          if [ "${built}" != "${expected}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match the built version: ${built}"
+            exit 1
+          fi
+
+      - name: Set up vcan0
+        run: |
+          if ! sudo modprobe vcan; then
+            sudo apt-get update
+            sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+          fi
+          ./scripts/setup_vcan.sh
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Smoke test
+        run: bash scripts/smoke_test.sh build
+
+      - name: Package
+        run: |
+          cpack --config build/CPackConfig.cmake -B package
+          cd package && sha256sum ./*.tar.gz > SHA256SUMS
+
+      - name: Attach the package to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
+            gh release create "${GITHUB_REF_NAME}" --verify-tag --title "${GITHUB_REF_NAME}" --generate-notes
+          fi
+          gh release upload "${GITHUB_REF_NAME}" package/*.tar.gz package/SHA256SUMS --clobber

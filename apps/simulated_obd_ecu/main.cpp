@@ -15,6 +15,7 @@
 #include "comm/can_bus.hpp"
 #include "comm/socket_can_bus.hpp"
 #include "common/raw_terminal.hpp"
+#include "common/version_option.hpp"
 #include "core/scheduler.hpp"
 #include "core/system_clock.hpp"
 #include "core/task.hpp"
@@ -92,6 +93,10 @@ private:
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (cvc::apps::printVersionIfRequested("simulated_obd_ecu", argc, argv)) {
+        return EXIT_SUCCESS;
+    }
+
     const std::string_view interfaceName = argc > 1 ? std::string_view(argv[1]) : kDefaultInterface;
 
     CSystemClock clock;

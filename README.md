@@ -47,7 +47,7 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 | Simulated engine, brake, lighting, battery, door and A/C units, with keys to inject faults | |
 | Communication matrix (ICD) v1.3.0 for six units and the dashboard | |
 | Car stage, tested against fakes: drive logger reading OBD-II read-only within 20 requests per second, GPS (NMEA), gear estimation, a CSV log per drive with the GPS against speedometer comparison, systemd watchdog; a simulated OBD-II ECU and the car's fault codes from the diagnostic tool | |
-| 571 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
+| 571 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, runs the smoke test on `vcan0`, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
 
 Next phase: the first drives in the Peugeot 208, then release `v1.0.0`. Work is tracked on the project board.
 
@@ -62,6 +62,7 @@ Next phase: the first drives in the Peugeot 208, then release `v1.0.0`. Work is 
 | Test-driven development; injected clock for deterministic timing tests | [tests](tests) |
 | No dynamic allocation after initialisation; strict warnings as errors; clang-format and clang-tidy in CI | [docs/coding-guidelines.md](docs/coding-guidelines.md), [.clang-tidy](.clang-tidy) |
 | Protected `main`: pull request, review and green CI for every change | `.github/workflows` |
+| Semantic versioning: the version set once in CMake and printed by every program (`--version`); releases built, tested and packaged by CI from a tag | [ADR 0019](docs/adr/0019-versioning-and-releases.md), [release workflow](.github/workflows/release.yml) |
 
 ## Quick start
 
@@ -106,6 +107,7 @@ mkdir -p drives && ./build/apps/drive_logger vcan0 none drives   # a CSV file pe
 ## Repository layout
 
 ```
+cmake/           Version header template (the version is set in CMakeLists.txt)
 apps/            Executables: central vehicle computer, drive logger, simulated units and ECU, terminal and web dashboards,
                  diagnostic tool, scheduler demo
 docs/            Architecture, ADRs, requirements, design notes, ICD rules, guidelines

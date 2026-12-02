@@ -7,6 +7,8 @@ FetchContent_Declare(
     SYSTEM
     FIND_PACKAGE_ARGS NAMES GTest
 )
+# GoogleTest is for the tests only: keep it out of the release package (ADR 0019).
+set(INSTALL_GTEST OFF)
 FetchContent_MakeAvailable(googletest)
 
 include(GoogleTest)

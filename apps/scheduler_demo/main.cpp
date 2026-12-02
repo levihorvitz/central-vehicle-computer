@@ -5,6 +5,7 @@
 #include <cstdlib>
 
 #include "app/system_config.hpp"
+#include "common/version_option.hpp"
 #include "core/scheduler.hpp"
 #include "core/system_clock.hpp"
 
@@ -98,6 +99,10 @@ long parseSeconds(int argc, char** argv) {
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (cvc::apps::printVersionIfRequested("scheduler_demo", argc, argv)) {
+        return EXIT_SUCCESS;
+    }
+
     const long seconds = parseSeconds(argc, argv);
 
     CSystemClock clock;
