@@ -54,7 +54,7 @@ rather than from a system requirement, and their rationale explains why they exi
 
 [REQUIREMENT]
 UID: SW_CAN_001
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus
 TITLE: Classic CAN frames
 STATEMENT: The bus component shall send and receive classic CAN data frames consisting of an identifier, a data length code (DLC) from 0 to 8, and up to 8 data bytes.
@@ -68,7 +68,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CAN_002
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Standard identifiers only
 STATEMENT: The bus component shall send and deliver only frames with 11-bit standard identifiers, in the range 0x000 to 0x7FF, and shall not deliver received frames with 29-bit extended identifiers.
@@ -77,7 +77,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CAN_003
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus
 TITLE: Open by interface name and mode
 STATEMENT: The bus component shall open a connection to a CAN interface given by name, in either simulation mode or real-vehicle mode, and shall report failure if the interface cannot be opened. The mode shall stay fixed until the bus is closed. Opening a bus that is already open shall fail without changing its state. A closed bus may be opened again.
@@ -93,7 +93,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CAN_004
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Operations on a bus that is not open
 STATEMENT: When the bus component is not open, send and receive requests shall fail without side effects.
@@ -102,7 +102,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CAN_005
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Close
 STATEMENT: The bus component shall release its connection on close. Closing a bus that is not open shall have no effect.
@@ -111,7 +111,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CAN_006
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus
 TITLE: Send
 STATEMENT: When open, the bus component shall report success when a frame that meets SW_CAN_007 and SW_CAN_009 has been accepted for transmission by the CAN interface, and report failure otherwise. Success does not mean that the frame was acknowledged on the bus.
@@ -125,7 +125,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CAN_007
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Reject invalid frames on send
 STATEMENT: The bus component shall reject, without transmitting, a frame whose DLC exceeds 8 or whose identifier exceeds 0x7FF.
@@ -134,7 +134,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CAN_008
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Receive with timeout
 STATEMENT: The bus component shall return the next received frame, or report that no frame arrived, within a timeout given by the caller.
@@ -143,7 +143,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CAN_009
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, safety
 TITLE: Transmit restriction in real-vehicle mode
 STATEMENT: In real-vehicle mode, the bus component shall transmit only frames with identifier 0x7DF or 0x7E0 to 0x7E7, and shall reject any other frame without transmitting it.
@@ -155,7 +155,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CAN_010
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Receive order
 STATEMENT: The bus component shall deliver received frames in the order in which they were received.
@@ -164,7 +164,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CAN_011
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Filter non-data frames
 STATEMENT: The bus component shall not deliver remote frames or error frames to the caller.
@@ -173,7 +173,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CAN_012
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Receive timestamp
 STATEMENT: The bus component shall attach to every delivered frame the time at which the component read it from the CAN interface, taken from the system's monotonic clock.
@@ -182,7 +182,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CAN_013
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Dropped frame count
 STATEMENT: The bus component shall provide the number of frames lost because its receive buffer was full, counted since it was opened. Frames not delivered because of SW_CAN_002 or SW_CAN_011 shall not be counted.
@@ -191,7 +191,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CAN_014
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: No dynamic allocation
 STATEMENT: The bus component shall not allocate memory dynamically after it has been opened.
@@ -200,7 +200,7 @@ VERIFICATION: Test, Inspection
 
 [REQUIREMENT]
 UID: SW_CAN_015
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Concurrent send and receive
 STATEMENT: The bus component shall support one thread receiving and one other thread sending at the same time.
@@ -209,7 +209,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CAN_016
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus
 TITLE: Send does not block
 STATEMENT: The bus component shall return from a send request without waiting. If the frame cannot be accepted for transmission at once, the send shall report failure.
@@ -223,7 +223,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_CAN_017
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Interface lost while open
 STATEMENT: If the CAN interface becomes unavailable while the bus is open, send and receive requests shall report failure without blocking beyond the receive timeout, and the bus component shall report that the interface is unavailable.
@@ -232,7 +232,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_CAN_018
-STATUS: Draft
+STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Interface lost is latched
 STATEMENT: After the bus component has reported that the CAN interface is lost, every later send and receive request shall report that the interface is lost, for as long as the bus stays open.
