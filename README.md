@@ -3,7 +3,8 @@
 [![Build and test](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/build.yml/badge.svg)](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/build.yml)
 [![Requirements](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/requirements.yml/badge.svg)](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/requirements.yml)
 [![ICD](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/icd.yml/badge.svg)](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/icd.yml)
-[![Static analysis](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/lint.yml/badge.svg)](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/lint.yml)
+[![Lint](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/lint.yml/badge.svg)](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/lint.yml)
+[![Coverage](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/coverage.yml/badge.svg)](https://github.com/levihorvitz/central-vehicle-computer/actions/workflows/coverage.yml)
 
 A Central Vehicle Computer (CVC) for a car, in C++17 on Linux. It runs a 50 Hz cyclic scheduler, monitors the vehicle units over a CAN bus, detects and handles faults, decides one vehicle state, and shows the car's state on a dashboard.
 
@@ -40,7 +41,7 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 | Brakes and lighting managers: brake lights follow the pedal, and turn on when the brake unit falls silent | |
 | Simulated brake and lighting units, terminal dashboard | |
 | Communication matrix (ICD) v1.0.0 for engine, brakes and lighting | |
-| 232 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format) and static analysis (clang-tidy) | |
+| 232 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
 
 Later phases: full simulation with built-in test and fault injection (`v0.2.0`), then the real car with GPS time and a hardware watchdog (`v1.0.0`). Work is tracked on the project board.
 

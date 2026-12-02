@@ -1,6 +1,6 @@
 # 0008. Cycle period of 20 ms
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-15
 
 ## Context

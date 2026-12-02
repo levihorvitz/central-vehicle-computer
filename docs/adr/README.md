@@ -5,7 +5,7 @@ Each file in this folder records one significant design decision: the context, t
 ## Rules
 
 - One decision per file, named `NNNN-short-title.md`, numbered in order.
-- A new ADR starts as **Proposed** and becomes **Accepted** when its pull request is merged.
+- A new ADR starts as **Proposed** and becomes **Accepted** when its pull request is merged. Set it to Accepted, here and in the index, as the last change before merging: CI (`scripts/check_adr_status.py`) fails while any ADR is Proposed or differs from the index.
 - An accepted ADR is never edited to change the decision. To change a decision, write a new ADR and mark the old one **Superseded by NNNN**.
 
 ## Index
