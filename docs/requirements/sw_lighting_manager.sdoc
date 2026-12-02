@@ -44,9 +44,9 @@ This document states the software requirements of the lighting manager. It is bu
 base (sw_manager_base.sdoc), which takes the LIGHT_STATUS message, checks it and detects a silent
 lighting unit; this document states only what is particular to the lighting.
 
-This version covers the brake lights command. The use of the LIGHT_STATUS content, such as a brake
-light bulb fault or a command the lighting unit did not follow, is stated later with the fault
-handling.
+This version covers the brake lights command and the lighting unit's faults, which the manager base
+checks and publishes (SW_MGR_009, SW_MGR_010). Detecting a command the lighting unit did not follow is
+stated later.
 
 The lighting manager runs after the brakes manager in the cycle (ADR 0002), so it uses the brake unit
 status of the same cycle.
@@ -110,3 +110,31 @@ TITLE: No allocation while running
 STATEMENT: Running a cycle of the lighting manager shall not allocate memory.
 RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005).
 VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_LGT_006
+STATUS: Approved
+TAGS: lighting_manager
+TITLE: Silent lighting unit
+STATEMENT: The fault of a silent lighting unit (SW_MGR_009) shall have the severity Degraded.
+RATIONALE: The lighting manager keeps sending LIGHT_COMMAND, so the lighting unit may still be working; only its status is missing. The car can be driven with care.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_LGT_007
+STATUS: Approved
+TAGS: lighting_manager
+TITLE: Brake light bulb fault
+STATEMENT: The lighting manager shall have a fault of severity Degraded whose condition is that the last accepted LIGHT_STATUS message reports BrakeLightBulbFault, while the lighting unit is not silent.
+RATIONALE: A failed brake light bulb must be repaired, but the car can still be driven with care. A value from a unit that stopped reporting is not used; the silence fault covers that time.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_001

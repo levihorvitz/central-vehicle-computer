@@ -9,9 +9,11 @@
 #include "comm/e2e_sender.hpp"
 #include "comm/message_codec.hpp"
 #include "fakes/fake_clock.hpp"
+#include "faults/fault_severity.hpp"
 #include "managers/brakes_manager.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
 #include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
 
 using namespace std::chrono_literals;
@@ -21,10 +23,12 @@ using cvc::comm::EEncodeResult;
 using cvc::comm::SBrakeStatus;
 using cvc::comm::SReceivedFrame;
 using cvc::comm::TCanRxQueue;
+using cvc::faults::EFaultSeverity;
 using cvc::managers::CBrakesManager;
 using cvc::shared_buffer::CStatusEntry;
 using cvc::shared_buffer::EBrakePedal;
 using cvc::shared_buffer::SBrakeUnitStatus;
+using cvc::shared_buffer::SUnitFaults;
 using cvc::test::allocationCount;
 using cvc::test::CFakeClock;
 
@@ -35,9 +39,10 @@ protected:
     void SetUp() override { ASSERT_TRUE(manager_.init()); }
 
     // Puts a BRAKE_STATUS frame, as the brake unit sends it, in the receive queue.
-    void deliverBrakeStatus(bool pedalPressed) {
+    void deliverBrakeStatus(bool pedalPressed, bool absFault = false) {
         SBrakeStatus message;
         message.brakePedalPressed = pedalPressed;
+        message.absFault = absFault;
         message.brakePressureBar = pedalPressed ? 40.0F : 0.0F;
         SReceivedFrame received;
         received.frame.id = SBrakeStatus::kId;
@@ -57,7 +62,8 @@ protected:
     TCanRxQueue rxQueue_;
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SBrakeUnitStatus> status_;
-    CBrakesManager manager_{clock_, dispatcher_, status_};
+    CStatusEntry<SUnitFaults> faults_;
+    CBrakesManager manager_{clock_, dispatcher_, status_, faults_};
     CE2eSender sender_{SBrakeStatus::kId};
 };
 
@@ -161,4 +167,29 @@ TEST_F(CBrakesManagerTest, DoesNotAllocateWhileRunningACycle) {
 
     EXPECT_EQ(after - before, 0U);
     EXPECT_EQ(status_.value().pedal, EBrakePedal::kPressed);
+}
+
+// SW_BRK_003
+TEST_F(CBrakesManagerTest, ASilentBrakeUnitIsACriticalFault) {
+    clock_.advance(70ms);
+    runCycle();
+    clock_.advance(60ms);
+    runCycle();
+
+    EXPECT_TRUE(faults_.value().silenceFaultActive);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+}
+
+// SW_BRK_004
+TEST_F(CBrakesManagerTest, AnAbsFaultIsADegradedFault) {
+    for (int cycle = 0; cycle < 4; ++cycle) {  // 0, 20, 40 and 60 ms.
+        if (cycle > 0) {
+            clock_.advance(20ms);
+        }
+        deliverBrakeStatus(false, true);
+        runCycle();
+    }
+
+    EXPECT_EQ(faults_.value().activeFaults, 1U << CBrakesManager::kAbsFault);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
 }

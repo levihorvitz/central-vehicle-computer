@@ -19,7 +19,7 @@ The executable `central_vehicle_computer` (`apps/central_vehicle_computer/main.c
 
 ## Shutdown
 
-After `run()` returns: stop the receive thread, then close the bus, then print the scheduler statistics and the receive, E2E and send counts.
+After `run()` returns: stop the receive thread, then close the bus, then print the scheduler statistics, the receive, E2E and send counts, and the active faults of each unit.
 
 ## Memory
 

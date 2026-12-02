@@ -33,15 +33,16 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 
 | Done | Next |
 | --- | --- |
-| 40 system requirements and 89 software requirements across 10 components, managed in StrictDoc with traceability | Vehicle manager: Normal, Limited and Safe states |
-| Software architecture and ADRs 0001–0011 | Fault mechanism (debounce, severity, latching) and built-in test |
+| 40 system requirements and 103 software requirements across 11 components, managed in StrictDoc with traceability | Vehicle manager: Normal, Limited and Safe states |
+| Software architecture and ADRs 0001–0011 | Fault storage as diagnostic trouble codes, and built-in test |
 | Cyclic scheduler at 50 Hz with timing statistics and overrun handling | Event entries of the shared buffer |
 | Communication layer: SocketCAN bus, receive thread with a lock-free queue, receive dispatcher, E2E protection, message codec generated from the DBC | Battery, doors and A/C units |
 | Shared buffer (status entries); manager base with E2E checks and silent-unit detection | Web dashboard |
 | Engine, brakes and lighting managers: brake lights follow the pedal, and turn on when the brake unit falls silent | |
+| Fault handling: severity, time-based confirmation and clearing, latching of Critical faults; faults of the engine, brake and lighting units | |
 | Simulated engine, brake and lighting units, terminal dashboard | |
 | Communication matrix (ICD) v1.0.0 for engine, brakes and lighting | |
-| 250 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
+| 277 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
 
 Later phases: full simulation with built-in test and fault injection (`v0.2.0`), then the real car with GPS time and a hardware watchdog (`v1.0.0`). Work is tracked on the project board.
 
@@ -92,7 +93,7 @@ Pressing space turns the brake lights on and off. Pressing `s` silences the brak
 apps/            Executables: central vehicle computer, simulated units, terminal dashboard, scheduler demo
 docs/            Architecture, ADRs, requirements, design notes, ICD rules, guidelines
 icd/             Communication matrix (DBC)
-include/         Public headers, by area (core, comm, shared_buffer, managers, simulation, dashboard, app)
+include/         Public headers, by area (core, comm, faults, shared_buffer, managers, simulation, dashboard, app)
 src/             Implementation, by area
 tests/           Unit tests, fakes and test support
 tools/           Code generator: message codec from the DBC

@@ -44,8 +44,9 @@ This document states the software requirements of the manager base: the part of 
 is the same for all of them and runs as a fixed sequence of steps in each cycle (ADR 0002). Each
 manager handles the status message of one vehicle unit, which it takes from the receive dispatcher.
 
-This version covers receiving the unit's status message, its E2E check and the detection of a silent
-unit. Fault confirmation, clearing and latching, and BIT are stated later with the fault handling.
+This version covers receiving the unit's status message, its E2E check, the detection of a silent
+unit, and the faults of the unit: the base checks them with the fault handling (sw_fault_handling.sdoc)
+and publishes them. BIT is stated later.
 "Accepted message" means a message whose E2E check reports it correct, or correct with lost messages
 before it (SW_E2E_007).
 
@@ -59,8 +60,8 @@ UID: SW_MGR_001
 STATUS: Approved
 TAGS: manager_base
 TITLE: Cycle sequence
-STATEMENT: In each cycle, the manager base shall take every waiting frame of its unit's status message from the receive dispatcher, in order; check each one (SW_MGR_003, SW_MGR_004); pass the payload of each accepted message to the unit-specific part, in order; update the unit's silence (SW_MGR_005); and then run the unit-specific work of the cycle once.
-RATIONALE: The same sequence in every manager means the shared logic is written and tested once (ADR 0002). Running the unit-specific work after all messages of the cycle lets it react to the newest content in the same cycle.
+STATEMENT: In each cycle, the manager base shall take every waiting frame of its unit's status message from the receive dispatcher, in order; check each one (SW_MGR_003, SW_MGR_004); pass the payload of each accepted message to the unit-specific part, in order; update the unit's silence (SW_MGR_005); run the unit-specific work of the cycle once; and then check the unit's faults (SW_MGR_009) and publish them (SW_MGR_010).
+RATIONALE: The same sequence in every manager means the shared logic is written and tested once (ADR 0002). Running the unit-specific work after all messages of the cycle lets it react to the newest content in the same cycle, and checking the faults after it lets the fault conditions use the content of this cycle.
 VERIFICATION: Test
 RELATIONS:
 - TYPE: Parent
@@ -134,7 +135,7 @@ UID: SW_MGR_007
 STATUS: Approved
 TAGS: manager_base, derived
 TITLE: Initialising again
-STATEMENT: Initialising a manager again shall bring the manager base back to its initial state: counts at zero, no accepted message, the E2E check restarted, and frames waiting from before discarded.
+STATEMENT: Initialising a manager again shall bring the manager base back to its initial state: counts at zero, no accepted message, the E2E check restarted, frames waiting from before discarded, and every fault inactive.
 RATIONALE: Derived from the initialisation decision: init() brings a stopped manager back to its initial state without destroying it (ADR 0009, ADR 0005).
 VERIFICATION: Test
 
@@ -146,3 +147,37 @@ TITLE: No allocation while running
 STATEMENT: Running a cycle of the manager base shall not allocate memory.
 RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005).
 VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_MGR_009
+STATUS: Approved
+TAGS: manager_base
+TITLE: Unit faults
+STATEMENT: Each manager shall have a fault whose condition is that its unit is silent (SW_MGR_005), and up to 8 faults particular to its unit, each with the severity stated by that manager. In each cycle, the manager base shall check the condition of every fault of its manager with the fault handling (SW_FLT_002, SW_FLT_003, SW_FLT_004).
+RATIONALE: Every unit can fall silent, so the base owns that fault; how serious it is depends on the unit. A fixed maximum keeps the fault table in fixed memory (ADR 0005); 8 is more than any unit in the ICD needs.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_FAULT_002
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_MGR_010
+STATUS: Approved
+TAGS: manager_base
+TITLE: Unit faults published
+STATEMENT: In each cycle, after checking the faults, the manager base shall publish to the shared buffer which of its manager's faults are active, and the highest severity among them, or that none is active.
+RATIONALE: The vehicle state manager decides the vehicle state from the severity of the active faults (SYS_STATE_002 to SYS_STATE_005). Publishing every cycle keeps the published faults current.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_STATE_002
+- TYPE: Parent
+  VALUE: SYS_STATE_003
+- TYPE: Parent
+  VALUE: SYS_STATE_004
+- TYPE: Parent
+  VALUE: SYS_STATE_005

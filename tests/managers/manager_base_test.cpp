@@ -12,7 +12,10 @@
 #include "comm/e2e_sender.hpp"
 #include "core/clock.hpp"
 #include "fakes/fake_clock.hpp"
+#include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
+#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
 
 using namespace std::chrono_literals;
@@ -24,7 +27,10 @@ using cvc::comm::TCanRxQueue;
 using cvc::comm::TMessageId;
 using cvc::comm::TPayload;
 using cvc::core::TTimePoint;
+using cvc::faults::EFaultSeverity;
 using cvc::managers::CManagerBase;
+using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::SUnitFaults;
 using cvc::test::allocationCount;
 using cvc::test::CFakeClock;
 
@@ -38,8 +44,17 @@ class CFakeManager final : public CManagerBase {
 public:
     enum class ECall : std::uint8_t { kMessage, kCycle };
 
-    using CManagerBase::CManagerBase;
+    // Fault table of the fake: fault 0 Warning, fault 1 Degraded; the silence fault is Critical.
+    static constexpr std::array<EFaultSeverity, 2U> kFaultSeverities{EFaultSeverity::kWarning,
+                                                                     EFaultSeverity::kDegraded};
 
+    CFakeManager(cvc::core::IClock& clock, CCanRxDispatcher& dispatcher, TMessageId statusId,
+                 CStatusEntry<SUnitFaults>& faults)
+        : CManagerBase(clock, dispatcher, statusId, faults, EFaultSeverity::kCritical, kFaultSeverities) {}
+
+    std::array<bool, 2U> faultConditions{};
+    mutable std::size_t faultChecks = 0U;  // Fault conditions checked so far.
+    std::size_t faultChecksInCycle = 0U;   // faultChecks when onCycle() last ran.
     bool initResult = true;
     std::size_t initCalls = 0U;
     std::size_t cycleCalls = 0U;
@@ -67,7 +82,13 @@ private:
     void onCycle() noexcept override {
         ++cycleCalls;
         silentSeenInCycle = isUnitSilent();
+        faultChecksInCycle = faultChecks;
         record(ECall::kCycle);
+    }
+
+    bool isFaultConditionPresent(std::size_t fault) const noexcept override {
+        ++faultChecks;
+        return faultConditions.at(fault);
     }
 
     void record(ECall call) noexcept {
@@ -104,7 +125,8 @@ protected:
     CFakeClock clock_;
     TCanRxQueue rxQueue_;
     CCanRxDispatcher dispatcher_{rxQueue_};
-    CFakeManager manager_{clock_, dispatcher_, kStatusId};
+    CStatusEntry<SUnitFaults> faults_;
+    CFakeManager manager_{clock_, dispatcher_, kStatusId, faults_};
     CE2eSender sender_{kStatusId};
 };
 
@@ -356,4 +378,138 @@ TEST_F(CManagerBaseTest, DoesNotAllocateWhileRunningACycle) {
     EXPECT_EQ(after - before, 0U);
     EXPECT_EQ(manager_.messageCount, 1U);
     EXPECT_EQ(manager_.corruptedMessages(), 1U);
+}
+
+// SW_MGR_009
+TEST_F(CManagerBaseTest, ChecksTheFaultsAfterTheUnitWorkOfTheCycle) {
+    ASSERT_TRUE(manager_.init());
+
+    runCycle();
+    runCycle();
+
+    EXPECT_EQ(manager_.faultChecksInCycle, 2U);  // Both faults of the first cycle were checked after onCycle().
+    EXPECT_EQ(manager_.faultChecks, 4U);
+}
+
+// SW_MGR_009 SW_MGR_010
+TEST_F(CManagerBaseTest, AFaultBecomesActiveWhenItsConditionLasts60ms) {
+    ASSERT_TRUE(manager_.init());
+    manager_.faultConditions[1] = true;
+
+    for (int cycle = 0; cycle < 3; ++cycle) {
+        deliver(nextFrame(1U));
+        runCycle();
+        EXPECT_EQ(faults_.value().activeFaults, 0U) << "cycle " << cycle;
+        clock_.advance(20ms);
+    }
+    deliver(nextFrame(1U));
+    runCycle();  // 60 ms after the first check.
+
+    EXPECT_EQ(faults_.value().activeFaults, 0b10U);
+    EXPECT_FALSE(faults_.value().silenceFaultActive);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+}
+
+// SW_MGR_010
+TEST_F(CManagerBaseTest, PublishesTheHighestSeverityOfTheActiveFaults) {
+    ASSERT_TRUE(manager_.init());
+    manager_.faultConditions = {true, true};
+
+    for (int cycle = 0; cycle <= 3; ++cycle) {
+        deliver(nextFrame(1U));
+        runCycle();
+        clock_.advance(20ms);
+    }
+
+    EXPECT_EQ(faults_.value().activeFaults, 0b11U);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+}
+
+// SW_MGR_010
+TEST_F(CManagerBaseTest, PublishesNoSeverityWithoutActiveFaults) {
+    ASSERT_TRUE(manager_.init());
+    deliver(nextFrame(1U));
+
+    runCycle();
+
+    ASSERT_TRUE(faults_.hasValue());
+    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_FALSE(faults_.value().highestSeverity.has_value());
+    EXPECT_EQ(faults_.publishCount(), 1U);
+}
+
+// SW_MGR_009
+TEST_F(CManagerBaseTest, ASilentUnitBecomesASilenceFault60msLater) {
+    ASSERT_TRUE(manager_.init());
+
+    clock_.advance(70ms);
+    runCycle();
+    ASSERT_TRUE(manager_.isUnitSilent());
+    EXPECT_FALSE(faults_.value().silenceFaultActive);
+
+    clock_.advance(60ms);
+    runCycle();
+
+    EXPECT_TRUE(faults_.value().silenceFaultActive);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+}
+
+// SW_MGR_009 SW_FLT_004
+TEST_F(CManagerBaseTest, ACriticalFaultStaysActiveAfterTheUnitReportsAgain) {
+    ASSERT_TRUE(manager_.init());
+    clock_.advance(70ms);
+    runCycle();
+    clock_.advance(60ms);
+    runCycle();
+    ASSERT_TRUE(faults_.value().silenceFaultActive);
+
+    for (int cycle = 0; cycle < 100; ++cycle) {
+        clock_.advance(20ms);
+        deliver(nextFrame(1U));
+        runCycle();
+    }
+
+    EXPECT_FALSE(manager_.isUnitSilent());
+    EXPECT_TRUE(faults_.value().silenceFaultActive);
+}
+
+// SW_MGR_009 SW_FLT_003
+TEST_F(CManagerBaseTest, ANonCriticalFaultClears1sAfterItsCondition) {
+    ASSERT_TRUE(manager_.init());
+    manager_.faultConditions[0] = true;
+    for (int cycle = 0; cycle <= 3; ++cycle) {
+        deliver(nextFrame(1U));
+        runCycle();
+        clock_.advance(20ms);
+    }
+    ASSERT_EQ(faults_.value().activeFaults, 0b01U);
+
+    manager_.faultConditions[0] = false;
+    for (int cycle = 0; cycle < 50; ++cycle) {  // 0 to 980 ms after the first absent check.
+        deliver(nextFrame(1U));
+        runCycle();
+        clock_.advance(20ms);
+    }
+    EXPECT_EQ(faults_.value().activeFaults, 0b01U);
+    deliver(nextFrame(1U));
+    runCycle();  // 1 s after the first absent check.
+
+    EXPECT_EQ(faults_.value().activeFaults, 0U);
+}
+
+// SW_MGR_007
+TEST_F(CManagerBaseTest, InitAgainMakesEveryFaultInactive) {
+    ASSERT_TRUE(manager_.init());
+    clock_.advance(70ms);
+    runCycle();
+    clock_.advance(60ms);
+    runCycle();
+    ASSERT_TRUE(faults_.value().silenceFaultActive);
+
+    ASSERT_TRUE(manager_.init());
+    deliver(nextFrame(1U));
+    runCycle();
+
+    EXPECT_FALSE(faults_.value().silenceFaultActive);
+    EXPECT_FALSE(faults_.value().highestSeverity.has_value());
 }

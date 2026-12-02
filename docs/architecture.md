@@ -55,10 +55,10 @@ flowchart TB
 | I/O threads and queues | Read frames from the bus and hand them to the logic thread without blocking it | `docs/requirements/sw_can_rx.sdoc`, [design](design/communication.md) |
 | Message codec and E2E | Encodes and decodes messages as defined in the DBC file; adds and checks E2E protection | `docs/requirements/sw_codec.sdoc`, `docs/requirements/sw_e2e.sdoc`, [design](design/communication.md) |
 | Shared buffer | Holds the latest status of every unit, and the events and commands between managers | `docs/requirements/sw_shared_buffer.sdoc` (status entries; event entries planned) |
-| Manager base | Common logic every manager runs each cycle: read messages, liveness, E2E, change detection, fault handling, write status | `docs/requirements/sw_manager_base.sdoc` (messages, E2E, silence; fault handling planned) |
+| Manager base | Common logic every manager runs each cycle: read messages, liveness, E2E, change detection, fault handling, write status | `docs/requirements/sw_manager_base.sdoc`, [design](design/manager_base.md) |
 | Unit managers | One per vehicle unit; implement only what is unique to that unit | `docs/requirements/sw_engine_manager.sdoc`, `docs/requirements/sw_brakes_manager.sdoc`, `docs/requirements/sw_lighting_manager.sdoc` (other units planned) |
 | Vehicle manager | Reads all unit statuses and decides the vehicle state | planned |
-| Fault handling and BIT | Debounce, severity, latching, DTC storage; power-on, continuous and initiated BIT | planned |
+| Fault handling and BIT | Debounce, severity, latching, DTC storage; power-on, continuous and initiated BIT | `docs/requirements/sw_fault_handling.sdoc`, [design](design/fault_handling.md) (DTC storage and BIT planned) |
 | Dashboard | Terminal view for development; web dashboard over WebSocket | terminal view: [design](design/simulation_and_dashboard.md); web dashboard planned |
 | Simulated car | Simulated vehicle units and the fault-injection interface (test environment) | engine, brakes and lighting units: [design](design/simulation_and_dashboard.md); other units and fault injection planned |
 

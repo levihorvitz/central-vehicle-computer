@@ -1,5 +1,6 @@
 #include "managers/engine_manager.hpp"
 
+#include <cstddef>
 #include <optional>
 
 namespace cvc::managers {
@@ -29,10 +30,13 @@ EEngineState toEngineState(const std::optional<comm::EEngineState>& state) noexc
 }  // namespace
 
 CEngineManager::CEngineManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                               shared_buffer::CStatusEntry<SEngineUnitStatus>& status) noexcept
-    : CManagerBase(clock, dispatcher, comm::SEngineStatus::kId), status_(status) {}
+                               shared_buffer::CStatusEntry<SEngineUnitStatus>& status,
+                               shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept
+    : CManagerBase(clock, dispatcher, comm::SEngineStatus::kId, faults, kSilenceSeverity, kFaultSeverities),
+      status_(status) {}
 
 bool CEngineManager::onInit() noexcept {
+    current_ = SEngineUnitStatus{};
     latest_ = comm::SEngineStatus{};
     hasMessage_ = false;
     return true;
@@ -44,14 +48,27 @@ void CEngineManager::onMessage(const comm::TPayload& payload) noexcept {
 }
 
 void CEngineManager::onCycle() noexcept {
-    SEngineUnitStatus status;
-    status.unitSilent = isUnitSilent();
-    if (hasMessage_ && !status.unitSilent) {
-        status.state = toEngineState(latest_.engineState);
-        status.engineSpeedRpm = latest_.engineSpeedRpm;
-        status.coolantTempDegC = latest_.coolantTempDegC;
+    current_ = SEngineUnitStatus{};
+    current_.unitSilent = isUnitSilent();
+    if (hasMessage_ && !current_.unitSilent) {
+        current_.state = toEngineState(latest_.engineState);
+        current_.engineSpeedRpm = latest_.engineSpeedRpm;
+        current_.coolantTempDegC = latest_.coolantTempDegC;
     }
-    status_.publish(status);
+    status_.publish(current_);
+}
+
+// The conditions use the status published in this cycle, so a value that is unknown is never a fault
+// condition: a silent unit is the silence fault instead (SW_ENG_003).
+bool CEngineManager::isFaultConditionPresent(std::size_t fault) const noexcept {
+    switch (fault) {
+        case kEngineFaultReported:
+            return current_.state == EEngineState::kFault;
+        case kCoolantTempHigh:
+            return current_.coolantTempDegC.has_value() && *current_.coolantTempDegC > kCoolantTempHighDegC;
+        default:
+            return false;
+    }
 }
 
 }  // namespace cvc::managers

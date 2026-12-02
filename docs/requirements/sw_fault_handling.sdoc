@@ -1,0 +1,113 @@
+[DOCUMENT]
+TITLE: Software Requirements - Fault Handling
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the fault handling: how a fault becomes active from
+its condition and how it becomes inactive again. Every manager applies it to its own faults
+(sw_manager_base.sdoc); which faults a manager has, and their severities, are stated in the document of
+that manager.
+
+A fault condition is checked once per cycle. Storing confirmed faults as diagnostic trouble codes
+(SYS_FAULT_004) and clearing faults with a diagnostic tool are stated later.
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_FLT_001
+STATUS: Approved
+TAGS: fault_handling
+TITLE: Fault severity
+STATEMENT: Every fault shall have exactly one severity: Info, Warning, Degraded or Critical.
+RATIONALE: The vehicle state follows the severity of the active faults (SYS_STATE_002, SYS_STATE_003).
+VERIFICATION: Test, Inspection
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+
+[REQUIREMENT]
+UID: SW_FLT_002
+STATUS: Approved
+TAGS: fault_handling
+TITLE: Fault confirmation
+STATEMENT: An inactive fault shall become active when its condition has been present at every check for at least 60 ms, counted from the first check at which it was present. Time shall be measured with the system clock, not by counting cycles.
+RATIONALE: A condition seen at a check may have started up to one cycle earlier, so counting from the first check where it was present guarantees that it lasted at least 60 ms. One check without the condition restarts the count, so a short glitch never confirms a fault. Elapsed time stays correct after skipped cycles (ADR 0010).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_002
+
+[REQUIREMENT]
+UID: SW_FLT_003
+STATUS: Approved
+TAGS: fault_handling
+TITLE: Fault clearing
+STATEMENT: An active fault whose severity is not Critical shall become inactive when its condition has been absent at every check for at least 1 s, counted from the first check at which it was absent. Time shall be measured with the system clock.
+RATIONALE: Counting from the first check without the condition guarantees that it was absent for at least 1 s, whenever between two checks it really ended. This is stricter than measuring from the last check where it was present, as ADR 0010 words it, which could clear up to one cycle early.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_003
+
+[REQUIREMENT]
+UID: SW_FLT_004
+STATUS: Approved
+TAGS: fault_handling
+TITLE: Critical fault latching
+STATEMENT: An active Critical fault shall stay active until the manager that owns it is initialised again, whatever its condition.
+RATIONALE: Initialising the managers again is what a restart of the system does (ADR 0009). Clearing by a diagnostic tool (SYS_FAULT_005) is stated later, with the OBD-II diagnostics.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_005
+- TYPE: Parent
+  VALUE: SYS_STATE_005
+
+[REQUIREMENT]
+UID: SW_FLT_005
+STATUS: Approved
+TAGS: fault_handling, derived
+TITLE: No allocation
+STATEMENT: Checking a fault condition shall not allocate memory.
+RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005). Fault conditions are checked inside the cycle.
+VERIFICATION: Test
