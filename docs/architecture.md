@@ -58,7 +58,7 @@ flowchart TB
 | Manager base | Common logic every manager runs each cycle: read messages, liveness, E2E, change detection, fault handling, write status | `docs/requirements/sw_manager_base.sdoc`, [design](design/manager_base.md) |
 | Unit managers | One per vehicle unit; implement only what is unique to that unit | `docs/requirements/sw_engine_manager.sdoc`, `docs/requirements/sw_brakes_manager.sdoc`, `docs/requirements/sw_lighting_manager.sdoc` (other units planned) |
 | Vehicle manager | Reads all unit faults and decides the vehicle state | `docs/requirements/sw_vehicle_state_manager.sdoc`, [design](design/vehicle_state_manager.md) |
-| Fault handling and BIT | Debounce, severity, latching, DTC storage; power-on, continuous and initiated BIT | `docs/requirements/sw_fault_handling.sdoc`, [design](design/fault_handling.md) (DTC storage and BIT planned) |
+| Fault handling and BIT | Debounce, severity, latching, DTC storage; power-on, continuous and initiated BIT | `docs/requirements/sw_fault_handling.sdoc`, `docs/requirements/sw_health_monitor.sdoc`, [design](design/fault_handling.md) (DTC storage and initiated BIT planned) |
 | Dashboard | Terminal view for development; web dashboard over WebSocket | terminal view: [design](design/simulation_and_dashboard.md); web dashboard planned |
 | Simulated car | Simulated vehicle units and the fault-injection interface (test environment) | engine, brakes and lighting units: [design](design/simulation_and_dashboard.md); other units and fault injection planned |
 

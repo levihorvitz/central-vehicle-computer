@@ -38,11 +38,20 @@ bool CSimulatedEngineUnit::isSending() const noexcept {
     return sending_;
 }
 
+void CSimulatedEngineUnit::setPowerOnBitFailing(bool failing) noexcept {
+    powerOnBit_.setFailing(failing);
+}
+
+bool CSimulatedEngineUnit::isPowerOnBitFailing() const noexcept {
+    return powerOnBit_.isFailing();
+}
+
 std::uint64_t CSimulatedEngineUnit::failedSends() const noexcept {
     return failedSends_;
 }
 
 void CSimulatedEngineUnit::step() noexcept {
+    powerOnBit_.advance();
     if (!sending_) {
         return;
     }
@@ -51,6 +60,7 @@ void CSimulatedEngineUnit::step() noexcept {
     message.engineState = state_;
     message.engineSpeedRpm = speedRpm_;
     message.coolantTempDegC = coolantTempDegC_;
+    message.engineBitStatus = powerOnBit_.messageStatus<comm::EEngineBitStatus>();
 
     comm::SCanFrame frame;
     frame.id = comm::SEngineStatus::kId;

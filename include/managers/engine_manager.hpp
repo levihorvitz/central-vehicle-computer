@@ -21,8 +21,9 @@ public:
     // The fault table: fault i is bit i of SUnitFaults::activeFaults, with severity kFaultSeverities[i].
     static constexpr std::size_t kEngineFaultReported = 0U;  // [SW_ENG_004]
     static constexpr std::size_t kCoolantTempHigh = 1U;      // [SW_ENG_005]
-    static constexpr std::array<faults::EFaultSeverity, 2U> kFaultSeverities{faults::EFaultSeverity::kCritical,
-                                                                             faults::EFaultSeverity::kDegraded};
+    static constexpr std::size_t kImplausibleSpeed = 2U;     // [SW_ENG_007]
+    static constexpr std::array<faults::EFaultSeverity, 3U> kFaultSeverities{
+        faults::EFaultSeverity::kCritical, faults::EFaultSeverity::kDegraded, faults::EFaultSeverity::kWarning};
     static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kCritical;  // [SW_ENG_003]
     static constexpr float kCoolantTempHighDegC = 110.0F;                                          // [SW_ENG_005]
 
@@ -40,12 +41,13 @@ private:
     [[nodiscard]]
     bool onInit() noexcept override;
 
+    // [SW_ENG_006]
     void onMessage(const comm::TPayload& payload) noexcept override;
 
     // [SW_ENG_001] [SW_ENG_002]
     void onCycle() noexcept override;
 
-    // [SW_ENG_004] [SW_ENG_005]
+    // [SW_ENG_004] [SW_ENG_005] [SW_ENG_007]
     [[nodiscard]]
     bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 

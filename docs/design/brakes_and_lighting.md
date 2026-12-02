@@ -29,7 +29,8 @@ flowchart LR
 
 - `onMessage()` decodes BRAKE_STATUS with `comm::decode()` and keeps the last one.
 - `onCycle()` publishes `SBrakeUnitStatus` every cycle (`SW_BRK_001`): `unitSilent` from the base, and `pedal` as `kPressed` or `kReleased`, or `kUnknown` before the first accepted message or while the unit is silent.
-- `isFaultConditionPresent()`: `kAbsFault` when the last accepted message reports AbsFault and the unit is not silent (`SW_BRK_004`). The silence fault is Critical (`SW_BRK_003`).
+- `isFaultConditionPresent()`, only while the unit is reporting: `kAbsFault` when the last accepted message reports AbsFault (`SW_BRK_004`); `kImplausiblePressure` when the pedal is pressed below 1 bar or released above 5 bar (`SW_BRK_006`, Warning). The silence fault is Critical (`SW_BRK_003`).
+- `onMessage()` passes BrakeBitStatus to the base with `reportPowerOnBit()` (`SW_BRK_005`).
 - `onInit()` forgets the last message.
 
 `SBrakeUnitStatus` is a status entry, not an event (ADR 0003): only the latest pedal state matters.
@@ -40,7 +41,8 @@ flowchart LR
 - The frame is built with `comm::encode()` and protected with its own `CE2eSender`, then sent directly from the logic thread (`SW_CANRX_011`, no transmit queue).
 - A failed send is counted in `failedSends()`; `kInterfaceLost` also marks the shared `CInterfaceStatus` as lost (`SW_LGT_004`). There is no retry: the next cycle sends again.
 - `onMessage()` decodes LIGHT_STATUS and keeps the last one.
-- `isFaultConditionPresent()`: `kBrakeLightBulbFault` when the last accepted message reports BrakeLightBulbFault and the unit is not silent (`SW_LGT_007`). The silence fault is Degraded (`SW_LGT_006`).
+- `isFaultConditionPresent()`, only while the unit is reporting: `kBrakeLightBulbFault` when the last accepted message reports BrakeLightBulbFault (`SW_LGT_007`); `kCommandNotFollowed` when it reports the brake lights in a state other than the last request (`SW_LGT_009`). The unit reports a new command one or two cycles later, inside the 60 ms confirmation. The silence fault is Degraded (`SW_LGT_006`).
+- `onMessage()` passes LightBitStatus to the base with `reportPowerOnBit()` (`SW_LGT_008`).
 - `onInit()` restarts the E2E counter of LIGHT_COMMAND, zeroes the failed-send count and forgets the last LIGHT_STATUS.
 
 ## Memory and threads
@@ -55,6 +57,8 @@ Both managers run only on the logic thread and allocate nothing in a cycle (`SW_
 | `SW_BRK_002` No allocation | `CBrakesManager` |
 | `SW_BRK_003` Silent brake unit | `CBrakesManager::kSilenceSeverity` |
 | `SW_BRK_004` ABS fault | `CBrakesManager::isFaultConditionPresent()`, `kAbsFault` |
+| `SW_BRK_005` Brake unit power-on BIT | `CBrakesManager::onMessage()` |
+| `SW_BRK_006` Implausible brake pressure | `CBrakesManager::isFaultConditionPresent()`, `kImplausiblePressure` |
 | `SW_LGT_001` Brake lights follow the pedal | `CLightingManager::brakeLightsRequested()` |
 | `SW_LGT_002` Unknown pedal | `CLightingManager::brakeLightsRequested()` |
 | `SW_LGT_003` Command every cycle | `CLightingManager::onCycle()`, `sendCommand()` |
@@ -62,3 +66,5 @@ Both managers run only on the logic thread and allocate nothing in a cycle (`SW_
 | `SW_LGT_005` No allocation | `CLightingManager` |
 | `SW_LGT_006` Silent lighting unit | `CLightingManager::kSilenceSeverity` |
 | `SW_LGT_007` Brake light bulb fault | `CLightingManager::isFaultConditionPresent()`, `kBrakeLightBulbFault` |
+| `SW_LGT_008` Lighting unit power-on BIT | `CLightingManager::onMessage()` |
+| `SW_LGT_009` Command not followed | `CLightingManager::isFaultConditionPresent()`, `kCommandNotFollowed` |

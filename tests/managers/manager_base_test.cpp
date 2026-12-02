@@ -12,6 +12,7 @@
 #include "comm/e2e_sender.hpp"
 #include "core/clock.hpp"
 #include "fakes/fake_clock.hpp"
+#include "faults/bit_status.hpp"
 #include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/status_entry.hpp"
@@ -27,6 +28,7 @@ using cvc::comm::TCanRxQueue;
 using cvc::comm::TMessageId;
 using cvc::comm::TPayload;
 using cvc::core::TTimePoint;
+using cvc::faults::EBitStatus;
 using cvc::faults::EFaultSeverity;
 using cvc::managers::CManagerBase;
 using cvc::shared_buffer::CStatusEntry;
@@ -53,8 +55,9 @@ public:
         : CManagerBase(clock, dispatcher, statusId, faults, EFaultSeverity::kCritical, kFaultSeverities) {}
 
     std::array<bool, 2U> faultConditions{};
-    mutable std::size_t faultChecks = 0U;  // Fault conditions checked so far.
-    std::size_t faultChecksInCycle = 0U;   // faultChecks when onCycle() last ran.
+    EBitStatus bitToReport = EBitStatus::kPassed;  // Reported with every message.
+    mutable std::size_t faultChecks = 0U;          // Fault conditions checked so far.
+    std::size_t faultChecksInCycle = 0U;           // faultChecks when onCycle() last ran.
     bool initResult = true;
     std::size_t initCalls = 0U;
     std::size_t cycleCalls = 0U;
@@ -76,6 +79,7 @@ private:
             firstBytes[messageCount] = payload[0];
         }
         ++messageCount;
+        reportPowerOnBit(bitToReport);
         record(ECall::kMessage);
     }
 
@@ -524,4 +528,91 @@ TEST_F(CManagerBaseTest, InitAgainMakesEveryFaultInactive) {
 
     EXPECT_FALSE(faults_.value().silenceFaultActive);
     EXPECT_FALSE(faults_.value().highestSeverity.has_value());
+}
+
+// SW_MGR_011
+TEST_F(CManagerBaseTest, PublishesThatThePowerOnBitPassed) {
+    ASSERT_TRUE(manager_.init());
+    manager_.bitToReport = EBitStatus::kRunning;
+    deliver(nextFrame(1U));
+    runCycle();
+    EXPECT_FALSE(faults_.value().powerOnBitPassed);
+
+    manager_.bitToReport = EBitStatus::kPassed;
+    deliver(nextFrame(1U));
+    runCycle();
+
+    EXPECT_TRUE(faults_.value().powerOnBitPassed);
+    EXPECT_FALSE(faults_.value().powerOnBitFaultActive);
+}
+
+// SW_MGR_011
+TEST_F(CManagerBaseTest, AFailedPowerOnBitIsAFaultWithTheSeverityOfTheSilenceFault) {
+    ASSERT_TRUE(manager_.init());
+    manager_.bitToReport = EBitStatus::kFailed;
+
+    for (int cycle = 0; cycle <= 3; ++cycle) {  // 0, 20, 40 and 60 ms.
+        deliver(nextFrame(1U));
+        runCycle();
+        clock_.advance(20ms);
+    }
+
+    EXPECT_TRUE(faults_.value().powerOnBitFaultActive);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+}
+
+// SW_MGR_011
+TEST_F(CManagerBaseTest, RunningDuringTheStartupTimeIsNotAFault) {
+    ASSERT_TRUE(manager_.init());
+    manager_.bitToReport = EBitStatus::kRunning;
+
+    for (int cycle = 0; cycle < 50; ++cycle) {  // 0 to 980 ms.
+        deliver(nextFrame(1U));
+        runCycle();
+        clock_.advance(20ms);
+    }
+
+    EXPECT_FALSE(faults_.value().powerOnBitFaultActive);
+}
+
+// SW_MGR_011
+TEST_F(CManagerBaseTest, NotPassedByTheEndOfTheStartupTimeIsAFault) {
+    ASSERT_TRUE(manager_.init());
+    manager_.bitToReport = EBitStatus::kRunning;
+
+    for (int cycle = 0; cycle <= 53; ++cycle) {  // 0 to 1060 ms.
+        deliver(nextFrame(1U));
+        runCycle();
+        if (cycle < 53) {
+            clock_.advance(20ms);
+        }
+    }
+
+    EXPECT_TRUE(faults_.value().powerOnBitFaultActive);
+}
+
+// SW_MGR_011
+TEST_F(CManagerBaseTest, ASilentUnitIsNotAPowerOnBitFault) {
+    ASSERT_TRUE(manager_.init());
+
+    clock_.advance(1s);
+    runCycle();
+    clock_.advance(60ms);
+    runCycle();
+
+    EXPECT_TRUE(faults_.value().silenceFaultActive);
+    EXPECT_FALSE(faults_.value().powerOnBitFaultActive);
+}
+
+// SW_MGR_007 SW_MGR_011
+TEST_F(CManagerBaseTest, InitAgainForgetsThePowerOnBit) {
+    ASSERT_TRUE(manager_.init());
+    deliver(nextFrame(1U));
+    runCycle();
+    ASSERT_TRUE(faults_.value().powerOnBitPassed);
+
+    ASSERT_TRUE(manager_.init());
+    runCycle();
+
+    EXPECT_FALSE(faults_.value().powerOnBitPassed);
 }

@@ -69,8 +69,10 @@ target_link_libraries(cvc_faults PUBLIC cvc_core)
 add_library(cvc_managers
     src/managers/brakes_manager.cpp
     src/managers/engine_manager.cpp
+    src/managers/health_monitor.cpp
     src/managers/lighting_manager.cpp
     src/managers/manager_base.cpp
+    src/managers/system_health_counters.cpp
     src/managers/vehicle_state_manager.cpp
 )
 target_include_directories(cvc_managers PUBLIC include)

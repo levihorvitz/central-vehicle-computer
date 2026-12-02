@@ -76,11 +76,14 @@ RELATIONS:
 [REQUIREMENT]
 UID: SW_VSM_002
 STATUS: Approved
-TAGS: vehicle_state_manager, derived
+TAGS: vehicle_state_manager
 TITLE: Start-up
-STATEMENT: Until 1080 ms have passed since the vehicle state manager was initialised, it shall report the state Starting instead of Normal. Limited and Safe shall be reported during that time as well.
-RATIONALE: Derived. A unit has 1 s after start-up for its first message (SW_MGR_005); a unit that is still missing then becomes a fault 60 ms later (SW_FLT_002), seen by the vehicle state manager at most one cycle after that. Until then Normal would claim that every unit is fine before it is known. Starting is the value 0 of VehicleState in the ICD; SYS_STATE_001 names the operating states. A fault that is already active decides the state at once, so SYS_STATE_002 and SYS_STATE_003 hold during start-up too.
+STATEMENT: Until every unit has reported its power-on BIT passed (SW_MGR_011), and at most until 1080 ms have passed since the vehicle state manager was initialised, it shall report the state Starting instead of Normal. Limited and Safe shall be reported during that time as well.
+RATIONALE: The system enters normal operation when every unit has passed its power-on self-test (SYS_BOOT_001, ADR 0009). A unit has 1 s after start-up to report and pass (SW_MGR_005, SW_MGR_011); a unit that has not, becomes a fault 60 ms later (SW_FLT_002), seen by the vehicle state manager at most one cycle after that, and that fault decides the state from then on. Starting is the value 0 of VehicleState in the ICD; SYS_STATE_001 names the operating states. A fault that is already active decides the state at once, so SYS_STATE_002 and SYS_STATE_003 hold during start-up too.
 VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_BOOT_001
 
 [REQUIREMENT]
 UID: SW_VSM_003
@@ -121,5 +124,5 @@ STATUS: Approved
 TAGS: vehicle_state_manager, derived
 TITLE: Units
 STATEMENT: Before its first cycle, the vehicle state manager shall accept the published faults of up to 8 units, and report failure without side effects for a further unit or after its first cycle.
-RATIONALE: Derived. A fixed table set before the loop starts allocates nothing while running (ADR 0005). 8 covers the units of SYS_MON_001, with margin.
+RATIONALE: Derived. A fixed table set before the loop starts allocates nothing while running (ADR 0005). 8 covers the units of SYS_MON_001 and the central computer's own health monitor, with margin.
 VERIFICATION: Test

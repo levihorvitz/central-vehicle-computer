@@ -2,6 +2,8 @@
 
 #include <cstddef>
 
+#include "managers/bit_status_from_message.hpp"
+
 #include "comm/can_frame.hpp"
 #include "comm/message_codec.hpp"
 
@@ -29,16 +31,19 @@ bool CLightingManager::onInit() noexcept {
     failedSends_ = 0U;
     latest_ = comm::SLightStatus{};
     hasMessage_ = false;
+    lastRequested_ = true;
     return true;
 }
 
 void CLightingManager::onMessage(const comm::TPayload& payload) noexcept {
     comm::decode(payload, latest_);
     hasMessage_ = true;
+    reportPowerOnBit(toBitStatus(latest_.lightBitStatus));
 }
 
 void CLightingManager::onCycle() noexcept {
-    sendCommand(brakeLightsRequested());
+    lastRequested_ = brakeLightsRequested();
+    sendCommand(lastRequested_);
 }
 
 bool CLightingManager::brakeLightsRequested() const noexcept {
@@ -80,6 +85,9 @@ bool CLightingManager::isFaultConditionPresent(std::size_t fault) const noexcept
     switch (fault) {
         case kBrakeLightBulbFault:
             return reporting && latest_.brakeLightBulbFault;
+        // The unit applies a command one or two cycles after it is sent, shorter than the 60 ms confirmation.
+        case kCommandNotFollowed:
+            return reporting && latest_.brakeLightsOn != lastRequested_;
         default:
             return false;
     }

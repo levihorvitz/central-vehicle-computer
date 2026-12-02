@@ -40,8 +40,10 @@ namespace {
 constexpr std::size_t kEngineStateByte = 3U;
 constexpr std::uint8_t kInvalidEngineStateRaw = 3U;  // The value table names only 0 to 2.
 
-SEngineStatus engineStatus(cvc::comm::EEngineState state, float speedRpm, float coolantTempDegC) {
+SEngineStatus engineStatus(cvc::comm::EEngineState state, float speedRpm, float coolantTempDegC,
+                           cvc::comm::EEngineBitStatus bitStatus = cvc::comm::EEngineBitStatus::kPassed) {
     SEngineStatus message;
+    message.engineBitStatus = bitStatus;
     message.engineState = state;
     message.engineSpeedRpm = speedRpm;
     message.coolantTempDegC = coolantTempDegC;
@@ -284,4 +286,36 @@ TEST_F(CEngineManagerTest, AFaultInTheLastMessageOfASilentUnitIsNotAFaultConditi
 
     EXPECT_EQ(faults_.value().activeFaults, 0U);  // The silence fault covers it.
     EXPECT_TRUE(faults_.value().silenceFaultActive);
+}
+
+// SW_ENG_006
+TEST_F(CEngineManagerTest, AFailedPowerOnBitIsACriticalFault) {
+    runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kOff, 0.0F, 20.0F, cvc::comm::EEngineBitStatus::kFailed));
+
+    EXPECT_TRUE(faults_.value().powerOnBitFaultActive);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+}
+
+// SW_ENG_006
+TEST_F(CEngineManagerTest, PublishesThatThePowerOnBitPassed) {
+    deliver(engineStatus(cvc::comm::EEngineState::kOff, 0.0F, 20.0F));
+
+    runCycle();
+
+    EXPECT_TRUE(faults_.value().powerOnBitPassed);
+}
+
+// SW_ENG_007
+TEST_F(CEngineManagerTest, SpeedWithTheEngineOffIsAWarning) {
+    runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kOff, 800.0F, 20.0F));
+
+    EXPECT_EQ(faults_.value().activeFaults, 1U << CEngineManager::kImplausibleSpeed);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+}
+
+// SW_ENG_007
+TEST_F(CEngineManagerTest, NoSpeedWithTheEngineRunningIsAWarning) {
+    runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kRunning, 0.0F, 90.0F));
+
+    EXPECT_EQ(faults_.value().activeFaults, 1U << CEngineManager::kImplausibleSpeed);
 }

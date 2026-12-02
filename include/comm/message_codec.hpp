@@ -19,12 +19,19 @@ enum class EEngineState : std::uint8_t {
     kFault = 2U,
 };
 
+enum class EEngineBitStatus : std::uint8_t {
+    kRunning = 0U,
+    kPassed = 1U,
+    kFailed = 2U,
+};
+
 // [SW_CODEC_001] [SW_CODEC_006]
 struct SEngineStatus {
     static constexpr TMessageId kId = 0x300U;
     std::optional<float> engineSpeedRpm{};
     float coolantTempDegC{};
     std::optional<EEngineState> engineState{};
+    std::optional<EEngineBitStatus> engineBitStatus{};
 };
 
 // [SW_CODEC_001] [SW_CODEC_002] [SW_CODEC_003] [SW_CODEC_007]
@@ -34,6 +41,12 @@ void decode(const TPayload& payload, SEngineStatus& message) noexcept;
 [[nodiscard]]
 EEncodeResult encode(const SEngineStatus& message, TPayload& payload) noexcept;
 
+enum class EBrakeBitStatus : std::uint8_t {
+    kRunning = 0U,
+    kPassed = 1U,
+    kFailed = 2U,
+};
+
 // [SW_CODEC_001] [SW_CODEC_006]
 struct SBrakeStatus {
     static constexpr TMessageId kId = 0x100U;
@@ -41,6 +54,7 @@ struct SBrakeStatus {
     bool absActive{};
     bool absFault{};
     std::optional<float> brakePressureBar{};
+    std::optional<EBrakeBitStatus> brakeBitStatus{};
 };
 
 // [SW_CODEC_001] [SW_CODEC_002] [SW_CODEC_003] [SW_CODEC_007]
@@ -50,12 +64,19 @@ void decode(const TPayload& payload, SBrakeStatus& message) noexcept;
 [[nodiscard]]
 EEncodeResult encode(const SBrakeStatus& message, TPayload& payload) noexcept;
 
+enum class ELightBitStatus : std::uint8_t {
+    kRunning = 0U,
+    kPassed = 1U,
+    kFailed = 2U,
+};
+
 // [SW_CODEC_001] [SW_CODEC_006]
 struct SLightStatus {
     static constexpr TMessageId kId = 0x310U;
     bool brakeLightsOn{};
     bool lowBeamOn{};
     bool brakeLightBulbFault{};
+    std::optional<ELightBitStatus> lightBitStatus{};
 };
 
 // [SW_CODEC_001] [SW_CODEC_002] [SW_CODEC_003] [SW_CODEC_007]

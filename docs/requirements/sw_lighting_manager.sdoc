@@ -45,8 +45,7 @@ base (sw_manager_base.sdoc), which takes the LIGHT_STATUS message, checks it and
 lighting unit; this document states only what is particular to the lighting.
 
 This version covers the brake lights command and the lighting unit's faults, which the manager base
-checks and publishes (SW_MGR_009, SW_MGR_010). Detecting a command the lighting unit did not follow is
-stated later.
+checks and publishes (SW_MGR_009, SW_MGR_010), including a command the lighting unit did not follow.
 
 The lighting manager runs after the brakes manager in the cycle (ADR 0002), so it uses the brake unit
 status of the same cycle.
@@ -138,3 +137,31 @@ RELATIONS:
   VALUE: SYS_FAULT_001
 - TYPE: Parent
   VALUE: SYS_MON_001
+
+[REQUIREMENT]
+UID: SW_LGT_008
+STATUS: Approved
+TAGS: lighting_manager
+TITLE: Lighting unit power-on BIT
+STATEMENT: The lighting manager shall pass the LightBitStatus of each accepted LIGHT_STATUS message to the manager base (SW_MGR_011); a value that the codec reports as invalid shall be passed as Failed.
+RATIONALE: The lighting unit reports its power-on self-test in its status message (ADR 0012). A result that the ICD does not allow cannot be trusted as Passed.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_BOOT_001
+
+[REQUIREMENT]
+UID: SW_LGT_009
+STATUS: Approved
+TAGS: lighting_manager
+TITLE: Command not followed
+STATEMENT: The lighting manager shall have a fault of severity Degraded whose condition is that the last accepted LIGHT_STATUS message, while the lighting unit is not silent, reports the brake lights in a state other than the one requested in the last LIGHT_COMMAND.
+RATIONALE: Continuous BIT of the actuator: the brake lights must follow the pedal (SYS_LIGHT_001, SYS_LIGHT_002). The unit applies a command and reports it one or two cycles later, which is shorter than the 60 ms confirmation (SW_FLT_002), so the normal delay is not a fault.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_LIGHT_001
+- TYPE: Parent
+  VALUE: SYS_LIGHT_002

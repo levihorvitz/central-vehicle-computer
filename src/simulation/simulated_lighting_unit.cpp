@@ -18,11 +18,20 @@ std::uint64_t CSimulatedLightingUnit::rejectedCommands() const noexcept {
     return rejectedCommands_;
 }
 
+void CSimulatedLightingUnit::setPowerOnBitFailing(bool failing) noexcept {
+    powerOnBit_.setFailing(failing);
+}
+
+bool CSimulatedLightingUnit::isPowerOnBitFailing() const noexcept {
+    return powerOnBit_.isFailing();
+}
+
 std::uint64_t CSimulatedLightingUnit::failedSends() const noexcept {
     return failedSends_;
 }
 
 void CSimulatedLightingUnit::step() noexcept {
+    powerOnBit_.advance();
     comm::SReceivedFrame received{};
     for (std::size_t read = 0U; read < kMaxFramesPerStep; ++read) {
         if (bus_.receive(received, std::chrono::milliseconds(0)) != comm::EReceiveResult::kReceived) {
@@ -53,6 +62,7 @@ void CSimulatedLightingUnit::handleCommand(const comm::SCanFrame& frame) noexcep
 void CSimulatedLightingUnit::sendStatus() noexcept {
     comm::SLightStatus status;
     status.brakeLightsOn = brakeLightsOn_;
+    status.lightBitStatus = powerOnBit_.messageStatus<comm::ELightBitStatus>();
 
     comm::SCanFrame frame;
     frame.id = comm::SLightStatus::kId;

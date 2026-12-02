@@ -19,8 +19,12 @@ namespace cvc::managers {
 class CBrakesManager final : public CManagerBase {
 public:
     // The fault table: fault i is bit i of SUnitFaults::activeFaults, with severity kFaultSeverities[i].
-    static constexpr std::size_t kAbsFault = 0U;  // [SW_BRK_004]
-    static constexpr std::array<faults::EFaultSeverity, 1U> kFaultSeverities{faults::EFaultSeverity::kDegraded};
+    static constexpr std::size_t kAbsFault = 0U;             // [SW_BRK_004]
+    static constexpr std::size_t kImplausiblePressure = 1U;  // [SW_BRK_006]
+    static constexpr std::array<faults::EFaultSeverity, 2U> kFaultSeverities{faults::EFaultSeverity::kDegraded,
+                                                                             faults::EFaultSeverity::kWarning};
+    static constexpr float kPressedMinPressureBar = 1.0F;                                          // [SW_BRK_006]
+    static constexpr float kReleasedMaxPressureBar = 5.0F;                                         // [SW_BRK_006]
     static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kCritical;  // [SW_BRK_003]
 
     CBrakesManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
@@ -37,12 +41,13 @@ private:
     [[nodiscard]]
     bool onInit() noexcept override;
 
+    // [SW_BRK_005]
     void onMessage(const comm::TPayload& payload) noexcept override;
 
     // [SW_BRK_001] [SW_BRK_002]
     void onCycle() noexcept override;
 
-    // [SW_BRK_004]
+    // [SW_BRK_004] [SW_BRK_006]
     [[nodiscard]]
     bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 

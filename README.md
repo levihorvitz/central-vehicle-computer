@@ -33,17 +33,18 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 
 | Done | Next |
 | --- | --- |
-| 40 system requirements and 109 software requirements across 12 components, managed in StrictDoc with traceability | What each unit does in the Limited and Safe states |
-| Software architecture and ADRs 0001–0011 | Fault storage as diagnostic trouble codes, and built-in test |
+| 40 system requirements and 121 software requirements across 13 components, managed in StrictDoc with traceability | What each unit does in the Limited and Safe states |
+| Software architecture and ADRs 0001–0012 | Fault storage as diagnostic trouble codes, and initiated BIT |
 | Cyclic scheduler at 50 Hz with timing statistics and overrun handling | Event entries of the shared buffer |
 | Communication layer: SocketCAN bus, receive thread with a lock-free queue, receive dispatcher, E2E protection, message codec generated from the DBC | Battery, doors and A/C units |
 | Shared buffer (status entries); manager base with E2E checks and silent-unit detection | Web dashboard |
 | Engine, brakes and lighting managers: brake lights follow the pedal, and turn on when the brake unit falls silent | |
 | Fault handling: severity, time-based confirmation and clearing, latching of Critical faults; faults of the engine, brake and lighting units | |
 | Vehicle state manager: Normal, Limited and Safe from the active faults, sent to the units in VEHICLE_STATE | |
+| Built-in test: power-on BIT of every unit, continuous BIT of the units (plausibility, actuator feedback) and of the central computer (interface, overruns, lost frames) | |
 | Simulated engine, brake and lighting units, terminal dashboard | |
-| Communication matrix (ICD) v1.0.0 for engine, brakes and lighting | |
-| 297 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
+| Communication matrix (ICD) v1.1.0 for engine, brakes and lighting | |
+| 328 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
 
 Later phases: full simulation with built-in test and fault injection (`v0.2.0`), then the real car with GPS time and a hardware watchdog (`v1.0.0`). Work is tracked on the project board.
 
@@ -81,8 +82,8 @@ The brake lights chain, the engine and the vehicle state on `vcan0`, after `scri
 ```bash
 ./build/apps/terminal_dashboard
 ./build/apps/simulated_lighting_unit
-./build/apps/simulated_engine_unit     # e: start/stop, +/-: speed, h: hot coolant, f: fault, s: stop sending, q: quit
-./build/apps/simulated_brakes_unit     # space: press or release the pedal, s: stop or resume sending, q: quit
+./build/apps/simulated_engine_unit     # e: start/stop, +/-: speed, h: hot coolant, f: fault, b: fail self-test, s: stop sending, q: quit
+./build/apps/simulated_brakes_unit     # space: press or release the pedal, b: fail self-test, s: stop or resume sending, q: quit
 ./build/apps/central_vehicle_computer
 ```
 

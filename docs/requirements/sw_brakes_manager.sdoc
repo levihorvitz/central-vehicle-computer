@@ -106,3 +106,29 @@ RELATIONS:
   VALUE: SYS_FAULT_001
 - TYPE: Parent
   VALUE: SYS_MON_001
+
+[REQUIREMENT]
+UID: SW_BRK_005
+STATUS: Approved
+TAGS: brakes_manager
+TITLE: Brake unit power-on BIT
+STATEMENT: The brakes manager shall pass the BrakeBitStatus of each accepted BRAKE_STATUS message to the manager base (SW_MGR_011); a value that the codec reports as invalid shall be passed as Failed.
+RATIONALE: The brake unit reports its power-on self-test in its status message (ADR 0012). A result that the ICD does not allow cannot be trusted as Passed.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_BOOT_001
+
+[REQUIREMENT]
+UID: SW_BRK_006
+STATUS: Approved
+TAGS: brakes_manager
+TITLE: Implausible brake pressure
+STATEMENT: The brakes manager shall have a fault of severity Warning whose condition is that the last accepted BRAKE_STATUS message, while the brake unit is not silent, reports the pedal pressed with a brake pressure below 1 bar, or the pedal released with a brake pressure above 5 bar.
+RATIONALE: Continuous BIT: the pedal switch and the pressure sensor contradict each other, so one of them is wrong. Design values: a pressed pedal builds pressure, and a released one leaves only a small residual. The brake lights still follow the pedal, so it is a Warning.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_001

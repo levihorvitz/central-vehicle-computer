@@ -80,9 +80,12 @@ protected:
     }
 
     // Puts a LIGHT_STATUS frame, as the lighting unit sends it, in the receive queue.
-    void deliverLightStatus(bool bulbFault) {
+    void deliverLightStatus(bool bulbFault, bool brakeLightsOn = true,
+                            cvc::comm::ELightBitStatus bitStatus = cvc::comm::ELightBitStatus::kPassed) {
         SLightStatus message;
         message.brakeLightBulbFault = bulbFault;
+        message.brakeLightsOn = brakeLightsOn;
+        message.lightBitStatus = bitStatus;
         SReceivedFrame received;
         received.frame.id = SLightStatus::kId;
         received.frame.dlc = 8U;
@@ -214,6 +217,7 @@ TEST(CBrakeLightsChainTest, BrakeStatusReachesTheCommandInTheSameCycle) {
     SBrakeStatus message;
     message.brakePedalPressed = true;
     message.brakePressureBar = 40.0F;
+    message.brakeBitStatus = cvc::comm::EBrakeBitStatus::kPassed;
     SReceivedFrame received;
     received.frame.id = SBrakeStatus::kId;
     received.frame.dlc = 8U;
@@ -291,4 +295,54 @@ TEST_F(CLightingManagerTest, ABrakeLightBulbFaultIsADegradedFault) {
 
     EXPECT_EQ(faults_.value().activeFaults, 1U << CLightingManager::kBrakeLightBulbFault);
     EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+}
+
+// SW_LGT_008
+TEST_F(CLightingManagerTest, AFailedPowerOnBitIsADegradedFault) {
+    for (int cycle = 0; cycle < 4; ++cycle) {
+        if (cycle > 0) {
+            clock_.advance(20ms);
+        }
+        deliverLightStatus(false, true, cvc::comm::ELightBitStatus::kFailed);
+        runCycle();
+    }
+
+    EXPECT_TRUE(faults_.value().powerOnBitFaultActive);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+}
+
+// SW_LGT_009
+TEST_F(CLightingManagerTest, BrakeLightsThatDoNotFollowTheCommandAreADegradedFault) {
+    brakeUnit_.publish(brakeUnit(EBrakePedal::kPressed));  // Requests the brake lights on.
+    for (int cycle = 0; cycle < 4; ++cycle) {
+        if (cycle > 0) {
+            clock_.advance(20ms);
+        }
+        deliverLightStatus(false, false);  // The unit reports them off.
+        runCycle();
+    }
+
+    EXPECT_EQ(faults_.value().activeFaults, 1U << CLightingManager::kCommandNotFollowed);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+}
+
+// SW_LGT_009
+TEST_F(CLightingManagerTest, ADelayOfTwoCyclesIsNotAFault) {
+    brakeUnit_.publish(brakeUnit(EBrakePedal::kReleased));
+    deliverLightStatus(false, false);
+    runCycle();
+
+    brakeUnit_.publish(brakeUnit(EBrakePedal::kPressed));
+    for (int cycle = 0; cycle < 2; ++cycle) {  // The unit still reports off for two cycles.
+        clock_.advance(20ms);
+        deliverLightStatus(false, false);
+        runCycle();
+    }
+    for (int cycle = 0; cycle < 4; ++cycle) {
+        clock_.advance(20ms);
+        deliverLightStatus(false, true);
+        runCycle();
+    }
+
+    EXPECT_EQ(faults_.value().activeFaults, 0U);
 }

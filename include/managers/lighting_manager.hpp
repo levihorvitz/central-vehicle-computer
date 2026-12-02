@@ -24,7 +24,9 @@ class CLightingManager final : public CManagerBase {
 public:
     // The fault table: fault i is bit i of SUnitFaults::activeFaults, with severity kFaultSeverities[i].
     static constexpr std::size_t kBrakeLightBulbFault = 0U;  // [SW_LGT_007]
-    static constexpr std::array<faults::EFaultSeverity, 1U> kFaultSeverities{faults::EFaultSeverity::kDegraded};
+    static constexpr std::size_t kCommandNotFollowed = 1U;   // [SW_LGT_009]
+    static constexpr std::array<faults::EFaultSeverity, 2U> kFaultSeverities{faults::EFaultSeverity::kDegraded,
+                                                                             faults::EFaultSeverity::kDegraded};
     static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kDegraded;  // [SW_LGT_006]
 
     CLightingManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
@@ -46,12 +48,13 @@ private:
     [[nodiscard]]
     bool onInit() noexcept override;
 
+    // [SW_LGT_008]
     void onMessage(const comm::TPayload& payload) noexcept override;
 
     // [SW_LGT_001] [SW_LGT_002] [SW_LGT_003] [SW_LGT_004] [SW_LGT_005]
     void onCycle() noexcept override;
 
-    // [SW_LGT_007]
+    // [SW_LGT_007] [SW_LGT_009]
     [[nodiscard]]
     bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 
@@ -67,6 +70,7 @@ private:
     std::uint64_t failedSends_ = 0U;
     comm::SLightStatus latest_{};
     bool hasMessage_ = false;
+    bool lastRequested_ = true;  // The brake lights request of the last LIGHT_COMMAND built.
 };
 
 }  // namespace cvc::managers

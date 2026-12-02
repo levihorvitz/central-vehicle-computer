@@ -65,6 +65,7 @@ constexpr std::uint64_t kE2eBits = placedMask(kAliveCounter) | placedMask(kCrc);
 constexpr SSignalLayout kEngineSpeed{0U, 0xFFFFU};
 constexpr SSignalLayout kCoolantTemp{16U, 0xFFU};
 constexpr SSignalLayout kEngineState{24U, 0x3U};
+constexpr SSignalLayout kEngineBitStatus{40U, 0x3U};
 constexpr float kEngineSpeedScale = 0.25F;
 constexpr float kEngineSpeedOffset = 0.0F;
 constexpr float kEngineSpeedMin = 0.0F;
@@ -75,20 +76,25 @@ constexpr float kCoolantTempOffset = -40.0F;
 constexpr float kCoolantTempMin = -40.0F;
 constexpr float kCoolantTempMax = 215.0F;
 constexpr std::uint64_t kEngineStateRawMax = 2U;
+constexpr std::uint64_t kEngineBitStatusRawMax = 2U;
 
 constexpr SSignalLayout kBrakePedalPressed{0U, 0x1U};
 constexpr SSignalLayout kAbsActive{1U, 0x1U};
 constexpr SSignalLayout kAbsFault{2U, 0x1U};
 constexpr SSignalLayout kBrakePressure{8U, 0xFFFU};
+constexpr SSignalLayout kBrakeBitStatus{40U, 0x3U};
 constexpr float kBrakePressureScale = 0.1F;
 constexpr float kBrakePressureOffset = 0.0F;
 constexpr float kBrakePressureMin = 0.0F;
 constexpr float kBrakePressureMax = 250.0F;
 constexpr std::uint64_t kBrakePressureRawMax = 2500U;
+constexpr std::uint64_t kBrakeBitStatusRawMax = 2U;
 
 constexpr SSignalLayout kBrakeLightsOn{0U, 0x1U};
 constexpr SSignalLayout kLowBeamOn{1U, 0x1U};
 constexpr SSignalLayout kBrakeLightBulbFault{2U, 0x1U};
+constexpr SSignalLayout kLightBitStatus{40U, 0x3U};
+constexpr std::uint64_t kLightBitStatusRawMax = 2U;
 
 constexpr SSignalLayout kBrakeLightsRequest{0U, 0x1U};
 
@@ -114,6 +120,13 @@ void decode(const TPayload& payload, SEngineStatus& message) noexcept {
         message.engineState = static_cast<EEngineState>(engineStateRaw);
     } else {
         message.engineState = std::nullopt;
+    }
+
+    const std::uint64_t engineBitStatusRaw = getRaw(frame, kEngineBitStatus);
+    if (engineBitStatusRaw <= kEngineBitStatusRawMax) {
+        message.engineBitStatus = static_cast<EEngineBitStatus>(engineBitStatusRaw);
+    } else {
+        message.engineBitStatus = std::nullopt;
     }
 }
 
@@ -141,11 +154,20 @@ EEncodeResult encode(const SEngineStatus& message, TPayload& payload) noexcept {
         return EEncodeResult::kInvalidValue;
     }
 
+    if (!message.engineBitStatus.has_value()) {
+        return EEncodeResult::kInvalidValue;
+    }
+    const std::uint64_t engineBitStatusRaw = static_cast<std::uint64_t>(*message.engineBitStatus);
+    if (engineBitStatusRaw > kEngineBitStatusRawMax) {
+        return EEncodeResult::kInvalidValue;
+    }
+
     std::uint64_t frame = loadIntel(payload) & kE2eBits;
 
     setRaw(frame, kEngineSpeed, toRaw(engineSpeedRpm, kEngineSpeedScale, kEngineSpeedOffset));
     setRaw(frame, kCoolantTemp, toRaw(coolantTempDegC, kCoolantTempScale, kCoolantTempOffset));
     setRaw(frame, kEngineState, engineStateRaw);
+    setRaw(frame, kEngineBitStatus, engineBitStatusRaw);
 
     storeIntel(frame, payload);
     return EEncodeResult::kOk;
@@ -164,6 +186,13 @@ void decode(const TPayload& payload, SBrakeStatus& message) noexcept {
     } else {
         message.brakePressureBar = std::nullopt;
     }
+
+    const std::uint64_t brakeBitStatusRaw = getRaw(frame, kBrakeBitStatus);
+    if (brakeBitStatusRaw <= kBrakeBitStatusRawMax) {
+        message.brakeBitStatus = static_cast<EBrakeBitStatus>(brakeBitStatusRaw);
+    } else {
+        message.brakeBitStatus = std::nullopt;
+    }
 }
 
 EEncodeResult encode(const SBrakeStatus& message, TPayload& payload) noexcept {
@@ -176,12 +205,21 @@ EEncodeResult encode(const SBrakeStatus& message, TPayload& payload) noexcept {
         return EEncodeResult::kInvalidValue;
     }
 
+    if (!message.brakeBitStatus.has_value()) {
+        return EEncodeResult::kInvalidValue;
+    }
+    const std::uint64_t brakeBitStatusRaw = static_cast<std::uint64_t>(*message.brakeBitStatus);
+    if (brakeBitStatusRaw > kBrakeBitStatusRawMax) {
+        return EEncodeResult::kInvalidValue;
+    }
+
     std::uint64_t frame = loadIntel(payload) & kE2eBits;
 
     setRaw(frame, kBrakePedalPressed, static_cast<std::uint64_t>(message.brakePedalPressed));
     setRaw(frame, kAbsActive, static_cast<std::uint64_t>(message.absActive));
     setRaw(frame, kAbsFault, static_cast<std::uint64_t>(message.absFault));
     setRaw(frame, kBrakePressure, toRaw(brakePressureBar, kBrakePressureScale, kBrakePressureOffset));
+    setRaw(frame, kBrakeBitStatus, brakeBitStatusRaw);
 
     storeIntel(frame, payload);
     return EEncodeResult::kOk;
@@ -193,14 +231,30 @@ void decode(const TPayload& payload, SLightStatus& message) noexcept {
     message.brakeLightsOn = getRaw(frame, kBrakeLightsOn) != 0U;
     message.lowBeamOn = getRaw(frame, kLowBeamOn) != 0U;
     message.brakeLightBulbFault = getRaw(frame, kBrakeLightBulbFault) != 0U;
+
+    const std::uint64_t lightBitStatusRaw = getRaw(frame, kLightBitStatus);
+    if (lightBitStatusRaw <= kLightBitStatusRawMax) {
+        message.lightBitStatus = static_cast<ELightBitStatus>(lightBitStatusRaw);
+    } else {
+        message.lightBitStatus = std::nullopt;
+    }
 }
 
 EEncodeResult encode(const SLightStatus& message, TPayload& payload) noexcept {
+    if (!message.lightBitStatus.has_value()) {
+        return EEncodeResult::kInvalidValue;
+    }
+    const std::uint64_t lightBitStatusRaw = static_cast<std::uint64_t>(*message.lightBitStatus);
+    if (lightBitStatusRaw > kLightBitStatusRawMax) {
+        return EEncodeResult::kInvalidValue;
+    }
+
     std::uint64_t frame = loadIntel(payload) & kE2eBits;
 
     setRaw(frame, kBrakeLightsOn, static_cast<std::uint64_t>(message.brakeLightsOn));
     setRaw(frame, kLowBeamOn, static_cast<std::uint64_t>(message.lowBeamOn));
     setRaw(frame, kBrakeLightBulbFault, static_cast<std::uint64_t>(message.brakeLightBulbFault));
+    setRaw(frame, kLightBitStatus, lightBitStatusRaw);
 
     storeIntel(frame, payload);
     return EEncodeResult::kOk;

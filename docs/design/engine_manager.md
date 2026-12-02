@@ -28,7 +28,8 @@ It publishes the engine unit's status and has the engine's faults ([fault handli
 
 - `onMessage()` decodes ENGINE_STATUS with `comm::decode()` and keeps the last one. An invalid signal stays an empty `std::optional` (`SW_CODEC_003`).
 - `onCycle()` publishes `SEngineUnitStatus` every cycle (`SW_ENG_001`): `unitSilent` from the base; the three values from the last message, or unknown as in the table above.
-- `isFaultConditionPresent()` reads the status published in this cycle: `kEngineFaultReported` when `state` is `kFault` (`SW_ENG_004`), `kCoolantTempHigh` when `coolantTempDegC` is above `kCoolantTempHighDegC`, 110 °C (`SW_ENG_005`). Unknown values are never a condition; the silence fault, Critical (`SW_ENG_003`), covers a silent unit.
+- `isFaultConditionPresent()` reads the status published in this cycle: `kEngineFaultReported` when `state` is `kFault` (`SW_ENG_004`), `kCoolantTempHigh` when `coolantTempDegC` is above `kCoolantTempHighDegC`, 110 °C (`SW_ENG_005`). `kImplausibleSpeed` when the engine is Off with a speed above 0 rpm, or Running at 0 rpm (`SW_ENG_007`, Warning). Unknown values are never a condition; the silence fault, Critical (`SW_ENG_003`), covers a silent unit.
+- `onMessage()` also passes EngineBitStatus to the base with `reportPowerOnBit()`; an invalid value counts as Failed (`SW_ENG_006`).
 - `onInit()` forgets the last message.
 
 No other manager reads the engine status yet; the vehicle state manager reads its faults. `main` runs the engine manager first among the managers, as the first reporting manager (ADR 0002).
@@ -46,3 +47,5 @@ Only on the logic thread; no allocation in a cycle (`SW_ENG_002`). It holds refe
 | `SW_ENG_003` Silent engine unit | `kSilenceSeverity` |
 | `SW_ENG_004` Engine fault reported | `isFaultConditionPresent()`, `kEngineFaultReported` |
 | `SW_ENG_005` Coolant temperature high | `isFaultConditionPresent()`, `kCoolantTempHigh`, `kCoolantTempHighDegC` |
+| `SW_ENG_006` Engine power-on BIT | `onMessage()`, `toBitStatus()` |
+| `SW_ENG_007` Implausible engine speed | `isFaultConditionPresent()`, `kImplausibleSpeed` |

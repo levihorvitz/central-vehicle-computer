@@ -116,3 +116,29 @@ RELATIONS:
   VALUE: SYS_FAULT_001
 - TYPE: Parent
   VALUE: SYS_MON_001
+
+[REQUIREMENT]
+UID: SW_ENG_006
+STATUS: Approved
+TAGS: engine_manager
+TITLE: Engine power-on BIT
+STATEMENT: The engine manager shall pass the EngineBitStatus of each accepted ENGINE_STATUS message to the manager base (SW_MGR_011); a value that the codec reports as invalid shall be passed as Failed.
+RATIONALE: The engine unit reports its power-on self-test in its status message (ADR 0012). A result that the ICD does not allow cannot be trusted as Passed.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_BOOT_001
+
+[REQUIREMENT]
+UID: SW_ENG_007
+STATUS: Approved
+TAGS: engine_manager
+TITLE: Implausible engine speed
+STATEMENT: The engine manager shall have a fault of severity Warning whose condition is that the published engine unit status (SW_ENG_001) reports the engine Off with an engine speed above 0 rpm, or Running with an engine speed of 0 rpm.
+RATIONALE: Continuous BIT: the two signals contradict each other, so one of them is wrong. The values are still used, so it is a Warning, to be checked at the next service.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_001

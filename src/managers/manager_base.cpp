@@ -53,6 +53,9 @@ bool CManagerBase::init() noexcept {
     lost_ = 0U;
     // A Critical fault latches until the manager is initialised again (SW_FLT_004, SW_MGR_007).
     silenceFault_.reset(silenceSeverity_ == faults::EFaultSeverity::kCritical);
+    powerOnBitFault_.reset(silenceSeverity_ == faults::EFaultSeverity::kCritical);
+    powerOnBit_ = faults::EBitStatus::kRunning;
+    powerOnBitPassed_ = false;
     for (std::size_t i = 0U; i < unitFaultCount_; ++i) {
         unitFaults_[i].reset(unitFaultSeverities_[i] == faults::EFaultSeverity::kCritical);
     }
@@ -96,6 +99,13 @@ std::uint64_t CManagerBase::lostMessages() const noexcept {
     return lost_;
 }
 
+void CManagerBase::reportPowerOnBit(faults::EBitStatus status) noexcept {
+    powerOnBit_ = status;
+    if (status == faults::EBitStatus::kPassed) {
+        powerOnBitPassed_ = true;
+    }
+}
+
 void CManagerBase::updateFaults() noexcept {
     const core::TTimePoint now = clock_.now();
     shared_buffer::SUnitFaults published;
@@ -111,6 +121,18 @@ void CManagerBase::updateFaults() noexcept {
         published.silenceFaultActive = true;
         addActive(silenceSeverity_);
     }
+
+    // A reporting unit whose self-test failed, or that has not passed it by the end of the start-up time.
+    // A silent unit is the silence fault instead (SW_MGR_011).
+    const bool startupOver = now - initTime_ >= app::kUnitStartupTime;
+    const bool powerOnBitCondition =
+        !unitSilent_ && (powerOnBit_ == faults::EBitStatus::kFailed || (!powerOnBitPassed_ && startupOver));
+    powerOnBitFault_.update(powerOnBitCondition, now);
+    if (powerOnBitFault_.isActive()) {
+        published.powerOnBitFaultActive = true;
+        addActive(silenceSeverity_);
+    }
+    published.powerOnBitPassed = powerOnBitPassed_;
     for (std::size_t i = 0U; i < unitFaultCount_; ++i) {
         unitFaults_[i].update(isFaultConditionPresent(i), now);
         if (unitFaults_[i].isActive()) {
