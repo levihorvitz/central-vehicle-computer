@@ -29,7 +29,7 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 
 ## Status
 
-**Phase 1 — working skeleton** (milestone `v0.1.0`), in progress. The brake lights chain runs end to end on `vcan0`: a simulated brake unit, the central computer and a simulated lighting unit, each its own process.
+**Phase 2 — full simulation** (release `v0.2.0`). The six simulated units, the central computer and the dashboard run end to end on `vcan0`, each its own process, with built-in test, fault injection and diagnostics; [scripts/smoke_test.sh](scripts/smoke_test.sh) checks the whole chain in one run. The car-stage code is written and tested against fakes, but has not yet run in the car.
 
 | Done | Next |
 | --- | --- |
@@ -49,7 +49,7 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 | Car stage, tested against fakes: drive logger reading OBD-II read-only within 20 requests per second, GPS (NMEA), gear estimation, a CSV log per drive with the GPS against speedometer comparison, systemd watchdog; a simulated OBD-II ECU and the car's fault codes from the diagnostic tool | |
 | 571 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
 
-Later phases: full simulation with built-in test and fault injection (`v0.2.0`), then the real car with GPS time and a hardware watchdog (`v1.0.0`). Work is tracked on the project board.
+Next phase: the first drives in the Peugeot 208, then release `v1.0.0`. Work is tracked on the project board.
 
 ## Engineering practices
 
