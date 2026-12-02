@@ -49,6 +49,7 @@ private:
     [[nodiscard]]
     static const char* state(const SLatest<TMessage>& latest, core::TTimePoint now) noexcept;
 
+    SLatest<comm::SEngineStatus> engineStatus_;
     SLatest<comm::SBrakeStatus> brakeStatus_;
     SLatest<comm::SLightCommand> lightCommand_;
     SLatest<comm::SLightStatus> lightStatus_;

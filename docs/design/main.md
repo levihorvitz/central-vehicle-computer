@@ -12,8 +12,8 @@ The executable `central_vehicle_computer` (`apps/central_vehicle_computer/main.c
 ## Start-up
 
 1. **Construct** every component. Constructors only store their dependencies (ADR 0009).
-2. **Initialise** the managers in execution order: brakes, then lighting. Each `init()` registers its status identifier with the dispatcher, which accepts registrations only before its first `step()` (`SW_CANRX_015`). If any `init()` fails, the program exits with an error.
-3. **Register the tasks** with the scheduler: dispatcher, brakes manager, lighting manager. The dispatcher runs first (`SW_CANRX_014`), and the brakes manager runs before the lighting manager, which reads the brake unit status of the same cycle (ADR 0002, `SW_LGT_001`).
+2. **Initialise** the managers in execution order: engine, brakes, then lighting. Each `init()` registers its status identifier with the dispatcher, which accepts registrations only before its first `step()` (`SW_CANRX_015`). If any `init()` fails, the program exits with an error.
+3. **Register the tasks** with the scheduler: dispatcher, engine manager, brakes manager, lighting manager. The dispatcher runs first (`SW_CANRX_014`); the reporting managers (engine, brakes) run before the lighting manager, which reads the brake unit status of the same cycle (ADR 0002, `SW_LGT_001`).
 4. **Open the bus**, then **start the receive thread**: the bus is opened before the thread starts (`sw_can_rx.sdoc`).
 5. **Run** the scheduler. The signal handler only calls `requestStop()`, which stores an atomic flag.
 

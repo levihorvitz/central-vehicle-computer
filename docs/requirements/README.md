@@ -7,7 +7,8 @@ The project's requirements are managed with [StrictDoc](https://github.com/stric
 | File | Contents |
 | --- | --- |
 | `system.sdoc` | System requirements (`SYS_*`): what the system does, seen from outside as a black box |
-| *(planned)* one `.sdoc` per component | Software requirements (`SW_*`), each linked to its parent `SYS_*` requirement with a `Parent` relation |
+| `sw_<component>.sdoc`, one per component | Software requirements (`SW_*`), each linked to its parent `SYS_*` requirement with a `Parent` relation |
+| `tool_codec_generator.sdoc` | Requirements of the codec generator, a development tool (`TOOL_CODEGEN_*`) |
 
 ## Install
 

@@ -1,0 +1,76 @@
+[DOCUMENT]
+TITLE: Software Requirements - Engine Manager
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the engine manager. It is built on the manager
+base (sw_manager_base.sdoc), which takes the ENGINE_STATUS message, checks it and detects a silent
+engine unit; this document states only what is particular to the engine.
+
+This version publishes the engine unit's status for the other managers. Engine faults, such as a
+high coolant temperature or the engine reporting a fault, are stated later with the fault handling.
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_ENG_001
+STATUS: Approved
+TAGS: engine_manager
+TITLE: Engine unit status
+STATEMENT: In each cycle, the engine manager shall publish the engine unit status to the shared buffer: whether the engine unit is silent (SW_MGR_005), and the engine state, engine speed and coolant temperature from the last accepted ENGINE_STATUS message. Each of the three values shall be reported as unknown when no message has been accepted since initialisation, when the engine unit is silent, or when the codec reports that signal as invalid (SW_CODEC_003).
+RATIONALE: The vehicle state manager and the fault handling need the engine's status in the same cycle. A value kept from a unit that stopped reporting, or one the ICD does not allow, could be wrong, so it is reported as unknown and each reader decides what is safe. The status is published every cycle, so its publish count shows that the engine manager is running (SW_BUF_005).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_MON_001
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_ENG_002
+STATUS: Approved
+TAGS: engine_manager, derived
+TITLE: No allocation while running
+STATEMENT: Running a cycle of the engine manager shall not allocate memory.
+RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005).
+VERIFICATION: Test

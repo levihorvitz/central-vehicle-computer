@@ -14,6 +14,7 @@
 using namespace std::chrono_literals;
 using cvc::comm::EEncodeResult;
 using cvc::comm::SBrakeStatus;
+using cvc::comm::SEngineStatus;
 using cvc::comm::SLightCommand;
 using cvc::comm::SReceivedFrame;
 using cvc::core::TTimePoint;
@@ -29,6 +30,19 @@ SReceivedFrame brakeStatus(bool pressed, TTimePoint at) {
     message.brakePressureBar = pressed ? 40.0F : 0.0F;
     SReceivedFrame received;
     received.frame.id = SBrakeStatus::kId;
+    received.frame.dlc = 8U;
+    EXPECT_EQ(cvc::comm::encode(message, received.frame.data), EEncodeResult::kOk);
+    received.timestamp = at;
+    return received;
+}
+
+SReceivedFrame engineStatus(cvc::comm::EEngineState state, float speedRpm, TTimePoint at) {
+    SEngineStatus message;
+    message.engineState = state;
+    message.engineSpeedRpm = speedRpm;
+    message.coolantTempDegC = 90.0F;
+    SReceivedFrame received;
+    received.frame.id = SEngineStatus::kId;
     received.frame.dlc = 8U;
     EXPECT_EQ(cvc::comm::encode(message, received.frame.data), EEncodeResult::kOk);
     received.timestamp = at;
@@ -107,4 +121,15 @@ TEST_F(CTerminalDashboardTest, IgnoresFramesWithAWrongDlc) {
     dashboard_.onFrame(shortFrame);
 
     EXPECT_NE(line(render(kStart), "Brakes").find("no data"), std::string_view::npos);
+}
+
+TEST_F(CTerminalDashboardTest, ShowsTheEngine) {
+    dashboard_.onFrame(engineStatus(cvc::comm::EEngineState::kRunning, 2500.0F, kStart));
+
+    const std::string_view engine = line(render(kStart + 10ms), "Engine");
+
+    EXPECT_NE(engine.find("running"), std::string_view::npos) << engine;
+    EXPECT_NE(engine.find("2500 rpm"), std::string_view::npos) << engine;
+    EXPECT_NE(engine.find("90 degC"), std::string_view::npos) << engine;
+    EXPECT_NE(engine.find("ok"), std::string_view::npos) << engine;
 }

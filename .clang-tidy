@@ -42,7 +42,7 @@ Checks: >
   -readability-magic-numbers,
   -readability-redundant-member-init
 WarningsAsErrors: '*'
-HeaderFilterRegex: '.*/include/.*'
+HeaderFilterRegex: '.*/(include|apps)/.*'
 CheckOptions:
   # An interface declares only a virtual destructor; its implementations decide about copy and move.
   - key: cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor
