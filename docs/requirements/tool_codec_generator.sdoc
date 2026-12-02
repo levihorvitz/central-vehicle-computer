@@ -54,7 +54,7 @@ system requirement.
 
 [REQUIREMENT]
 UID: TOOL_CODEGEN_001
-STATUS: Draft
+STATUS: Approved
 TAGS: generator, derived
 TITLE: Input
 STATEMENT: The generator shall read the DBC file with the cantools library, at the version pinned in the repository, and shall not parse the DBC itself.
@@ -63,7 +63,7 @@ VERIFICATION: Inspection
 
 [REQUIREMENT]
 UID: TOOL_CODEGEN_002
-STATUS: Draft
+STATUS: Approved
 TAGS: generator, derived
 TITLE: Output
 STATEMENT: The generator shall write the codec to include/comm/message_codec.hpp and src/comm/message_codec.cpp. Each file shall start with a comment naming the DBC file it was generated from and saying that it must not be edited by hand.
@@ -72,7 +72,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: TOOL_CODEGEN_003
-STATUS: Draft
+STATUS: Approved
 TAGS: generator, derived
 TITLE: Contents
 STATEMENT: For each message in the DBC, the generator shall emit a struct with one field for each signal other than the alive counter and the CRC, a constant holding the message identifier, a decode function and an encode function.
@@ -81,7 +81,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: TOOL_CODEGEN_004
-STATUS: Draft
+STATUS: Approved
 TAGS: generator, derived
 TITLE: Field types
 STATEMENT: The generator shall emit a field of type bool for a signal of length 1 with no value table, an enum class for a signal with a value table, and float for any other signal. It shall wrap a field in std::optional when the DBC range of the signal is narrower than its raw range, or when its value table does not name every raw value.
@@ -90,7 +90,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: TOOL_CODEGEN_005
-STATUS: Draft
+STATUS: Approved
 TAGS: generator, derived
 TITLE: Names
 STATEMENT: The generator shall name a struct S followed by the message name in UpperCamelCase, and a field by the signal name in lowerCamelCase followed by the unit of the signal, if the DBC gives one, in UpperCamelCase. It shall stop with an error when a unit cannot be part of a C++ identifier.
@@ -99,7 +99,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: TOOL_CODEGEN_006
-STATUS: Draft
+STATUS: Approved
 TAGS: generator, derived
 TITLE: Code quality
 STATEMENT: The generated code shall follow docs/coding-guidelines.md, compile without warnings under the warning flags of the project, and allocate no memory.
@@ -108,7 +108,7 @@ VERIFICATION: Test, Inspection
 
 [REQUIREMENT]
 UID: TOOL_CODEGEN_007
-STATUS: Draft
+STATUS: Approved
 TAGS: generator, derived
 TITLE: Supported DBC features
 STATEMENT: The generator shall support 11-bit identifiers, 8-byte messages, little-endian unsigned signals, scale, offset and value tables. It shall stop with an error naming the message and the signal when the DBC uses any other feature.
@@ -117,7 +117,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: TOOL_CODEGEN_008
-STATUS: Draft
+STATUS: Approved
 TAGS: generator, derived
 TITLE: E2E signals
 STATEMENT: The generator shall stop with an error naming the message when a message does not have an AliveCounter signal at start bit 48 with length 4 and a Crc signal at start bit 56 with length 8.
@@ -126,7 +126,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: TOOL_CODEGEN_009
-STATUS: Draft
+STATUS: Approved
 TAGS: generator, derived
 TITLE: Range limits
 STATEMENT: The generator shall stop with an error naming the message and the signal when the minimum or maximum the DBC gives for a signal does not convert to a whole raw value.
@@ -135,7 +135,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: TOOL_CODEGEN_010
-STATUS: Draft
+STATUS: Approved
 TAGS: generator, derived
 TITLE: Errors
 STATEMENT: When the generator stops with an error, it shall exit with a non-zero status and shall not write or change any output file.
@@ -144,7 +144,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: TOOL_CODEGEN_011
-STATUS: Draft
+STATUS: Approved
 TAGS: generator, derived
 TITLE: Reproducible output
 STATEMENT: Given the same DBC file and the same cantools version, the generator shall produce byte-identical output on every run.
@@ -153,7 +153,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: TOOL_CODEGEN_012
-STATUS: Draft
+STATUS: Approved
 TAGS: generator, derived
 TITLE: CI check
 STATEMENT: CI shall run the generator and fail when its output differs from the committed codec files.

@@ -58,7 +58,7 @@ rather than from a system requirement, and their rationale explains why they exi
 
 [REQUIREMENT]
 UID: SW_LGT_001
-STATUS: Draft
+STATUS: Approved
 TAGS: lighting_manager
 TITLE: Brake lights follow the pedal
 STATEMENT: The lighting manager shall request the brake lights on when the brake unit status reports the brake pedal pressed, and off when it reports the pedal released.
@@ -72,7 +72,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_LGT_002
-STATUS: Draft
+STATUS: Approved
 TAGS: lighting_manager, derived
 TITLE: Unknown pedal
 STATEMENT: The lighting manager shall request the brake lights on when the brake pedal is unknown, or when no brake unit status has been published yet.
@@ -81,7 +81,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_LGT_003
-STATUS: Draft
+STATUS: Approved
 TAGS: lighting_manager
 TITLE: Command every cycle
 STATEMENT: The lighting manager shall send LIGHT_COMMAND once in every cycle, with E2E protection (SW_E2E_002, SW_E2E_003), whether or not the request changed.
@@ -95,7 +95,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_LGT_004
-STATUS: Draft
+STATUS: Approved
 TAGS: lighting_manager, derived
 TITLE: Failed send
 STATEMENT: When sending LIGHT_COMMAND fails, the lighting manager shall add one to a count of failed sends, readable at any time. When the bus component reports the interface lost, it shall also set the interface status to Lost (SW_CANRX_011).
@@ -104,7 +104,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_LGT_005
-STATUS: Draft
+STATUS: Approved
 TAGS: lighting_manager, derived
 TITLE: No allocation while running
 STATEMENT: Running a cycle of the lighting manager shall not allocate memory.

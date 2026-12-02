@@ -54,7 +54,7 @@ rather than from a system requirement, and their rationale explains why they exi
 
 [REQUIREMENT]
 UID: SW_BRK_001
-STATUS: Draft
+STATUS: Approved
 TAGS: brakes_manager
 TITLE: Brake unit status
 STATEMENT: In each cycle, the brakes manager shall publish the brake unit status to the shared buffer: whether the brake unit is silent (SW_MGR_005), and the brake pedal as pressed or released from the last accepted BRAKE_STATUS message, or as unknown when no message has been accepted since initialisation or the brake unit is silent.
@@ -72,7 +72,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_BRK_002
-STATUS: Draft
+STATUS: Approved
 TAGS: brakes_manager, derived
 TITLE: No allocation while running
 STATEMENT: Running a cycle of the brakes manager shall not allocate memory.
