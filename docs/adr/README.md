@@ -30,6 +30,7 @@ Each file in this folder records one significant design decision: the context, t
 | [0016](0016-initiated-self-test.md) | Initiated self-test: UDS RoutineControl from the tool, BIT_REQUEST to the unit | Accepted |
 | [0017](0017-car-stage-drive-logger.md) | Car stage: a drive logger on the Raspberry Pi, read-only OBD-II | Accepted |
 | [0018](0018-systemd-watchdog.md) | Watchdog: the systemd service watchdog, fed by the scheduler's liveness signal | Accepted |
+| [0019](0019-versioning-and-releases.md) | Versioning and releases: one version in CMake, released by CI from a tag | Accepted |
 
 ## Template
 

@@ -5,6 +5,7 @@
 // Usage: diagnostic_tool read|clear [interface]
 //        diagnostic_tool selftest engine|brakes|lighting|battery|doors|aircon [interface]
 //        diagnostic_tool vehicle-dtcs [interface, default can0]
+//        diagnostic_tool --version
 
 #include <array>
 #include <cstddef>
@@ -17,6 +18,7 @@
 #include "comm/can_bus.hpp"
 #include "comm/message_codec.hpp"
 #include "comm/socket_can_bus.hpp"
+#include "common/version_option.hpp"
 #include "core/system_clock.hpp"
 #include "diagnostics/diagnostic_client.hpp"
 #include "diagnostics/diagnostic_server.hpp"
@@ -54,7 +56,8 @@ void printUsage() {
     std::fprintf(stderr,
                  "usage: diagnostic_tool read|clear [interface]\n"
                  "       diagnostic_tool selftest engine|brakes|lighting|battery|doors|aircon [interface]\n"
-                 "       diagnostic_tool vehicle-dtcs [interface, default can0]\n");
+                 "       diagnostic_tool vehicle-dtcs [interface, default can0]\n"
+                 "       diagnostic_tool --version\n");
 }
 
 const char* resultText(ERequestResult result) {
@@ -192,6 +195,10 @@ int printResponse(const SCommand& command, const CDiagnosticClient::TResponse& r
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (cvc::apps::printVersionIfRequested("diagnostic_tool", argc, argv)) {
+        return EXIT_SUCCESS;
+    }
+
     SCommand command;
     if (!parseCommand(argc, argv, command)) {
         printUsage();

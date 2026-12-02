@@ -17,6 +17,7 @@
 #include "comm/can_rx_thread.hpp"
 #include "comm/interface_status.hpp"
 #include "comm/socket_can_bus.hpp"
+#include "common/version_option.hpp"
 #include "core/scheduler.hpp"
 #include "core/system_clock.hpp"
 #include "diagnostics/diagnostic_server.hpp"
@@ -220,6 +221,10 @@ TCanRxQueue gRxQueue;
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (cvc::apps::printVersionIfRequested("central_vehicle_computer", argc, argv)) {
+        return EXIT_SUCCESS;
+    }
+
     const std::string_view interfaceName = argc > 1 ? std::string_view(argv[1]) : kDefaultInterface;
     const char* const dtcFilePath = argc > 2 ? argv[2] : kDefaultDtcFile;
 

@@ -10,6 +10,7 @@
 #include "comm/can_bus.hpp"
 #include "comm/can_frame.hpp"
 #include "comm/socket_can_bus.hpp"
+#include "common/version_option.hpp"
 #include "core/system_clock.hpp"
 #include "dashboard/dashboard_model.hpp"
 #include "dashboard/terminal_view.hpp"
@@ -44,6 +45,10 @@ CTextBuffer gText;
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (cvc::apps::printVersionIfRequested("terminal_dashboard", argc, argv)) {
+        return EXIT_SUCCESS;
+    }
+
     const std::string_view interfaceName = argc > 1 ? std::string_view(argv[1]) : kDefaultInterface;
 
     CSystemClock clock;

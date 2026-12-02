@@ -49,3 +49,8 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+      # All the programs together on vcan0, end to end; once, on the release build (ADR 0019).
+      - name: Smoke test
+        if: matrix.name == 'release'
+        run: bash scripts/smoke_test.sh build

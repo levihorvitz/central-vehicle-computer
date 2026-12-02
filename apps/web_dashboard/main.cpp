@@ -13,6 +13,7 @@
 #include "comm/can_bus.hpp"
 #include "comm/can_frame.hpp"
 #include "comm/socket_can_bus.hpp"
+#include "common/version_option.hpp"
 #include "core/system_clock.hpp"
 #include "dashboard/dashboard_model.hpp"
 #include "dashboard/event_stream_server.hpp"
@@ -54,6 +55,10 @@ CTextBuffer gJson;
 }  // namespace
 
 int main(int argc, char** argv) {
+    if (cvc::apps::printVersionIfRequested("web_dashboard", argc, argv)) {
+        return EXIT_SUCCESS;
+    }
+
     const std::string_view interfaceName = argc > 1 ? std::string_view(argv[1]) : kDefaultInterface;
     const long port = argc > 2 ? std::strtol(argv[2], nullptr, 10) : kDefaultPort;
     if (port < 0 || port > UINT16_MAX) {
