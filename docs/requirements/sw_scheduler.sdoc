@@ -50,7 +50,7 @@ rather than from a system requirement, and their rationale explains why they exi
 
 [REQUIREMENT]
 UID: SW_SCHED_001
-STATUS: Draft
+STATUS: Approved
 TAGS: scheduler
 TITLE: Cycle period
 STATEMENT: The scheduler shall start a new cycle every 20 ms.
@@ -70,7 +70,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_SCHED_002
-STATUS: Draft
+STATUS: Approved
 TAGS: scheduler
 TITLE: Execution order
 STATEMENT: The scheduler shall execute every registered task exactly once per cycle, in the order in which the tasks were registered.
@@ -86,7 +86,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_SCHED_003
-STATUS: Draft
+STATUS: Approved
 TAGS: scheduler
 TITLE: Start accuracy
 STATEMENT: On the Raspberry Pi, the scheduler shall start each cycle no later than 1 ms after its planned start time.
@@ -100,7 +100,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_SCHED_004
-STATUS: Draft
+STATUS: Approved
 TAGS: scheduler
 TITLE: No drift
 STATEMENT: The scheduler shall plan the start of cycle N at exactly N times 20 ms after the planned start of cycle 0.
@@ -114,7 +114,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_SCHED_005
-STATUS: Draft
+STATUS: Approved
 TAGS: scheduler
 TITLE: Overrun detection
 STATEMENT: The scheduler shall count a cycle as an overrun when its tasks are still running at the planned start of the next cycle.
@@ -128,7 +128,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_SCHED_006
-STATUS: Draft
+STATUS: Approved
 TAGS: scheduler
 TITLE: Behaviour after an overrun
 STATEMENT: After an overrun, the scheduler shall start the next cycle at the earliest planned start time that has not yet passed, without running the missed cycles.
@@ -142,7 +142,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_SCHED_007
-STATUS: Draft
+STATUS: Approved
 TAGS: scheduler, derived
 TITLE: Timing metrics
 STATEMENT: The scheduler shall provide, counted since it started, the number of cycles, the number of overruns, the maximum start delay and the maximum cycle execution time.
@@ -151,7 +151,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_SCHED_008
-STATUS: Draft
+STATUS: Approved
 TAGS: scheduler, derived
 TITLE: Task registration
 STATEMENT: The scheduler shall accept the registration of tasks only before it is started, up to a maximum of 16 tasks.
@@ -160,7 +160,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_SCHED_009
-STATUS: Draft
+STATUS: Approved
 TAGS: scheduler, derived
 TITLE: No dynamic allocation
 STATEMENT: The scheduler shall not allocate memory dynamically after it has started.
@@ -169,7 +169,7 @@ VERIFICATION: Test, Inspection
 
 [REQUIREMENT]
 UID: SW_SCHED_010
-STATUS: Draft
+STATUS: Approved
 TAGS: scheduler, derived
 TITLE: Stopping
 STATEMENT: When a stop is requested, the scheduler shall finish the current cycle and then stop without starting another cycle.
@@ -178,7 +178,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_SCHED_011
-STATUS: Draft
+STATUS: Approved
 TAGS: scheduler
 TITLE: Liveness signal
 STATEMENT: The scheduler shall signal that it is alive once per completed cycle.

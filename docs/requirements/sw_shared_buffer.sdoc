@@ -53,7 +53,7 @@ rather than from a system requirement, and their rationale explains why they exi
 
 [REQUIREMENT]
 UID: SW_BUF_001
-STATUS: Draft
+STATUS: Approved
 TAGS: shared_buffer
 TITLE: Status entry
 STATEMENT: The shared buffer shall provide status entries, each holding the latest value of one signal. A manager shall be able to publish a value to a status entry, and any manager shall be able to read it.
@@ -69,7 +69,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_BUF_002
-STATUS: Draft
+STATUS: Approved
 TAGS: shared_buffer
 TITLE: Publishing replaces the value
 STATEMENT: Publishing a value to a status entry shall replace the value it held before.
@@ -83,7 +83,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_BUF_003
-STATUS: Draft
+STATUS: Approved
 TAGS: shared_buffer
 TITLE: Reading consumes nothing
 STATEMENT: Reading a status entry shall not change it. Every read between two publishes shall return the same value, whatever the number and order of readers.
@@ -95,7 +95,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_BUF_004
-STATUS: Draft
+STATUS: Approved
 TAGS: shared_buffer, derived
 TITLE: No value yet
 STATEMENT: Before the first publish, a reader shall be able to tell that a status entry holds no published value. Reading its value shall then return the initial value given when the entry was created.
@@ -104,7 +104,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_BUF_005
-STATUS: Draft
+STATUS: Approved
 TAGS: shared_buffer, derived
 TITLE: Publish count
 STATEMENT: Each status entry shall count the publishes made to it, and a reader shall be able to read the count at any time.
@@ -113,7 +113,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_BUF_006
-STATUS: Draft
+STATUS: Approved
 TAGS: shared_buffer, derived
 TITLE: Logic thread only
 STATEMENT: Status entries shall be published and read only by the logic thread, and publishing and reading shall never wait.
@@ -122,7 +122,7 @@ VERIFICATION: Inspection
 
 [REQUIREMENT]
 UID: SW_BUF_007
-STATUS: Draft
+STATUS: Approved
 TAGS: shared_buffer, derived
 TITLE: No allocation
 STATEMENT: Publishing to and reading from a status entry shall not allocate memory.

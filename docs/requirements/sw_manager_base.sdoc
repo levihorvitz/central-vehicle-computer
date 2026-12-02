@@ -56,7 +56,7 @@ rather than from a system requirement, and their rationale explains why they exi
 
 [REQUIREMENT]
 UID: SW_MGR_001
-STATUS: Draft
+STATUS: Approved
 TAGS: manager_base
 TITLE: Cycle sequence
 STATEMENT: In each cycle, the manager base shall take every waiting frame of its unit's status message from the receive dispatcher, in order; check each one (SW_MGR_003, SW_MGR_004); pass the payload of each accepted message to the unit-specific part, in order; update the unit's silence (SW_MGR_005); and then run the unit-specific work of the cycle once.
@@ -72,7 +72,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_MGR_002
-STATUS: Draft
+STATUS: Approved
 TAGS: manager_base, derived
 TITLE: Initialisation
 STATEMENT: On initialisation, the manager base shall register its unit's status message identifier with the receive dispatcher, and then initialise the unit-specific part. Initialisation shall report failure if the registration or the unit-specific part fails.
@@ -81,7 +81,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_MGR_003
-STATUS: Draft
+STATUS: Approved
 TAGS: manager_base
 TITLE: Rejected messages
 STATEMENT: The manager base shall not pass on the payload of a frame whose DLC is not 8, or whose E2E check reports it corrupted or repeated. It shall count corrupted frames, including those with a wrong DLC, and repeated frames separately, and the counts shall be readable at any time.
@@ -95,7 +95,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_MGR_004
-STATUS: Draft
+STATUS: Approved
 TAGS: manager_base
 TITLE: Lost messages
 STATEMENT: The manager base shall pass on the payload of a message accepted after lost messages, and add the number of lost messages to a count that is readable at any time.
@@ -107,7 +107,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_MGR_005
-STATUS: Draft
+STATUS: Approved
 TAGS: manager_base
 TITLE: Silent unit
 STATEMENT: The manager base shall report its unit as silent when at least 70 ms have passed since the receive timestamp of the last accepted message, or, if no message has been accepted since initialisation, since initialisation. Time shall be measured with the system clock, not by counting cycles.
@@ -119,7 +119,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_MGR_006
-STATUS: Draft
+STATUS: Approved
 TAGS: manager_base
 TITLE: End of silence
 STATEMENT: The manager base shall stop reporting its unit as silent in the cycle in which it accepts a message from the unit again.
@@ -131,7 +131,7 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: SW_MGR_007
-STATUS: Draft
+STATUS: Approved
 TAGS: manager_base, derived
 TITLE: Initialising again
 STATEMENT: Initialising a manager again shall bring the manager base back to its initial state: counts at zero, no accepted message, the E2E check restarted, and frames waiting from before discarded.
@@ -140,7 +140,7 @@ VERIFICATION: Test
 
 [REQUIREMENT]
 UID: SW_MGR_008
-STATUS: Draft
+STATUS: Approved
 TAGS: manager_base, derived
 TITLE: No allocation while running
 STATEMENT: Running a cycle of the manager base shall not allocate memory.
