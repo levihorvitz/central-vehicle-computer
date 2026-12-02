@@ -51,14 +51,9 @@ bool CManagerBase::init() noexcept {
     corrupted_ = 0U;
     repeated_ = 0U;
     lost_ = 0U;
-    // A Critical fault latches until the manager is initialised again (SW_FLT_004, SW_MGR_007).
-    silenceFault_.reset(silenceSeverity_ == faults::EFaultSeverity::kCritical);
-    powerOnBitFault_.reset(silenceSeverity_ == faults::EFaultSeverity::kCritical);
+    resetFaults();
     powerOnBit_ = faults::EBitStatus::kRunning;
     powerOnBitPassed_ = false;
-    for (std::size_t i = 0U; i < unitFaultCount_; ++i) {
-        unitFaults_[i].reset(unitFaultSeverities_[i] == faults::EFaultSeverity::kCritical);
-    }
 
     if (!onInit()) {
         return false;
@@ -97,6 +92,20 @@ std::uint64_t CManagerBase::repeatedMessages() const noexcept {
 
 std::uint64_t CManagerBase::lostMessages() const noexcept {
     return lost_;
+}
+
+void CManagerBase::clearFaults() noexcept {
+    resetFaults();
+}
+
+// A Critical fault latches until the manager is initialised again or its faults are cleared
+// (SW_FLT_004, SW_MGR_007, SW_MGR_012).
+void CManagerBase::resetFaults() noexcept {
+    silenceFault_.reset(silenceSeverity_ == faults::EFaultSeverity::kCritical);
+    powerOnBitFault_.reset(silenceSeverity_ == faults::EFaultSeverity::kCritical);
+    for (std::size_t i = 0U; i < unitFaultCount_; ++i) {
+        unitFaults_[i].reset(unitFaultSeverities_[i] == faults::EFaultSeverity::kCritical);
+    }
 }
 
 void CManagerBase::reportPowerOnBit(faults::EBitStatus status) noexcept {

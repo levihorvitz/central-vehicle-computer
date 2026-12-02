@@ -1,0 +1,188 @@
+[DOCUMENT]
+TITLE: Software Requirements - Diagnostics
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the diagnostics: storing a diagnostic trouble code
+(DTC) for every confirmed fault, keeping the stored DTCs across restarts, and reading and clearing them
+from a diagnostic tool on the CAN bus. The initiated self-test (SYS_DIAG_003) is stated later.
+
+The DTC of each fault:
+
+| Fault | DTC |
+| CAN interface lost | U0001 |
+| Repeated overruns | P0606 |
+| Received frames lost | U1001 |
+| Engine unit silent | U0100 |
+| Engine reports a fault | P1001 |
+| Engine power-on BIT | P1002 |
+| Implausible engine speed | P1003 |
+| Coolant temperature high | P0217 |
+| Brake unit silent | U0121 |
+| ABS fault | C1001 |
+| Brake unit power-on BIT | C1002 |
+| Implausible brake pressure | C1003 |
+| Lighting unit silent | U0140 |
+| Brake light bulb fault | B1001 |
+| Lighting unit power-on BIT | B1002 |
+| Brake lights do not follow the command | B1003 |
+
+Codes with first digit 0 are defined by SAE J2012; codes with first digit 1 are manufacturer-specific and
+defined here.
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_DIAG_001
+STATUS: Approved
+TAGS: diagnostics
+TITLE: DTC of every fault
+STATEMENT: Every fault of the unit managers and of the health monitor shall have the OBD-II DTC given in the table of this document.
+RATIONALE: A diagnostic tool and a mechanic know faults by their DTC. Where SAE J2012 defines a code for the fault, it is used, so a generic tool shows the right text.
+VERIFICATION: Inspection, Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_004
+
+[REQUIREMENT]
+UID: SW_DIAG_002
+STATUS: Approved
+TAGS: diagnostics
+TITLE: Storing a confirmed fault
+STATEMENT: In the cycle in which a fault becomes active, the DTC of that fault shall be stored with the UTC time of that cycle. A DTC already stored shall keep its first time, and its last time and number of confirmations shall be updated.
+RATIONALE: SYS_FAULT_004 asks for the time each fault was confirmed. One record per code with the first and last time and a count keeps a fault that comes and goes from filling the store.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_004
+
+[REQUIREMENT]
+UID: SW_DIAG_003
+STATUS: Approved
+TAGS: diagnostics, derived
+TITLE: Store capacity
+STATEMENT: At least 32 DTCs shall be stored. When the store is full, the DTC of a fault confirmed for the first time shall not be stored, the DTCs already stored shall be kept, and the DTCs not stored shall be counted.
+RATIONALE: Derived. A fixed store allocates nothing while running (ADR 0005). 32 is twice the number of DTCs defined; the faults first stored are kept, because they are the most likely cause of the later ones.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_DIAG_004
+STATUS: Approved
+TAGS: diagnostics
+TITLE: Persistence
+STATEMENT: The stored DTCs shall be kept in non-volatile storage, written after every change, and loaded when the system starts. A power loss during a write shall leave either the content before or the content after the write.
+RATIONALE: SYS_ROB_002: the DTCs must be there for the mechanic after the car was switched off. Replacing the file atomically (ADR 0013) means a write is never half done.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_ROB_002
+- TYPE: Parent
+  VALUE: SYS_FAULT_004
+
+[REQUIREMENT]
+UID: SW_DIAG_005
+STATUS: Approved
+TAGS: diagnostics, derived
+TITLE: Damaged storage
+STATEMENT: When the stored DTCs cannot be read, or their check fails, the system shall start with no stored DTCs and report that the storage was damaged.
+RATIONALE: Derived. Wrong DTCs are worse than none; the report tells why the earlier DTCs are gone.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_DIAG_006
+STATUS: Approved
+TAGS: diagnostics
+TITLE: Reading DTCs
+STATEMENT: On an OBD-II service 03 request on identifier 0x7E5, the system shall answer on identifier 0x7ED with every stored DTC, as SAE J1979 defines the response on CAN.
+RATIONALE: SYS_DIAG_001. Service 03 is what every OBD-II tool uses to read DTCs. 0x7E5 and 0x7ED are a physical request and response pair of ISO 15765-4 (ADR 0014).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DIAG_001
+
+[REQUIREMENT]
+UID: SW_DIAG_007
+STATUS: Approved
+TAGS: diagnostics
+TITLE: Clearing DTCs
+STATEMENT: On an OBD-II service 04 request on identifier 0x7E5, the system shall remove every stored DTC, make every fault inactive, latched Critical faults included (SW_MGR_012, SW_HLT_006), and answer with a positive response.
+RATIONALE: SYS_DIAG_002 and SYS_FAULT_005: after a repair, the mechanic clears the codes and the faults they stand for. A fault whose condition is still present is confirmed again, and its DTC stored again.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DIAG_002
+- TYPE: Parent
+  VALUE: SYS_FAULT_005
+
+[REQUIREMENT]
+UID: SW_DIAG_008
+STATUS: Approved
+TAGS: diagnostics
+TITLE: Long responses
+STATEMENT: A response longer than 7 bytes shall be sent as ISO 15765-2 multi-frame message, following the block size and separation time in the flow control of the tool, and shall be abandoned when no flow control arrives within 1 s.
+RATIONALE: A response with 3 or more DTCs does not fit in one frame. 1 s is the N_Bs time of ISO 15765-2.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DIAG_001
+
+[REQUIREMENT]
+UID: SW_DIAG_009
+STATUS: Approved
+TAGS: diagnostics
+TITLE: Unsupported request
+STATEMENT: On a request for a service other than 03 and 04, the system shall answer with a negative response, 7F followed by the service and the code 11, service not supported.
+RATIONALE: A tool must learn at once that a service is not supported, instead of waiting for a timeout.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DIAG_001
+
+[REQUIREMENT]
+UID: SW_DIAG_010
+STATUS: Approved
+TAGS: diagnostics, derived
+TITLE: No waiting in the cycle
+STATEMENT: Storing DTCs, answering requests and handing the stored DTCs over for writing shall not allocate memory or wait in the logic thread; the write to storage shall happen in a thread of its own.
+RATIONALE: Derived from ADR 0001 and ADR 0005. Writing to an SD card can take far longer than a cycle.
+VERIFICATION: Test, Inspection

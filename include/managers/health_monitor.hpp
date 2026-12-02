@@ -7,6 +7,7 @@
 
 #include "core/clock.hpp"
 #include "core/task.hpp"
+#include "faults/fault_clearable.hpp"
 #include "faults/fault_debouncer.hpp"
 #include "faults/fault_severity.hpp"
 #include "managers/health_counters.hpp"
@@ -17,7 +18,7 @@ namespace cvc::managers {
 
 // The continuous BIT of the central computer itself: turns its health counters into faults, checked with the
 // fault handling and published like a unit's faults, so the vehicle state manager treats them the same way.
-class CHealthMonitor final : public core::ITask {
+class CHealthMonitor final : public core::ITask, public faults::IFaultClearable {
 public:
     // The fault table: fault i is bit i of SUnitFaults::activeFaults, with severity kFaultSeverities[i].
     static constexpr std::size_t kInterfaceLost = 0U;  // [SW_HLT_001]
@@ -43,6 +44,9 @@ public:
 
     // [SW_HLT_001] [SW_HLT_002] [SW_HLT_003] [SW_HLT_004] [SW_HLT_005]
     void step() noexcept override;
+
+    // [SW_HLT_006]
+    void clearFaults() noexcept override;
 
 private:
     // At the end of each window, decides whether the counters grew too much during it.

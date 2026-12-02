@@ -140,6 +140,7 @@ If you use Claude Code, read `CLAUDE.md` first: it never commits, pushes or open
 | Run the central computer on `vcan0` | `./build/apps/central_vehicle_computer` |
 | Run the simulated engine, brake and lighting units | `./build/apps/simulated_engine_unit`, `./build/apps/simulated_brakes_unit`, `./build/apps/simulated_lighting_unit` |
 | Watch the bus on the terminal dashboard | `./build/apps/terminal_dashboard` |
+| Read or clear the central computer's DTCs | `./build/apps/diagnostic_tool read`, `./build/apps/diagnostic_tool clear` |
 | See local and GitHub branches | `git branch -vv` |
 
 ## 11. How we work

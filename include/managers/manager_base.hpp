@@ -10,6 +10,7 @@
 #include "core/clock.hpp"
 #include "core/task.hpp"
 #include "faults/bit_status.hpp"
+#include "faults/fault_clearable.hpp"
 #include "faults/fault_debouncer.hpp"
 #include "faults/fault_severity.hpp"
 #include "shared_buffer/status_entry.hpp"
@@ -19,7 +20,7 @@ namespace cvc::managers {
 
 // The part every manager shares (ADR 0002). step() runs a fixed sequence each cycle and calls the
 // unit-specific hooks; a derived manager implements only the hooks.
-class CManagerBase : public core::ITask {
+class CManagerBase : public core::ITask, public faults::IFaultClearable {
 public:
     // [SW_MGR_009]
     static constexpr std::size_t kMaxUnitFaults = 8U;
@@ -51,6 +52,9 @@ public:
     // [SW_MGR_001] [SW_MGR_003] [SW_MGR_004] [SW_MGR_005] [SW_MGR_006] [SW_MGR_008] [SW_MGR_009] [SW_MGR_010]
     // [SW_MGR_011]
     void step() noexcept final;
+
+    // [SW_MGR_012]
+    void clearFaults() noexcept final;
 
     // [SW_MGR_005] [SW_MGR_006]
     [[nodiscard]]
@@ -102,6 +106,8 @@ private:
     void handleFrame(const comm::SReceivedFrame& received) noexcept;
 
     void updateFaults() noexcept;
+
+    void resetFaults() noexcept;
 
     core::IClock& clock_;
     comm::CCanRxDispatcher& dispatcher_;

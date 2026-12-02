@@ -4,3 +4,5 @@ output/
 __pycache__/
 .vscode/
 .claude/
+cvc_dtcs.txt
+cvc_dtcs.txt.tmp
