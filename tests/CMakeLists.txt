@@ -57,6 +57,20 @@ target_include_directories(fault_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(fault_tests PRIVATE cvc_faults GTest::gtest_main)
 gtest_discover_tests(fault_tests)
 
+add_executable(diagnostics_tests
+    diagnostics/diagnostic_client_test.cpp
+    diagnostics/diagnostic_server_test.cpp
+    diagnostics/dtc_file_test.cpp
+    diagnostics/dtc_recorder_test.cpp
+    diagnostics/dtc_store_test.cpp
+    diagnostics/dtc_writer_test.cpp
+    fakes/fake_can_bus.cpp
+    support/allocation_counter.cpp
+)
+target_include_directories(diagnostics_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(diagnostics_tests PRIVATE cvc_diagnostics GTest::gtest_main)
+gtest_discover_tests(diagnostics_tests NO_PRETTY_VALUES)
+
 add_executable(manager_tests
     fakes/fake_can_bus.cpp
     managers/brakes_manager_test.cpp

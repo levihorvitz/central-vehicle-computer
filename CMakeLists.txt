@@ -78,6 +78,19 @@ add_library(cvc_managers
 target_include_directories(cvc_managers PUBLIC include)
 target_link_libraries(cvc_managers PUBLIC cvc_comm cvc_core cvc_faults cvc_shared_buffer)
 
+add_library(cvc_diagnostics
+    src/diagnostics/diagnostic_client.cpp
+    src/diagnostics/diagnostic_server.cpp
+    src/diagnostics/dtc.cpp
+    src/diagnostics/dtc_file.cpp
+    src/diagnostics/dtc_recorder.cpp
+    src/diagnostics/dtc_store.cpp
+    src/diagnostics/dtc_writer.cpp
+    src/diagnostics/system_wall_clock.cpp
+)
+target_include_directories(cvc_diagnostics PUBLIC include)
+target_link_libraries(cvc_diagnostics PUBLIC cvc_comm cvc_core cvc_faults cvc_shared_buffer Threads::Threads)
+
 # Test environment: simulated vehicle units and the terminal dashboard.
 add_library(cvc_simulation
     src/simulation/simulated_brakes_unit.cpp

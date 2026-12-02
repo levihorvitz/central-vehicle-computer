@@ -58,7 +58,8 @@ flowchart TB
 | Manager base | Common logic every manager runs each cycle: read messages, liveness, E2E, change detection, fault handling, write status | `docs/requirements/sw_manager_base.sdoc`, [design](design/manager_base.md) |
 | Unit managers | One per vehicle unit; implement only what is unique to that unit | `docs/requirements/sw_engine_manager.sdoc`, `docs/requirements/sw_brakes_manager.sdoc`, `docs/requirements/sw_lighting_manager.sdoc` (other units planned) |
 | Vehicle manager | Reads all unit faults and decides the vehicle state | `docs/requirements/sw_vehicle_state_manager.sdoc`, [design](design/vehicle_state_manager.md) |
-| Fault handling and BIT | Debounce, severity, latching, DTC storage; power-on, continuous and initiated BIT | `docs/requirements/sw_fault_handling.sdoc`, `docs/requirements/sw_health_monitor.sdoc`, [design](design/fault_handling.md) (DTC storage and initiated BIT planned) |
+| Fault handling and BIT | Debounce, severity, latching, DTC storage; power-on, continuous and initiated BIT | `docs/requirements/sw_fault_handling.sdoc`, `docs/requirements/sw_health_monitor.sdoc`, [design](design/fault_handling.md) (initiated BIT planned) |
+| Diagnostics | DTC storage across restarts; reading and clearing DTCs from a diagnostic tool over the CAN bus | `docs/requirements/sw_diagnostics.sdoc`, [design](design/diagnostics.md) |
 | Dashboard | Terminal view for development; web dashboard over WebSocket | terminal view: [design](design/simulation_and_dashboard.md); web dashboard planned |
 | Simulated car | Simulated vehicle units and the fault-injection interface (test environment) | engine, brakes and lighting units: [design](design/simulation_and_dashboard.md); other units and fault injection planned |
 
@@ -85,6 +86,7 @@ With this order, a reaction happens in the same cycle as its cause. Each manager
 | `IClock` | Scheduler and the system or fake clock | scheduler detailed design |
 | Bus interface | I/O threads and `vcan0` / `can0` / in-memory bus | [communication design](design/communication.md) |
 | Shared buffer | All managers | shared buffer detailed design |
+| Diagnostic requests | Diagnostic tool and central computer: OBD-II services 03 and 04 over ISO-TP, `0x7E5`/`0x7ED` | [ADR 0014](adr/0014-diagnostics-over-can.md), [ICD rules](icd/README.md) |
 | WebSocket stream | Central computer and web dashboard | planned |
 | Fault injection | Test scenarios and dashboard buttons, and the simulated car | planned |
 
@@ -118,4 +120,3 @@ These decisions are still open; each gets an ADR when it is made:
 
 - Use of C++ exceptions.
 - How the scheduler's liveness signal reaches the watchdog.
-- Format of the stored diagnostic trouble codes on disk.

@@ -24,6 +24,8 @@ Each file in this folder records one significant design decision: the context, t
 | [0010](0010-fault-timing.md) | Fault timing measured in elapsed clock time | Accepted |
 | [0011](0011-generated-message-codec.md) | Message codec generated from the DBC by our own generator | Accepted |
 | [0012](0012-power-on-bit-in-status-messages.md) | Power-on BIT result reported in each unit's status message | Accepted |
+| [0013](0013-dtc-storage.md) | Stored DTCs: one text file, replaced atomically, written by a thread of its own | Accepted |
+| [0014](0014-diagnostics-over-can.md) | Diagnostics: OBD-II services 03 and 04 over ISO-TP on the CAN bus | Accepted |
 
 ## Template
 

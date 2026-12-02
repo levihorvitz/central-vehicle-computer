@@ -2,7 +2,10 @@ add_executable(scheduler_demo scheduler_demo/main.cpp)
 target_link_libraries(scheduler_demo PRIVATE cvc_core)
 
 add_executable(central_vehicle_computer central_vehicle_computer/main.cpp)
-target_link_libraries(central_vehicle_computer PRIVATE cvc_managers)
+target_link_libraries(central_vehicle_computer PRIVATE cvc_managers cvc_diagnostics)
+
+add_executable(diagnostic_tool diagnostic_tool/main.cpp)
+target_link_libraries(diagnostic_tool PRIVATE cvc_diagnostics)
 
 add_executable(simulated_brakes_unit simulated_brakes_unit/main.cpp)
 target_include_directories(simulated_brakes_unit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

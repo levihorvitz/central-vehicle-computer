@@ -2,7 +2,7 @@
 
 Requirements: `docs/requirements/sw_fault_handling.sdoc`, and `SW_MGR_009`, `SW_MGR_010` in `docs/requirements/sw_manager_base.sdoc`. Architecture: [ADR 0002](../adr/0002-template-method-managers.md), [ADR 0010](../adr/0010-fault-timing.md).
 
-Every manager has a fault table. The manager base checks each fault once per cycle and publishes the unit's active faults to the shared buffer, where the [vehicle state manager](vehicle_state_manager.md) reads them. Storing faults as DTCs comes later.
+Every manager has a fault table. The manager base checks each fault once per cycle and publishes the unit's active faults to the shared buffer, where the [vehicle state manager](vehicle_state_manager.md) reads them. Every fault that becomes active is stored as a DTC, and a diagnostic tool can read and clear them ([diagnostics design](diagnostics.md)).
 
 ## Built-in test
 
@@ -61,7 +61,7 @@ Each cycle, after `onCycle()`, the base (`SW_MGR_009`, `SW_MGR_010`):
 3. Updates the power-on BIT fault (`SW_MGR_011`): the unit is not silent and its last result is Failed, or it has not reported Passed and 1 s has passed since `init()`. The derived manager passes the result from each accepted message with `reportPowerOnBit()`. Same severity as the silence fault.
 4. Publishes `SUnitFaults`: `powerOnBitPassed`, `powerOnBitFaultActive`, `silenceFaultActive`, `activeFaults` (bit i for fault i), and `highestSeverity`, empty when no fault is active.
 
-`init()` resets every fault, so a latched Critical fault clears only on a restart (`SW_MGR_007`, `SW_FLT_004`).
+`init()` resets every fault, and so does `clearFaults()`, called when a diagnostic tool clears the DTCs; a latched Critical fault clears only then (`SW_MGR_007`, `SW_MGR_012`, `SW_FLT_004`).
 
 A condition that depends on a message is checked only while the unit is reporting: while it is silent, the silence fault stands for every fault of the unit, and a value from its last message is not used.
 

@@ -12,9 +12,7 @@ CHealthMonitor::CHealthMonitor(core::IClock& clock, const IHealthCounters& count
     : clock_(clock), counters_(counters), faults_(faults) {}
 
 bool CHealthMonitor::init() noexcept {
-    for (std::size_t i = 0U; i < debouncers_.size(); ++i) {
-        debouncers_[i].reset(kFaultSeverities[i] == EFaultSeverity::kCritical);
-    }
+    clearFaults();
     windowStart_ = clock_.now();
     overrunsAtWindowStart_ = counters_.overruns();
     lossesAtWindowStart_ = counters_.receiveLosses();
@@ -22,6 +20,12 @@ bool CHealthMonitor::init() noexcept {
     lossCondition_ = false;
     initialized_ = true;
     return true;
+}
+
+void CHealthMonitor::clearFaults() noexcept {
+    for (std::size_t i = 0U; i < debouncers_.size(); ++i) {
+        debouncers_[i].reset(kFaultSeverities[i] == EFaultSeverity::kCritical);
+    }
 }
 
 void CHealthMonitor::step() noexcept {

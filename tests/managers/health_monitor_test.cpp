@@ -133,3 +133,18 @@ TEST_F(CHealthMonitorTest, DoesNotAllocateWhileRunningACycle) {
 
     EXPECT_EQ(after - before, 0U);
 }
+
+// SW_HLT_006
+TEST_F(CHealthMonitorTest, ClearingFaultsMakesTheLatchedInterfaceFaultInactive) {
+    counters_.lost = true;
+    runFor(60ms);
+    ASSERT_NE(faults_.value().activeFaults, 0U);
+    counters_.lost = false;
+    runFor(2s);
+    ASSERT_NE(faults_.value().activeFaults, 0U);  // Critical: latched.
+
+    monitor_.clearFaults();
+    runFor(20ms);
+
+    EXPECT_EQ(faults_.value().activeFaults, 0U);
+}

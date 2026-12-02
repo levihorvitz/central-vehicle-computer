@@ -616,3 +616,48 @@ TEST_F(CManagerBaseTest, InitAgainForgetsThePowerOnBit) {
 
     EXPECT_FALSE(faults_.value().powerOnBitPassed);
 }
+
+// SW_MGR_012
+TEST_F(CManagerBaseTest, ClearingFaultsMakesALatchedCriticalFaultInactive) {
+    ASSERT_TRUE(manager_.init());
+    clock_.advance(1s);
+    runCycle();
+    clock_.advance(60ms);
+    runCycle();
+    ASSERT_TRUE(faults_.value().silenceFaultActive);
+    deliver(nextFrame(1U));  // The unit reports again; the latched fault stays.
+    runCycle();
+    ASSERT_TRUE(faults_.value().silenceFaultActive);
+
+    manager_.clearFaults();
+    deliver(nextFrame(1U));
+    runCycle();
+
+    EXPECT_FALSE(faults_.value().silenceFaultActive);
+    EXPECT_FALSE(faults_.value().highestSeverity.has_value());
+    EXPECT_TRUE(faults_.value().powerOnBitPassed);  // The power-on BIT result is kept.
+}
+
+// SW_MGR_012
+TEST_F(CManagerBaseTest, AFaultWhoseConditionRemainsIsConfirmedAgainAfterAClear) {
+    ASSERT_TRUE(manager_.init());
+    manager_.faultConditions[1] = true;
+    for (int cycle = 0; cycle <= 3; ++cycle) {
+        deliver(nextFrame(1U));
+        runCycle();
+        clock_.advance(20ms);
+    }
+    ASSERT_EQ(faults_.value().activeFaults, 0b10U);
+
+    manager_.clearFaults();
+    deliver(nextFrame(1U));
+    runCycle();
+    EXPECT_EQ(faults_.value().activeFaults, 0U);
+
+    for (int cycle = 0; cycle < 3; ++cycle) {
+        clock_.advance(20ms);
+        deliver(nextFrame(1U));
+        runCycle();
+    }
+    EXPECT_EQ(faults_.value().activeFaults, 0b10U);
+}

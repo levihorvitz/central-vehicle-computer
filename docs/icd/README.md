@@ -35,3 +35,14 @@ cantools dump icd/central_vehicle_computer.dbc
 ```
 
 `cantools dump` prints every message with a diagram of its bit layout. The DBC file is plain text and can be edited directly, or in a graphical editor such as SavvyCAN or the Kvaser Database Editor.
+
+## Diagnostics
+
+Diagnostic requests are not in the DBC: they are ISO-TP messages, not signals (ADR 0014).
+
+| Identifier | Sender | Content |
+| --- | --- | --- |
+| `0x7E5` | Diagnostic tool | OBD-II request to the central computer: service `03` (read DTCs) or `04` (clear DTCs); flow control frames |
+| `0x7ED` | Central computer | OBD-II response; long responses as ISO-TP first and consecutive frames |
+
+Both are in the OBD-II diagnostic range `0x7DF`–`0x7EF` of ISO 15765-4, outside the IDs the units use. The DTCs are listed in `docs/requirements/sw_diagnostics.sdoc`.

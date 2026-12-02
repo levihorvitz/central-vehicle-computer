@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <string_view>
 
+#include "app/dtc_assignments.hpp"
 #include "app/system_config.hpp"
 #include "comm/can_bus.hpp"
 #include "comm/can_rx_dispatcher.hpp"
@@ -17,6 +18,12 @@
 #include "comm/socket_can_bus.hpp"
 #include "core/scheduler.hpp"
 #include "core/system_clock.hpp"
+#include "diagnostics/diagnostic_server.hpp"
+#include "diagnostics/dtc_file.hpp"
+#include "diagnostics/dtc_recorder.hpp"
+#include "diagnostics/dtc_store.hpp"
+#include "diagnostics/dtc_writer.hpp"
+#include "diagnostics/system_wall_clock.hpp"
 #include "faults/fault_severity.hpp"
 #include "managers/brakes_manager.hpp"
 #include "managers/engine_manager.hpp"
@@ -42,6 +49,15 @@ using cvc::comm::EOpenResult;
 using cvc::comm::TCanRxQueue;
 using cvc::core::CCyclicScheduler;
 using cvc::core::CSystemClock;
+using cvc::diagnostics::CDiagnosticServer;
+using cvc::diagnostics::CDtcFile;
+using cvc::diagnostics::CDtcRecorder;
+using cvc::diagnostics::CDtcStore;
+using cvc::diagnostics::CDtcWriter;
+using cvc::diagnostics::CSystemWallClock;
+using cvc::diagnostics::ELoadResult;
+using cvc::diagnostics::SDtcSnapshot;
+using cvc::diagnostics::SUnitDtcs;
 using cvc::managers::CBrakesManager;
 using cvc::managers::CEngineManager;
 using cvc::managers::CHealthMonitor;
@@ -55,6 +71,7 @@ using cvc::shared_buffer::SEngineUnitStatus;
 using cvc::shared_buffer::SUnitFaults;
 
 constexpr std::string_view kDefaultInterface = "vcan0";
+constexpr const char* kDefaultDtcFile = "cvc_dtcs.txt";
 
 CCyclicScheduler* gScheduler = nullptr;
 
@@ -110,6 +127,42 @@ void printFaults(const char* unit, const SUnitFaults& faults) {
                 static_cast<unsigned int>(faults.activeFaults));
 }
 
+SUnitDtcs healthDtcs() {
+    SUnitDtcs dtcs;
+    dtcs.faults[CHealthMonitor::kInterfaceLost] = cvc::app::dtc::kCanBusLost;
+    dtcs.faults[CHealthMonitor::kOverruns] = cvc::app::dtc::kRepeatedOverruns;
+    dtcs.faults[CHealthMonitor::kReceiveLosses] = cvc::app::dtc::kReceivedFramesLost;
+    return dtcs;
+}
+
+SUnitDtcs engineDtcs() {
+    SUnitDtcs dtcs;
+    dtcs.silence = cvc::app::dtc::kEngineSilent;
+    dtcs.powerOnBit = cvc::app::dtc::kEnginePowerOnBit;
+    dtcs.faults[CEngineManager::kEngineFaultReported] = cvc::app::dtc::kEngineFaultReported;
+    dtcs.faults[CEngineManager::kCoolantTempHigh] = cvc::app::dtc::kCoolantTempHigh;
+    dtcs.faults[CEngineManager::kImplausibleSpeed] = cvc::app::dtc::kImplausibleEngineSpeed;
+    return dtcs;
+}
+
+SUnitDtcs brakesDtcs() {
+    SUnitDtcs dtcs;
+    dtcs.silence = cvc::app::dtc::kBrakesSilent;
+    dtcs.powerOnBit = cvc::app::dtc::kBrakesPowerOnBit;
+    dtcs.faults[CBrakesManager::kAbsFault] = cvc::app::dtc::kAbsFault;
+    dtcs.faults[CBrakesManager::kImplausiblePressure] = cvc::app::dtc::kImplausibleBrakePressure;
+    return dtcs;
+}
+
+SUnitDtcs lightingDtcs() {
+    SUnitDtcs dtcs;
+    dtcs.silence = cvc::app::dtc::kLightingSilent;
+    dtcs.powerOnBit = cvc::app::dtc::kLightingPowerOnBit;
+    dtcs.faults[CLightingManager::kBrakeLightBulbFault] = cvc::app::dtc::kBrakeLightBulbFault;
+    dtcs.faults[CLightingManager::kCommandNotFollowed] = cvc::app::dtc::kBrakeLightsNotFollowing;
+    return dtcs;
+}
+
 // Large objects with static storage, so they do not depend on the stack size.
 TCanRxQueue gRxQueue;
 
@@ -117,6 +170,7 @@ TCanRxQueue gRxQueue;
 
 int main(int argc, char** argv) {
     const std::string_view interfaceName = argc > 1 ? std::string_view(argv[1]) : kDefaultInterface;
+    const char* const dtcFilePath = argc > 2 ? argv[2] : kDefaultDtcFile;
 
     // 1. Construct: constructors only store their dependencies (ADR 0009).
     CSystemClock clock;
@@ -138,8 +192,33 @@ int main(int argc, char** argv) {
     const CSystemHealthCounters healthCounters(scheduler, bus, rxThread, interfaceStatus);
     CStatusEntry<SUnitFaults> healthFaults;
     CHealthMonitor health(clock, healthCounters, healthFaults);
+    const CSystemWallClock wallClock;
+    CDtcStore dtcStore;
+    const CDtcFile dtcFile(dtcFilePath);
+    CDtcWriter dtcWriter(dtcFile);
+    CDtcRecorder dtcRecorder(wallClock, dtcStore, dtcWriter);
+    CDiagnosticServer diagnostics(clock, dispatcher, bus, interfaceStatus, dtcStore);
 
-    // 2. Initialise every manager in execution order; each registers its identifier with the dispatcher.
+    // 2. Load the stored DTCs (SW_DIAG_004); a missing or damaged file means none are stored (SW_DIAG_005).
+    SDtcSnapshot loaded;
+    switch (dtcFile.load(loaded)) {
+        case ELoadResult::kLoaded:
+            dtcStore.restore(loaded);
+            std::printf("Loaded %zu stored DTCs from %s\n", loaded.count, dtcFilePath);
+            break;
+        case ELoadResult::kNoFile:
+            break;
+        case ELoadResult::kCorrupted:
+            std::fprintf(stderr, "warning: %s is damaged; starting without stored DTCs\n", dtcFilePath);
+            break;
+    }
+
+    //    Initialise every task in execution order; each registers its identifiers with the dispatcher.
+    if (!diagnostics.init() || !diagnostics.addClearable(health) || !diagnostics.addClearable(engine) ||
+        !diagnostics.addClearable(brakes) || !diagnostics.addClearable(lighting)) {
+        std::fprintf(stderr, "diagnostic server failed to initialise\n");
+        return EXIT_FAILURE;
+    }
     if (!health.init()) {
         std::fprintf(stderr, "health monitor failed to initialise\n");
         return EXIT_FAILURE;
@@ -162,10 +241,18 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    // 3. The dispatcher runs first in every cycle (SW_CANRX_014); then the health monitor and the reporting
-    //    managers, the vehicle state manager and the reacting managers (ADR 0002).
-    if (!scheduler.registerTask(dispatcher) || !scheduler.registerTask(health) || !scheduler.registerTask(engine) ||
-        !scheduler.registerTask(brakes) || !scheduler.registerTask(vehicle) || !scheduler.registerTask(lighting)) {
+    if (!dtcRecorder.addUnit(healthFaults, healthDtcs()) || !dtcRecorder.addUnit(engineFaults, engineDtcs()) ||
+        !dtcRecorder.addUnit(brakeFaults, brakesDtcs()) || !dtcRecorder.addUnit(lightingFaults, lightingDtcs())) {
+        std::fprintf(stderr, "DTC recorder failed to initialise\n");
+        return EXIT_FAILURE;
+    }
+
+    // 3. The dispatcher runs first in every cycle (SW_CANRX_014), then the diagnostic server, so a clear takes
+    //    effect in the same cycle; then the health monitor and the reporting managers, the vehicle state manager,
+    //    the reacting managers (ADR 0002), and the DTC recorder last, after every fault is published.
+    if (!scheduler.registerTask(dispatcher) || !scheduler.registerTask(diagnostics) ||
+        !scheduler.registerTask(health) || !scheduler.registerTask(engine) || !scheduler.registerTask(brakes) ||
+        !scheduler.registerTask(vehicle) || !scheduler.registerTask(lighting) || !scheduler.registerTask(dtcRecorder)) {
         std::fprintf(stderr, "failed to register the tasks\n");
         return EXIT_FAILURE;
     }
@@ -178,6 +265,12 @@ int main(int argc, char** argv) {
     }
     if (!rxThread.start()) {
         std::fprintf(stderr, "cannot start the receive thread\n");
+        bus.close();
+        return EXIT_FAILURE;
+    }
+    if (!dtcWriter.start()) {
+        std::fprintf(stderr, "cannot start the DTC writer thread\n");
+        rxThread.stop();
         bus.close();
         return EXIT_FAILURE;
     }
@@ -195,6 +288,9 @@ int main(int argc, char** argv) {
     // 6. Stop the receive thread before closing the bus.
     rxThread.stop();
     bus.close();
+    // The writer writes what it was last offered; the final content is written once more, outside any cycle.
+    dtcWriter.stop();
+    const bool dtcsSaved = dtcFile.save(dtcStore.snapshot());
 
     const auto stats = scheduler.stats();
     std::printf("Stopped after %llu cycles: %llu overruns, max execution %.3f ms, max start delay %.3f ms\n",
@@ -217,6 +313,9 @@ int main(int argc, char** argv) {
     printFaults("Engine", engineFaults.value());
     printFaults("Brakes", brakeFaults.value());
     printFaults("Lighting", lightingFaults.value());
+    std::printf("Stored DTCs: %zu (%llu not stored, store full); file %s %s, %llu failed writes\n",
+                dtcStore.snapshot().count, toUll(dtcStore.notStored()), dtcFilePath, dtcsSaved ? "saved" : "NOT saved",
+                toUll(dtcWriter.failedWrites()));
     std::printf("CAN interface: %s\n", interfaceStatus.get() == EInterfaceStatus::kLost ? "lost" : "available");
     return EXIT_SUCCESS;
 }

@@ -46,7 +46,7 @@ its condition and how it becomes inactive again. Every manager applies it to its
 that manager.
 
 A fault condition is checked once per cycle. Storing confirmed faults as diagnostic trouble codes
-(SYS_FAULT_004) and clearing faults with a diagnostic tool are stated later.
+(SYS_FAULT_004) and clearing faults with a diagnostic tool are stated in sw_diagnostics.sdoc.
 
 Each requirement links to the system requirements it serves with a Parent relation.
 Requirements tagged "derived" have no system-level parent: they come from design decisions
@@ -94,8 +94,8 @@ UID: SW_FLT_004
 STATUS: Approved
 TAGS: fault_handling
 TITLE: Critical fault latching
-STATEMENT: An active Critical fault shall stay active until the manager that owns it is initialised again, whatever its condition.
-RATIONALE: Initialising the managers again is what a restart of the system does (ADR 0009). Clearing by a diagnostic tool (SYS_FAULT_005) is stated later, with the OBD-II diagnostics.
+STATEMENT: An active Critical fault shall stay active until the manager that owns it is initialised again or its faults are cleared by a diagnostic tool (SW_MGR_012), whatever its condition.
+RATIONALE: Initialising the managers again is what a restart of the system does (ADR 0009). Clearing by a diagnostic tool (SYS_FAULT_005) is stated in sw_diagnostics.sdoc (SW_DIAG_007).
 VERIFICATION: Test
 RELATIONS:
 - TYPE: Parent
