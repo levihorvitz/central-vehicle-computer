@@ -98,6 +98,8 @@ Before opening a pull request, run `scripts/build_and_test.sh`. It builds and te
 
 Then run `scripts/lint.sh`. It checks the formatting of every C++ file with clang-format (`.clang-format`), checks that no ADR is still Proposed (`scripts/check_adr_status.py`), and runs clang-tidy (`.clang-tidy`) on `src/` and `apps/`, as CI does. To fix the formatting of a file: `clang-format-18 -i <file>`.
 
+Finally run `scripts/smoke_test.sh` (vcan0 up first). The unit tests run against fakes; the smoke test runs the real programs together on vcan0 and the real clock: the six simulated units with the central computer (vehicle state Normal, no DTC, every unit's self-test passes), the web dashboard (with `curl`), and the drive logger with the simulated OBD-II ECU (a drive logged with the vehicle's values, the vehicle's DTCs read). It prints PASS or FAIL for each check and keeps the programs' logs when a check fails.
+
 ## 8. Virtual CAN
 
 The simulated car runs on a virtual CAN bus, `vcan0`:
@@ -132,6 +134,7 @@ If you use Claude Code, read `CLAUDE.md` first: it never commits, pushes or open
 | --- | --- |
 | Build and run all tests | `cmake --build build -j && ctest --test-dir build --output-on-failure` |
 | Build and test all CI configurations (before a pull request) | `scripts/build_and_test.sh` |
+| Run the programs together on vcan0 (before a pull request) | `scripts/smoke_test.sh` |
 | Check formatting, ADR status and clang-tidy (before a pull request) | `scripts/lint.sh` |
 | Coverage report (needs `vcan0`) | `scripts/coverage.sh`, then open `build-coverage/report/index.html` |
 | Browse the requirements | `strictdoc server .`, then open http://127.0.0.1:5111 |
