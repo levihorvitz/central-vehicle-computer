@@ -43,6 +43,13 @@ Every type name starts with a letter that says what kind of type it is.
 - Classes that hold references or run-time state delete their copy and move operations.
 - The code builds without warnings; CI treats warnings as errors.
 
+## Formatting and static analysis
+
+- Code is formatted with clang-format 18 and `.clang-format`. CI fails on any difference.
+- clang-tidy 18 runs on `src/` and `apps/` with `.clang-tidy`; every finding is an error. The reason for each disabled check is written in `.clang-tidy`.
+- A `// NOLINT` comment names the check and gives the reason, for example `// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): bind() takes the generic sockaddr type.`
+- Run both with `scripts/lint.sh` before a pull request.
+
 ## Traceability
 
 - Every test names the requirement it verifies, for example `// SW_SCHED_006`.

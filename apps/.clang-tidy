@@ -1,0 +1,8 @@
+---
+# Executables: the signal handler reaches the scheduler through a global, and messages to the terminal
+# are printed without checking the result of std::printf.
+InheritParentConfig: true
+Checks: >
+  -cert-err33-c,
+  -cppcoreguidelines-avoid-non-const-global-variables
+...

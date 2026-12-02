@@ -10,6 +10,10 @@ const char* onOff(bool on) noexcept {
     return on ? "ON " : "off";
 }
 
+const char* pedal(bool pressed) noexcept {
+    return pressed ? "PRESSED" : "released";
+}
+
 }  // namespace
 
 template <typename TMessage>
@@ -48,16 +52,17 @@ void CTerminalDashboard::onFrame(const comm::SReceivedFrame& received) noexcept 
 
 std::size_t CTerminalDashboard::render(core::TTimePoint now, TText& text) const noexcept {
     const float pressure = brakeStatus_.message.brakePressureBar.value_or(0.0F);
-    const int written = std::snprintf(
-        text.data(), text.size(),
-        "Unit            Message         Content                              State\n"
-        "Brakes          BRAKE_STATUS    pedal %-8s pressure %5.1f bar      %s\n"
-        "Central comp.   LIGHT_COMMAND   brake lights %s                      %s\n"
-        "Lighting        LIGHT_STATUS    brake lights %s                      %s\n",
-        brakeStatus_.seen ? (brakeStatus_.message.brakePedalPressed ? "PRESSED" : "released") : "-",
-        static_cast<double>(pressure), state(brakeStatus_, now),
-        lightCommand_.seen ? onOff(lightCommand_.message.brakeLightsRequest) : "-  ", state(lightCommand_, now),
-        lightStatus_.seen ? onOff(lightStatus_.message.brakeLightsOn) : "-  ", state(lightStatus_, now));
+    const char* const pedalText = brakeStatus_.seen ? pedal(brakeStatus_.message.brakePedalPressed) : "-";
+    const char* const commandText = lightCommand_.seen ? onOff(lightCommand_.message.brakeLightsRequest) : "-  ";
+    const char* const lightsText = lightStatus_.seen ? onOff(lightStatus_.message.brakeLightsOn) : "-  ";
+    const int written = std::snprintf(text.data(), text.size(),
+                                      "Unit            Message         Content                              State\n"
+                                      "Brakes          BRAKE_STATUS    pedal %-8s pressure %5.1f bar      %s\n"
+                                      "Central comp.   LIGHT_COMMAND   brake lights %s                      %s\n"
+                                      "Lighting        LIGHT_STATUS    brake lights %s                      %s\n",
+                                      pedalText, static_cast<double>(pressure), state(brakeStatus_, now),  //
+                                      commandText, state(lightCommand_, now),                              //
+                                      lightsText, state(lightStatus_, now));
     if (written < 0) {
         text[0] = '\0';
         return 0U;

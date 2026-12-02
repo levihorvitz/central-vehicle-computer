@@ -12,7 +12,7 @@ constexpr std::size_t kCrcByte = 7;
 constexpr std::uint8_t kCounterMask = 0x0F;
 constexpr std::uint8_t kCounterModulo = 16;
 
-enum class EE2eResult {
+enum class EE2eResult : std::uint8_t {
     kOk,
     kLost,
     kRepeated,

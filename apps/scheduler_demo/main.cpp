@@ -23,7 +23,7 @@ constexpr TDuration kSimulatedWork = 2ms;
 
 CCyclicScheduler* gScheduler = nullptr;
 
-extern "C" void onInterrupt(int) {
+extern "C" void onInterrupt(int /*signal*/) {
     if (gScheduler != nullptr) {
         gScheduler->requestStop();
     }
@@ -73,7 +73,11 @@ public:
     CStopAfter(CCyclicScheduler& scheduler, std::uint64_t cycles) : scheduler_(scheduler), remaining_(cycles) {}
 
     void step() override {
-        if (remaining_ > 0 && --remaining_ == 0) {
+        if (remaining_ == 0) {
+            return;
+        }
+        --remaining_;
+        if (remaining_ == 0) {
             scheduler_.requestStop();
         }
     }
