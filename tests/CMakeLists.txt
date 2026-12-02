@@ -105,6 +105,24 @@ target_include_directories(dashboard_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(dashboard_tests PRIVATE cvc_dashboard GTest::gtest_main)
 gtest_discover_tests(dashboard_tests NO_PRETTY_VALUES)
 
+add_executable(car_tests
+    drive_log/drive_log_format_test.cpp
+    drive_log/drive_log_writer_test.cpp
+    drive_log/drive_logger_test.cpp
+    fakes/fake_can_bus.cpp
+    gps/gps_receiver_test.cpp
+    gps/nmea_test.cpp
+    platform/systemd_watchdog_test.cpp
+    support/allocation_counter.cpp
+    vehicle/gear_estimator_test.cpp
+    vehicle/obd_pids_test.cpp
+    vehicle/obd_poller_test.cpp
+    vehicle/request_rate_limiter_test.cpp
+)
+target_include_directories(car_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(car_tests PRIVATE cvc_car cvc_platform cvc_simulation GTest::gtest_main)
+gtest_discover_tests(car_tests)
+
 add_executable(simulation_tests
     fakes/fake_can_bus.cpp
     simulation/simulated_brakes_unit_test.cpp

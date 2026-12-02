@@ -28,6 +28,8 @@ Each file in this folder records one significant design decision: the context, t
 | [0014](0014-diagnostics-over-can.md) | Diagnostics: OBD-II services 03 and 04 over ISO-TP on the CAN bus | Accepted |
 | [0015](0015-web-dashboard-server-sent-events.md) | Web dashboard: the dashboard unit serves the browser with Server-Sent Events | Accepted |
 | [0016](0016-initiated-self-test.md) | Initiated self-test: UDS RoutineControl from the tool, BIT_REQUEST to the unit | Accepted |
+| [0017](0017-car-stage-drive-logger.md) | Car stage: a drive logger on the Raspberry Pi, read-only OBD-II | Accepted |
+| [0018](0018-systemd-watchdog.md) | Watchdog: the systemd service watchdog, fed by the scheduler's liveness signal | Accepted |
 
 ## Template
 

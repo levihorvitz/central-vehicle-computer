@@ -33,9 +33,9 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 
 | Done | Next |
 | --- | --- |
-| 40 system requirements and 173 software requirements across 20 components, managed in StrictDoc with traceability | Car stage, tested against fakes first: OBD-II client within the 20 requests per second limit, GPS (NMEA), gear estimation, drive log, watchdog |
-| Software architecture and ADRs 0001–0016 | Event entries of the shared buffer |
-| Cyclic scheduler at 50 Hz with timing statistics and overrun handling | |
+| 40 system requirements and 194 software requirements across 25 components, managed in StrictDoc with traceability | The first drive in the car: measure the gear ratios, check the bit rate and the timestamps |
+| Software architecture and ADRs 0001–0018 | GPS PPS for 1 ms timestamps; a dashboard in the car |
+| Cyclic scheduler at 50 Hz with timing statistics and overrun handling | Event entries of the shared buffer |
 | Communication layer: SocketCAN bus, receive thread with a lock-free queue, receive dispatcher, E2E protection, message codec generated from the DBC | |
 | Shared buffer (status entries); manager base with E2E checks and silent-unit detection | |
 | Engine, brakes, battery, doors, lighting and air conditioning managers: brake lights follow the pedal and turn on when the brake unit falls silent; the A/C compressor is shed in Limited and Safe, with the engine off or a low battery | |
@@ -46,7 +46,8 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 | Dashboard: vehicle speed, engine speed, coolant and battery voltage; amber and red warning lamps, alert sound and the active fault list with DTCs and descriptions; a web dashboard for a phone's browser (Server-Sent Events) and a terminal dashboard | |
 | Simulated engine, brake, lighting, battery, door and A/C units, with keys to inject faults | |
 | Communication matrix (ICD) v1.3.0 for six units and the dashboard | |
-| 508 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
+| Car stage, tested against fakes: drive logger reading OBD-II read-only within 20 requests per second, GPS (NMEA), gear estimation, a CSV log per drive with the GPS against speedometer comparison, systemd watchdog; a simulated OBD-II ECU and the car's fault codes from the diagnostic tool | |
+| 571 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
 
 Later phases: full simulation with built-in test and fault injection (`v0.2.0`), then the real car with GPS time and a hardware watchdog (`v1.0.0`). Work is tracked on the project board.
 
@@ -94,16 +95,27 @@ The six simulated units, the vehicle state and the dashboard on `vcan0`, after `
 
 Pressing space turns the brake lights on and off. Pressing `s` silences the brake unit: the central computer no longer knows the pedal state, so it turns the brake lights on until the unit reports again, and the silent brake unit is a Critical fault, so the vehicle state turns Safe until the central computer restarts. In the engine unit, `h` (coolant 120 °C) turns the vehicle state Limited, and pressing it again returns it to Normal after 1 s. Every fault is stored as a DTC in `cvc_dtcs.txt`: `diagnostic_tool read` lists them, and `diagnostic_tool clear` clears them and the faults, which takes the vehicle out of Safe once the cause is gone. The dashboard shows each fault as it is confirmed: the amber lamp for a Warning or Degraded fault, the red lamp and an alert for a Critical one, and the list of active DTCs with their descriptions. A door open above 5 km/h lights the amber lamp; a high battery voltage turns the vehicle Limited, and the A/C compressor stops whenever the vehicle is not in Normal. `diagnostic_tool selftest brakes` runs the brake unit's self-test and prints the result within 1 s. Details: [docs/design/simulation_and_dashboard.md](docs/design/simulation_and_dashboard.md).
 
+The car stage at the desk, with a simulated engine control unit instead of the car ([docs/design/drive_logger.md](docs/design/drive_logger.md)):
+
+```bash
+./build/apps/simulated_obd_ecu         # e: engine on/off, +/-: speed, 1-5: gear
+mkdir -p drives && ./build/apps/drive_logger vcan0 none drives   # a CSV file per drive in drives/
+./build/apps/diagnostic_tool vehicle-dtcs vcan0                  # the fault codes of the (simulated) car
+```
+
 ## Repository layout
 
 ```
-apps/            Executables: central vehicle computer, simulated units, terminal and web dashboards, diagnostic tool, scheduler demo
+apps/            Executables: central vehicle computer, drive logger, simulated units and ECU, terminal and web dashboards,
+                 diagnostic tool, scheduler demo
 docs/            Architecture, ADRs, requirements, design notes, ICD rules, guidelines
 icd/             Communication matrix (DBC)
-include/         Public headers, by area (core, comm, faults, shared_buffer, managers, diagnostics, simulation, dashboard, app)
+include/         Public headers, by area (core, comm, faults, shared_buffer, managers, diagnostics, dashboard,
+                 vehicle, gps, drive_log, platform, simulation, app)
 src/             Implementation, by area
 tests/           Unit tests, fakes and test support
 tools/           Code generator: message codec from the DBC
+deploy/          systemd unit for the drive logger in the car
 .github/         CI workflows and issue templates
 ```
 

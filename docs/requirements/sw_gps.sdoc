@@ -1,0 +1,118 @@
+[DOCUMENT]
+TITLE: Software Requirements - GPS
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the GPS receiver of the drive logger (ADR 0017): it
+reads the receiver's NMEA output from a serial port and gives the position, the speed over ground and
+the time.
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_GPS_001
+STATUS: Approved
+TAGS: gps
+TITLE: NMEA sentences
+STATEMENT: The GPS receiver shall assemble NMEA 0183 sentences from the serial byte stream, from '$' to the end of the line, drop a sentence longer than 96 characters, and count and ignore a sentence whose checksum is wrong.
+RATIONALE: The receiver sends text lines with an XOR checksum; a damaged line must not become a position.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_LOC_001
+
+[REQUIREMENT]
+UID: SW_GPS_002
+STATUS: Approved
+TAGS: gps
+TITLE: Fix
+STATEMENT: The GPS receiver shall take the fix of each RMC sentence, from any talker, with status A: UTC time and date, latitude and longitude in degrees, and speed over ground in km/h; an RMC sentence with status V, or a field that cannot be read, gives no fix.
+RATIONALE: RMC is the recommended minimum that every receiver sends once a second; it has all the drive log needs (SYS_LOC_001, SYS_LOC_002, SYS_TIME_001).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_LOC_001
+- TYPE: Parent
+  VALUE: SYS_LOC_002
+- TYPE: Parent
+  VALUE: SYS_TIME_001
+
+[REQUIREMENT]
+UID: SW_GPS_003
+STATUS: Approved
+TAGS: gps
+TITLE: Published fix
+STATEMENT: The GPS receiver shall publish, every cycle, the latest fix with the time its sentence was read, or no fix when there has been none for 2 s.
+RATIONALE: Two missed RMC sentences means the fix is lost, in a tunnel for example (SYS_TIME_002).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_LOC_001
+- TYPE: Parent
+  VALUE: SYS_TIME_002
+
+[REQUIREMENT]
+UID: SW_GPS_004
+STATUS: Approved
+TAGS: gps
+TITLE: Reading without waiting
+STATEMENT: The GPS receiver shall read at most 512 bytes from the serial port in a cycle without waiting, stop reading a port that has failed, and run without a port, never having a fix.
+RATIONALE: Derived from ADR 0001; 512 bytes per 20 ms is far above 9600 baud. The system must work without GPS (SYS_TIME_002).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_TIME_002
+
+[REQUIREMENT]
+UID: SW_GPS_005
+STATUS: Approved
+TAGS: gps
+TITLE: Timestamps
+STATEMENT: A timestamp shall be the UTC of the published fix plus the monotonic time since its sentence was read, marked synchronised, while there is a fix; otherwise the system clock's UTC, marked not synchronised.
+RATIONALE: SYS_TIME_001 and SYS_TIME_002. Its accuracy is the latency of the RMC sentence after the second it reports, which depends on the receiver; the 1 ms of SYS_TIME_001 needs the receiver's PPS pulse, planned with the hardware (ADR 0017).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_TIME_001
+- TYPE: Parent
+  VALUE: SYS_TIME_002
