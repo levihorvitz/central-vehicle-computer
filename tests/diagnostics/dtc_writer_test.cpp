@@ -30,6 +30,18 @@ SDtcSnapshot oneRecord(std::uint16_t digits) {
     return snapshot;
 }
 
+// Offers until the writer takes the snapshot, as the DTC recorder does in every cycle. offer() only tries
+// the lock, so it is refused while the writer thread holds it, for example while the thread starts.
+bool offerUntilTaken(CDtcWriter& writer, const SDtcSnapshot& snapshot) {
+    for (int i = 0; i < 1000; ++i) {
+        if (writer.offer(snapshot)) {
+            return true;
+        }
+        std::this_thread::sleep_for(1ms);
+    }
+    return false;
+}
+
 class CDtcWriterTest : public ::testing::Test {
 protected:
     void SetUp() override {
@@ -57,7 +69,7 @@ TEST_F(CDtcWriterTest, WritesAnOfferedSnapshot) {
     CDtcWriter writer(file);
     ASSERT_TRUE(writer.start());
 
-    ASSERT_TRUE(writer.offer(oneRecord(0x0217U)));
+    ASSERT_TRUE(offerUntilTaken(writer, oneRecord(0x0217U)));
     for (int i = 0; i < 200 && writer.writes() == 0U; ++i) {
         std::this_thread::sleep_for(5ms);
     }
@@ -76,8 +88,8 @@ TEST_F(CDtcWriterTest, StopWritesTheLastOfferedSnapshot) {
     CDtcWriter writer(file);
     ASSERT_TRUE(writer.start());
 
-    ASSERT_TRUE(writer.offer(oneRecord(0x1001U)));
-    ASSERT_TRUE(writer.offer(oneRecord(0x1002U)));
+    ASSERT_TRUE(offerUntilTaken(writer, oneRecord(0x1001U)));
+    ASSERT_TRUE(offerUntilTaken(writer, oneRecord(0x1002U)));
     writer.stop();
 
     SDtcSnapshot loaded;
@@ -92,7 +104,7 @@ TEST_F(CDtcWriterTest, CountsAFailedWrite) {
     CDtcWriter writer(file);
     ASSERT_TRUE(writer.start());
 
-    ASSERT_TRUE(writer.offer(oneRecord(0x0217U)));
+    ASSERT_TRUE(offerUntilTaken(writer, oneRecord(0x0217U)));
     writer.stop();
 
     EXPECT_EQ(writer.failedWrites(), 1U);
