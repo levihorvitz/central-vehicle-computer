@@ -1,0 +1,42 @@
+name: Coverage
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install gcovr
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcovr
+
+      - name: Set up vcan0
+        run: |
+          if ! sudo modprobe vcan; then
+            sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+          fi
+          ./scripts/setup_vcan.sh
+
+      - name: Build, test and report
+        run: ./scripts/coverage.sh
+
+      - name: Write summary
+        run: |
+          {
+            echo '### Coverage of src/ and include/'
+            echo '```'
+            cat build-coverage/report/summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-html
+          path: build-coverage/report

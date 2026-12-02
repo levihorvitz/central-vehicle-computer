@@ -9,6 +9,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(CVC_WERROR "Treat compiler warnings as errors" OFF)
 set(CVC_SANITIZER "" CACHE STRING "Sanitizers to build with, e.g. address,undefined or thread")
+option(CVC_COVERAGE "Build with gcov instrumentation for a coverage report" OFF)
 
 add_library(cvc_options INTERFACE)
 target_compile_options(cvc_options INTERFACE
@@ -25,6 +26,11 @@ target_compile_options(cvc_options INTERFACE
 if(CVC_SANITIZER)
     target_compile_options(cvc_options INTERFACE -fsanitize=${CVC_SANITIZER} -fno-omit-frame-pointer)
     target_link_options(cvc_options INTERFACE -fsanitize=${CVC_SANITIZER})
+endif()
+
+if(CVC_COVERAGE)
+    target_compile_options(cvc_options INTERFACE --coverage)
+    target_link_options(cvc_options INTERFACE --coverage)
 endif()
 
 find_package(Threads REQUIRED)
