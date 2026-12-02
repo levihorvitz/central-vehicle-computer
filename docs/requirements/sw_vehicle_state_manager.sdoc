@@ -1,0 +1,125 @@
+[DOCUMENT]
+TITLE: Software Requirements - Vehicle State Manager
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the vehicle state manager. It decides the one
+vehicle state from the faults that the unit managers publish (SW_MGR_010), publishes it to the
+shared buffer, and sends it to the units in VEHICLE_STATE. What each unit does in the Limited and
+Safe states is stated later.
+
+The vehicle state manager runs after the reporting managers and before the reacting managers in the
+cycle (ADR 0002).
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_VSM_001
+STATUS: Approved
+TAGS: vehicle_state_manager
+TITLE: Vehicle state from the active faults
+STATEMENT: In each cycle, the vehicle state manager shall decide the vehicle state from the faults published by every unit manager: Safe when a Critical fault is active, otherwise Limited when a Degraded fault is active, otherwise Normal, except during the start-up time (SW_VSM_002).
+RATIONALE: Deciding from the faults active now, in every cycle, enters Limited and Safe in the cycle in which a reporting unit's fault becomes active, and one cycle later for a reacting unit's fault: within the 40 ms of SYS_STATE_002 and SYS_STATE_003. It also leaves Limited only when no Degraded fault is active (SYS_STATE_004) and keeps Safe while a Critical fault is active (SYS_STATE_005); a Critical fault latches (SW_FLT_004), so Safe lasts until a restart. Info and Warning faults do not change the state.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_STATE_001
+- TYPE: Parent
+  VALUE: SYS_STATE_002
+- TYPE: Parent
+  VALUE: SYS_STATE_003
+- TYPE: Parent
+  VALUE: SYS_STATE_004
+- TYPE: Parent
+  VALUE: SYS_STATE_005
+
+[REQUIREMENT]
+UID: SW_VSM_002
+STATUS: Approved
+TAGS: vehicle_state_manager, derived
+TITLE: Start-up
+STATEMENT: Until 1080 ms have passed since the vehicle state manager was initialised, it shall report the state Starting instead of Normal. Limited and Safe shall be reported during that time as well.
+RATIONALE: Derived. A unit has 1 s after start-up for its first message (SW_MGR_005); a unit that is still missing then becomes a fault 60 ms later (SW_FLT_002), seen by the vehicle state manager at most one cycle after that. Until then Normal would claim that every unit is fine before it is known. Starting is the value 0 of VehicleState in the ICD; SYS_STATE_001 names the operating states. A fault that is already active decides the state at once, so SYS_STATE_002 and SYS_STATE_003 hold during start-up too.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_VSM_003
+STATUS: Approved
+TAGS: vehicle_state_manager
+TITLE: Vehicle state published
+STATEMENT: In each cycle, the vehicle state manager shall publish the vehicle state to the shared buffer.
+RATIONALE: The reacting managers adapt to the vehicle state in the same cycle (ADR 0002).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_STATE_001
+
+[REQUIREMENT]
+UID: SW_VSM_004
+STATUS: Approved
+TAGS: vehicle_state_manager
+TITLE: VEHICLE_STATE every cycle
+STATEMENT: The vehicle state manager shall send VEHICLE_STATE with the vehicle state once in every cycle, with E2E protection (SW_E2E_002, SW_E2E_003). When sending fails, it shall add one to a count of failed sends, readable at any time; when the bus component reports the interface lost, it shall also set the interface status to Lost (SW_CANRX_011).
+RATIONALE: The units and the dashboard receive the vehicle state from the ICD message, sent every 20 ms like every message (ADR 0008). A lost message is corrected in the next cycle, so a failed send is not retried.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_STATE_001
+
+[REQUIREMENT]
+UID: SW_VSM_005
+STATUS: Approved
+TAGS: vehicle_state_manager, derived
+TITLE: No allocation while running
+STATEMENT: Running a cycle of the vehicle state manager shall not allocate memory.
+RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005).
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_VSM_006
+STATUS: Approved
+TAGS: vehicle_state_manager, derived
+TITLE: Units
+STATEMENT: Before its first cycle, the vehicle state manager shall accept the published faults of up to 8 units, and report failure without side effects for a further unit or after its first cycle.
+RATIONALE: Derived. A fixed table set before the loop starts allocates nothing while running (ADR 0005). 8 covers the units of SYS_MON_001, with margin.
+VERIFICATION: Test

@@ -273,15 +273,27 @@ TEST_F(CManagerBaseTest, SilentAt70msAfterTheLastAcceptedMessage) {
 }
 
 // SW_MGR_005
-TEST_F(CManagerBaseTest, SilentAt70msAfterInitWhenNothingArrives) {
+TEST_F(CManagerBaseTest, SilentAt1sAfterInitWhenNothingArrives) {
     ASSERT_TRUE(manager_.init());
 
-    clock_.advance(69ms);
+    clock_.advance(999ms);
     runCycle();
     EXPECT_FALSE(manager_.isUnitSilent());
 
     clock_.advance(1ms);
     runCycle();
+    EXPECT_TRUE(manager_.isUnitSilent());
+}
+
+// SW_MGR_005
+TEST_F(CManagerBaseTest, AfterTheFirstMessageSilenceTakes70ms) {
+    ASSERT_TRUE(manager_.init());
+    deliver(nextFrame(1U));
+    runCycle();
+
+    clock_.advance(70ms);
+    runCycle();
+
     EXPECT_TRUE(manager_.isUnitSilent());
 }
 
@@ -320,7 +332,7 @@ TEST_F(CManagerBaseTest, RejectedFramesDoNotKeepTheUnitAlive) {
 // SW_MGR_006
 TEST_F(CManagerBaseTest, AcceptedMessageEndsSilenceInTheSameCycle) {
     ASSERT_TRUE(manager_.init());
-    clock_.advance(100ms);
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
     ASSERT_TRUE(manager_.isUnitSilent());
 
@@ -442,7 +454,7 @@ TEST_F(CManagerBaseTest, PublishesNoSeverityWithoutActiveFaults) {
 TEST_F(CManagerBaseTest, ASilentUnitBecomesASilenceFault60msLater) {
     ASSERT_TRUE(manager_.init());
 
-    clock_.advance(70ms);
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
     ASSERT_TRUE(manager_.isUnitSilent());
     EXPECT_FALSE(faults_.value().silenceFaultActive);
@@ -457,7 +469,7 @@ TEST_F(CManagerBaseTest, ASilentUnitBecomesASilenceFault60msLater) {
 // SW_MGR_009 SW_FLT_004
 TEST_F(CManagerBaseTest, ACriticalFaultStaysActiveAfterTheUnitReportsAgain) {
     ASSERT_TRUE(manager_.init());
-    clock_.advance(70ms);
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
     clock_.advance(60ms);
     runCycle();
@@ -500,7 +512,7 @@ TEST_F(CManagerBaseTest, ANonCriticalFaultClears1sAfterItsCondition) {
 // SW_MGR_007
 TEST_F(CManagerBaseTest, InitAgainMakesEveryFaultInactive) {
     ASSERT_TRUE(manager_.init());
-    clock_.advance(70ms);
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
     clock_.advance(60ms);
     runCycle();

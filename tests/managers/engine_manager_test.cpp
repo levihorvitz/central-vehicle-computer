@@ -164,7 +164,7 @@ TEST_F(CEngineManagerTest, EverythingIsUnknownWhenTheUnitIsSilent) {
 
 // SW_ENG_001
 TEST_F(CEngineManagerTest, StatusIsKnownAgainWhenTheUnitReportsAgain) {
-    clock_.advance(70ms);
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
     ASSERT_TRUE(status_.value().unitSilent);
 
@@ -241,7 +241,7 @@ TEST_F(CEngineManagerTest, DoesNotAllocateWhileRunningACycle) {
 
 // SW_ENG_003
 TEST_F(CEngineManagerTest, ASilentEngineUnitIsACriticalFault) {
-    clock_.advance(70ms);
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
     clock_.advance(60ms);
     runCycle();

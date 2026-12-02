@@ -72,8 +72,9 @@ void CManagerBase::step() noexcept {
         handleFrame(received);
     }
 
-    const core::TTimePoint reference = hasAcceptedMessage_ ? lastAcceptedTime_ : initTime_;
-    unitSilent_ = clock_.now() - reference >= app::kUnitSilenceTime;
+    // A unit that has not reported since init() has the start-up time for its first message (SW_MGR_005).
+    unitSilent_ = hasAcceptedMessage_ ? clock_.now() - lastAcceptedTime_ >= app::kUnitSilenceTime
+                                      : clock_.now() - initTime_ >= app::kUnitStartupTime;
 
     onCycle();
     updateFaults();

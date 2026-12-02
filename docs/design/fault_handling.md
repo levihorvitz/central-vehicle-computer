@@ -2,7 +2,7 @@
 
 Requirements: `docs/requirements/sw_fault_handling.sdoc`, and `SW_MGR_009`, `SW_MGR_010` in `docs/requirements/sw_manager_base.sdoc`. Architecture: [ADR 0002](../adr/0002-template-method-managers.md), [ADR 0010](../adr/0010-fault-timing.md).
 
-Every manager has a fault table. The manager base checks each fault once per cycle and publishes the unit's active faults to the shared buffer, where the vehicle state manager (#27) will read them. Storing faults as DTCs and BIT come later.
+Every manager has a fault table. The manager base checks each fault once per cycle and publishes the unit's active faults to the shared buffer, where the [vehicle state manager](vehicle_state_manager.md) reads them. Storing faults as DTCs and BIT come later.
 
 ## Files
 
@@ -67,7 +67,7 @@ A condition that depends on a message is checked only while the unit is reportin
 
 ## Timing
 
-A unit that stops sending is silent 70 to 91 ms after its last message (`SW_MGR_005`), and its silence fault is active 60 to 80 ms later. Any other fault is active 60 to 80 ms after its condition first appears at a check. The vehicle state manager will run after the reporting managers (engine, brakes) and before the reacting ones (lighting) (ADR 0002): it sees a fault of a reporting unit in the cycle the fault becomes active, and a fault of the lighting unit one cycle later.
+A unit that stops sending is silent 70 to 91 ms after its last message (`SW_MGR_005`), and its silence fault is active 60 to 80 ms later. A unit that never reports is silent 1 s after `init()`, so units may start a little after the central computer. Any other fault is active 60 to 80 ms after its condition first appears at a check. The vehicle state manager runs after the reporting managers (engine, brakes) and before the reacting ones (lighting) (ADR 0002): it sees a fault of a reporting unit in the cycle the fault becomes active, and a fault of the lighting unit one cycle later.
 
 ## Requirement coverage
 

@@ -63,6 +63,7 @@ add_executable(manager_tests
     managers/engine_manager_test.cpp
     managers/lighting_manager_test.cpp
     managers/manager_base_test.cpp
+    managers/vehicle_state_manager_test.cpp
     support/allocation_counter.cpp
 )
 target_include_directories(manager_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

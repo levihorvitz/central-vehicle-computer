@@ -31,7 +31,7 @@ It publishes the engine unit's status and has the engine's faults ([fault handli
 - `isFaultConditionPresent()` reads the status published in this cycle: `kEngineFaultReported` when `state` is `kFault` (`SW_ENG_004`), `kCoolantTempHigh` when `coolantTempDegC` is above `kCoolantTempHighDegC`, 110 °C (`SW_ENG_005`). Unknown values are never a condition; the silence fault, Critical (`SW_ENG_003`), covers a silent unit.
 - `onInit()` forgets the last message.
 
-No other manager reads the engine status or faults yet; the Vehicle State Manager (#27) and the fault handling will. `main` runs the engine manager first among the managers, as the first reporting manager (ADR 0002).
+No other manager reads the engine status yet; the vehicle state manager reads its faults. `main` runs the engine manager first among the managers, as the first reporting manager (ADR 0002).
 
 ## Memory and threads
 

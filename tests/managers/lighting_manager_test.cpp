@@ -250,7 +250,7 @@ TEST_F(CLightingManagerTest, DoesNotAllocateWhileRunningACycle) {
 
 // SW_LGT_006
 TEST_F(CLightingManagerTest, ASilentLightingUnitIsADegradedFault) {
-    clock_.advance(70ms);
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
     clock_.advance(60ms);
     runCycle();
@@ -261,7 +261,7 @@ TEST_F(CLightingManagerTest, ASilentLightingUnitIsADegradedFault) {
 
 // SW_LGT_006
 TEST_F(CLightingManagerTest, TheSilenceFaultClearsAfterTheUnitReportsAgainFor1s) {
-    clock_.advance(70ms);
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
     clock_.advance(60ms);
     runCycle();

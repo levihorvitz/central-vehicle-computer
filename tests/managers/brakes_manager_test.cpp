@@ -124,7 +124,7 @@ TEST_F(CBrakesManagerTest, PedalIsUnknownWhenTheUnitIsSilent) {
 
 // SW_BRK_001
 TEST_F(CBrakesManagerTest, PedalIsKnownAgainWhenTheUnitReportsAgain) {
-    clock_.advance(70ms);
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
     ASSERT_TRUE(status_.value().unitSilent);
 
@@ -171,7 +171,7 @@ TEST_F(CBrakesManagerTest, DoesNotAllocateWhileRunningACycle) {
 
 // SW_BRK_003
 TEST_F(CBrakesManagerTest, ASilentBrakeUnitIsACriticalFault) {
-    clock_.advance(70ms);
+    clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
     clock_.advance(60ms);
     runCycle();

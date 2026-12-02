@@ -71,6 +71,7 @@ add_library(cvc_managers
     src/managers/engine_manager.cpp
     src/managers/lighting_manager.cpp
     src/managers/manager_base.cpp
+    src/managers/vehicle_state_manager.cpp
 )
 target_include_directories(cvc_managers PUBLIC include)
 target_link_libraries(cvc_managers PUBLIC cvc_comm cvc_core cvc_faults cvc_shared_buffer)
