@@ -61,6 +61,7 @@ add_executable(manager_tests
     fakes/fake_can_bus.cpp
     managers/brakes_manager_test.cpp
     managers/engine_manager_test.cpp
+    managers/health_monitor_test.cpp
     managers/lighting_manager_test.cpp
     managers/manager_base_test.cpp
     managers/vehicle_state_manager_test.cpp

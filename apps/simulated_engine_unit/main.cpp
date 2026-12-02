@@ -1,6 +1,7 @@
 // The engine unit of the simulated car, as a separate process on the CAN bus.
 // Keys: e starts or stops the engine, + and - change the engine speed, h makes the coolant hot or normal,
-// f reports an engine fault or clears it, s stops or resumes sending, q quits.
+// f reports an engine fault or clears it, b makes the power-on self-test fail or pass, s stops or resumes sending,
+// q quits.
 
 #include <algorithm>
 #include <csignal>
@@ -78,9 +79,10 @@ public:
     }
 
     void printState() const {
-        std::printf("\rEngine: %-7s  %4.0f rpm  coolant %3.0f degC  Sending ENGINE_STATUS: %-3s ",
+        std::printf("\rEngine: %-7s  %4.0f rpm  coolant %3.0f degC  BIT: %-4s  Sending ENGINE_STATUS: %-3s ",
                     stateText(unit_.engineState()), static_cast<double>(unit_.engineSpeedRpm()),
-                    static_cast<double>(unit_.coolantTempDegC()), unit_.isSending() ? "yes" : "NO");
+                    static_cast<double>(unit_.coolantTempDegC()), unit_.isPowerOnBitFailing() ? "FAIL" : "ok",
+                    unit_.isSending() ? "yes" : "NO");
         std::fflush(stdout);
     }
 
@@ -112,6 +114,9 @@ private:
                 }
                 unit_.setEngineState(unit_.engineState() == EEngineState::kFault ? EEngineState::kRunning
                                                                                  : EEngineState::kFault);
+                return true;
+            case 'b':
+                unit_.setPowerOnBitFailing(!unit_.isPowerOnBitFailing());
                 return true;
             case 's':
                 unit_.setSending(!unit_.isSending());
@@ -158,7 +163,7 @@ int main(int argc, char** argv) {
     std::signal(SIGTERM, onStopSignal);
     std::printf(
         "Simulated engine unit on %.*s. e: start/stop, +/-: speed, h: hot/normal coolant, f: fault, "
-        "s: stop/resume sending, q: quit.\n",
+        "b: fail/pass self-test, s: stop/resume sending, q: quit.\n",
         static_cast<int>(interfaceName.size()), interfaceName.data());
     keyboard.printState();
 

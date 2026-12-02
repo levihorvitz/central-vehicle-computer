@@ -9,6 +9,7 @@
 #include "comm/e2e_receiver.hpp"
 #include "core/clock.hpp"
 #include "core/task.hpp"
+#include "faults/bit_status.hpp"
 #include "faults/fault_debouncer.hpp"
 #include "faults/fault_severity.hpp"
 #include "shared_buffer/status_entry.hpp"
@@ -48,6 +49,7 @@ public:
     bool init() noexcept;
 
     // [SW_MGR_001] [SW_MGR_003] [SW_MGR_004] [SW_MGR_005] [SW_MGR_006] [SW_MGR_008] [SW_MGR_009] [SW_MGR_010]
+    // [SW_MGR_011]
     void step() noexcept final;
 
     // [SW_MGR_005] [SW_MGR_006]
@@ -71,6 +73,10 @@ protected:
     core::IClock& clock() const noexcept {
         return clock_;
     }
+
+    // Passes the power-on BIT result carried by an accepted status message; call from onMessage().
+    // [SW_MGR_011]
+    void reportPowerOnBit(faults::EBitStatus status) noexcept;
 
 private:
     CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
@@ -106,6 +112,9 @@ private:
     std::array<faults::EFaultSeverity, kMaxUnitFaults> unitFaultSeverities_{};
     const std::size_t unitFaultCount_;
     faults::CFaultDebouncer silenceFault_;
+    faults::CFaultDebouncer powerOnBitFault_;
+    faults::EBitStatus powerOnBit_ = faults::EBitStatus::kRunning;
+    bool powerOnBitPassed_ = false;
     std::array<faults::CFaultDebouncer, kMaxUnitFaults> unitFaults_{};
 
     bool registered_ = false;

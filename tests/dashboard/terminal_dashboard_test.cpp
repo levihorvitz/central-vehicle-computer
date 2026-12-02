@@ -28,6 +28,7 @@ SReceivedFrame brakeStatus(bool pressed, TTimePoint at) {
     SBrakeStatus message;
     message.brakePedalPressed = pressed;
     message.brakePressureBar = pressed ? 40.0F : 0.0F;
+    message.brakeBitStatus = cvc::comm::EBrakeBitStatus::kPassed;
     SReceivedFrame received;
     received.frame.id = SBrakeStatus::kId;
     received.frame.dlc = 8U;
@@ -41,6 +42,7 @@ SReceivedFrame engineStatus(cvc::comm::EEngineState state, float speedRpm, TTime
     message.engineState = state;
     message.engineSpeedRpm = speedRpm;
     message.coolantTempDegC = 90.0F;
+    message.engineBitStatus = cvc::comm::EEngineBitStatus::kPassed;
     SReceivedFrame received;
     received.frame.id = SEngineStatus::kId;
     received.frame.dlc = 8U;

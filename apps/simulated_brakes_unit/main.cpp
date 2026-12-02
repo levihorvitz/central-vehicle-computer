@@ -1,5 +1,6 @@
 // The brake unit of the simulated car, as a separate process on the CAN bus.
-// Keys: space presses or releases the brake pedal, s stops or resumes sending, q quits.
+// Keys: space presses or releases the brake pedal, b makes the power-on self-test fail or pass, s stops or resumes
+// sending, q quits.
 
 #include <csignal>
 #include <cstdio>
@@ -50,6 +51,9 @@ public:
             if (key == ' ') {
                 unit_.setPedalPressed(!unit_.pedalPressed());
                 changed = true;
+            } else if (key == 'b') {
+                unit_.setPowerOnBitFailing(!unit_.isPowerOnBitFailing());
+                changed = true;
             } else if (key == 's') {
                 unit_.setSending(!unit_.isSending());
                 changed = true;
@@ -63,7 +67,8 @@ public:
     }
 
     void printState() const {
-        std::printf("\rBrake pedal: %-8s  Sending BRAKE_STATUS: %-3s ", unit_.pedalPressed() ? "PRESSED" : "released",
+        std::printf("\rBrake pedal: %-8s  BIT: %-4s  Sending BRAKE_STATUS: %-3s ",
+                    unit_.pedalPressed() ? "PRESSED" : "released", unit_.isPowerOnBitFailing() ? "FAIL" : "ok",
                     unit_.isSending() ? "yes" : "NO");
         std::fflush(stdout);
     }
@@ -101,8 +106,10 @@ int main(int argc, char** argv) {
     gScheduler = &scheduler;
     std::signal(SIGINT, onStopSignal);
     std::signal(SIGTERM, onStopSignal);
-    std::printf("Simulated brake unit on %.*s. Space: press/release the pedal, s: stop/resume sending, q: quit.\n",
-                static_cast<int>(interfaceName.size()), interfaceName.data());
+    std::printf(
+        "Simulated brake unit on %.*s. Space: press/release the pedal, b: fail/pass self-test, s: stop/resume sending, "
+        "q: quit.\n",
+        static_cast<int>(interfaceName.size()), interfaceName.data());
     keyboard.printState();
 
     scheduler.run();

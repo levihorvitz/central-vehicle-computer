@@ -1,5 +1,6 @@
 #include <chrono>
 #include <cstddef>
+#include <optional>
 
 #include <gtest/gtest.h>
 
@@ -39,11 +40,14 @@ protected:
     void SetUp() override { ASSERT_TRUE(manager_.init()); }
 
     // Puts a BRAKE_STATUS frame, as the brake unit sends it, in the receive queue.
-    void deliverBrakeStatus(bool pedalPressed, bool absFault = false) {
+    void deliverBrakeStatus(bool pedalPressed, bool absFault = false,
+                            cvc::comm::EBrakeBitStatus bitStatus = cvc::comm::EBrakeBitStatus::kPassed,
+                            std::optional<float> pressureBar = std::nullopt) {
         SBrakeStatus message;
         message.brakePedalPressed = pedalPressed;
         message.absFault = absFault;
-        message.brakePressureBar = pedalPressed ? 40.0F : 0.0F;
+        message.brakeBitStatus = bitStatus;
+        message.brakePressureBar = pressureBar.value_or(pedalPressed ? 40.0F : 0.0F);
         SReceivedFrame received;
         received.frame.id = SBrakeStatus::kId;
         received.frame.dlc = 8U;
@@ -192,4 +196,58 @@ TEST_F(CBrakesManagerTest, AnAbsFaultIsADegradedFault) {
 
     EXPECT_EQ(faults_.value().activeFaults, 1U << CBrakesManager::kAbsFault);
     EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+}
+
+// SW_BRK_005
+TEST_F(CBrakesManagerTest, AFailedPowerOnBitIsACriticalFault) {
+    for (int cycle = 0; cycle < 4; ++cycle) {  // 0, 20, 40 and 60 ms.
+        if (cycle > 0) {
+            clock_.advance(20ms);
+        }
+        deliverBrakeStatus(false, false, cvc::comm::EBrakeBitStatus::kFailed);
+        runCycle();
+    }
+
+    EXPECT_TRUE(faults_.value().powerOnBitFaultActive);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+}
+
+// SW_BRK_006
+TEST_F(CBrakesManagerTest, PressureWithThePedalReleasedIsAWarning) {
+    for (int cycle = 0; cycle < 4; ++cycle) {
+        if (cycle > 0) {
+            clock_.advance(20ms);
+        }
+        deliverBrakeStatus(false, false, cvc::comm::EBrakeBitStatus::kPassed, 6.0F);
+        runCycle();
+    }
+
+    EXPECT_EQ(faults_.value().activeFaults, 1U << CBrakesManager::kImplausiblePressure);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+}
+
+// SW_BRK_006
+TEST_F(CBrakesManagerTest, NoPressureWithThePedalPressedIsAWarning) {
+    for (int cycle = 0; cycle < 4; ++cycle) {
+        if (cycle > 0) {
+            clock_.advance(20ms);
+        }
+        deliverBrakeStatus(true, false, cvc::comm::EBrakeBitStatus::kPassed, 0.5F);
+        runCycle();
+    }
+
+    EXPECT_EQ(faults_.value().activeFaults, 1U << CBrakesManager::kImplausiblePressure);
+}
+
+// SW_BRK_006
+TEST_F(CBrakesManagerTest, PressureWithinTheLimitsIsNotAFault) {
+    for (int cycle = 0; cycle < 4; ++cycle) {
+        if (cycle > 0) {
+            clock_.advance(20ms);
+        }
+        deliverBrakeStatus(false, false, cvc::comm::EBrakeBitStatus::kPassed, 5.0F);
+        runCycle();
+    }
+
+    EXPECT_EQ(faults_.value().activeFaults, 0U);
 }

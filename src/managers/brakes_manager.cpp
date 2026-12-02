@@ -2,6 +2,8 @@
 
 #include <cstddef>
 
+#include "managers/bit_status_from_message.hpp"
+
 namespace cvc::managers {
 
 using shared_buffer::EBrakePedal;
@@ -22,6 +24,7 @@ bool CBrakesManager::onInit() noexcept {
 void CBrakesManager::onMessage(const comm::TPayload& payload) noexcept {
     comm::decode(payload, latest_);
     hasMessage_ = true;
+    reportPowerOnBit(toBitStatus(latest_.brakeBitStatus));
 }
 
 void CBrakesManager::onCycle() noexcept {
@@ -41,6 +44,14 @@ bool CBrakesManager::isFaultConditionPresent(std::size_t fault) const noexcept {
     switch (fault) {
         case kAbsFault:
             return reporting && latest_.absFault;
+        case kImplausiblePressure: {
+            if (!reporting || !latest_.brakePressureBar.has_value()) {
+                return false;
+            }
+            const float pressureBar = *latest_.brakePressureBar;
+            return latest_.brakePedalPressed ? pressureBar < kPressedMinPressureBar
+                                             : pressureBar > kReleasedMaxPressureBar;
+        }
         default:
             return false;
     }

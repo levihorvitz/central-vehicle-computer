@@ -41,6 +41,7 @@ namespace {
 
 SUnitFaults faultsWith(std::optional<EFaultSeverity> highest) {
     SUnitFaults faults;
+    faults.powerOnBitPassed = true;
     faults.activeFaults = highest.has_value() ? 1U : 0U;
     faults.highestSeverity = highest;
     return faults;
@@ -236,4 +237,14 @@ TEST_F(CVehicleStateManagerTest, DoesNotAllocateWhileRunningACycle) {
 
     EXPECT_EQ(after - before, 0U);
     EXPECT_EQ(state_.value(), EVehicleState::kLimited);
+}
+
+// SW_VSM_002
+TEST_F(CVehicleStateManagerTest, LeavesStartingWhenEveryUnitPassedItsPowerOnBit) {
+    engine_.publish(faultsWith(std::nullopt));
+    EXPECT_EQ(runCycle(), EVehicleState::kStarting);  // The brakes have not passed yet.
+
+    brakes_.publish(faultsWith(std::nullopt));
+
+    EXPECT_EQ(runCycle(), EVehicleState::kNormal);
 }

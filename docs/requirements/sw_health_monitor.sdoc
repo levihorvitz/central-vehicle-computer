@@ -1,0 +1,121 @@
+[DOCUMENT]
+TITLE: Software Requirements - Health Monitor
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the software requirements of the health monitor: the continuous built-in test of
+the central computer itself. It turns the computer's own health counters into faults, checks them with
+the fault handling (sw_fault_handling.sdoc) and publishes them like the faults of a unit, so that the
+vehicle state manager treats them the same way.
+
+A window is a period of 1 s, measured with the system clock; the first one starts at initialisation,
+and each one starts when the previous one ends.
+
+Each requirement links to the system requirements it serves with a Parent relation.
+Requirements tagged "derived" have no system-level parent: they come from design decisions
+rather than from a system requirement, and their rationale explains why they exist.
+<<<
+
+[REQUIREMENT]
+UID: SW_HLT_001
+STATUS: Approved
+TAGS: health_monitor
+TITLE: CAN interface lost
+STATEMENT: The health monitor shall have a fault of severity Critical whose condition is that the interface status is Lost (SW_CANRX_009).
+RATIONALE: Without the bus interface the central computer hears no unit and cannot command the brake lights. Every unit also falls silent, but this fault names the cause.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_002
+
+[REQUIREMENT]
+UID: SW_HLT_002
+STATUS: Approved
+TAGS: health_monitor
+TITLE: Repeated overruns
+STATEMENT: The health monitor shall have a fault of severity Degraded whose condition is that 5 or more cycles overran (SW_SCHED_005) in the last completed window. The condition shall hold until the next window ends.
+RATIONALE: A single overrun delays one cycle and is recovered (SW_SCHED_006), but repeated overruns endanger the 40 ms reactions (SYS_LIGHT_001, SYS_STATE_003). Design value: 5 overruns in 50 cycles is 10% of the cycles. Holding the condition for a whole window lets the fault be confirmed (SW_FLT_002) and cleared 1 s after a window without overruns (SW_FLT_003).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_LIGHT_001
+- TYPE: Parent
+  VALUE: SYS_STATE_003
+
+[REQUIREMENT]
+UID: SW_HLT_003
+STATUS: Approved
+TAGS: health_monitor
+TITLE: Received frames lost
+STATEMENT: The health monitor shall have a fault of severity Warning whose condition is that the bus component (SW_CAN_013) or the receive thread (SW_CANRX_004) lost one or more received frames in the last completed window. The condition shall hold until the next window ends.
+RATIONALE: Lost frames make the E2E check report lost messages, and are a sign of load the system was not designed for (SW_CANRX_003). The units are still monitored, so it is a Warning.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_MON_003
+
+[REQUIREMENT]
+UID: SW_HLT_004
+STATUS: Approved
+TAGS: health_monitor
+TITLE: Health faults published
+STATEMENT: In each cycle, the health monitor shall publish to the shared buffer which of its faults are active and the highest severity among them, or that none is active, in the same form as a unit manager (SW_MGR_010), with the power-on BIT reported as passed.
+RATIONALE: The vehicle state manager decides the vehicle state from these faults as it does from the faults of a unit (SW_VSM_001). The central computer has no power-on BIT of its own yet, so it never holds the vehicle in Starting.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_STATE_002
+- TYPE: Parent
+  VALUE: SYS_STATE_003
+
+[REQUIREMENT]
+UID: SW_HLT_005
+STATUS: Approved
+TAGS: health_monitor, derived
+TITLE: No allocation while running
+STATEMENT: Running a cycle of the health monitor shall not allocate memory.
+RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005).
+VERIFICATION: Test

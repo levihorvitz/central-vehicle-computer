@@ -1,0 +1,135 @@
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+
+#include <gtest/gtest.h>
+
+#include "fakes/fake_clock.hpp"
+#include "faults/fault_severity.hpp"
+#include "managers/health_counters.hpp"
+#include "managers/health_monitor.hpp"
+#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/unit_faults.hpp"
+#include "support/allocation_counter.hpp"
+
+using namespace std::chrono_literals;
+using cvc::faults::EFaultSeverity;
+using cvc::managers::CHealthMonitor;
+using cvc::managers::IHealthCounters;
+using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::SUnitFaults;
+using cvc::test::allocationCount;
+using cvc::test::CFakeClock;
+
+namespace {
+
+class CFakeHealthCounters final : public IHealthCounters {
+public:
+    std::uint64_t overrunCount = 0U;
+    std::uint64_t lossCount = 0U;
+    bool lost = false;
+
+    std::uint64_t overruns() const noexcept override { return overrunCount; }
+    std::uint64_t receiveLosses() const noexcept override { return lossCount; }
+    bool interfaceLost() const noexcept override { return lost; }
+};
+
+class CHealthMonitorTest : public ::testing::Test {
+protected:
+    void SetUp() override { ASSERT_TRUE(monitor_.init()); }
+
+    // Runs one cycle every 20 ms for the given time, the first one now.
+    void runFor(std::chrono::milliseconds duration) {
+        for (std::chrono::milliseconds elapsed{0}; elapsed <= duration; elapsed += 20ms) {
+            monitor_.step();
+            clock_.advance(20ms);
+        }
+    }
+
+    CFakeClock clock_;
+    CFakeHealthCounters counters_;
+    CStatusEntry<SUnitFaults> faults_;
+    CHealthMonitor monitor_{clock_, counters_, faults_};
+};
+
+}  // namespace
+
+// SW_HLT_004
+TEST_F(CHealthMonitorTest, PublishesNoFaultWhenHealthy) {
+    runFor(2s);
+
+    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_FALSE(faults_.value().highestSeverity.has_value());
+    EXPECT_TRUE(faults_.value().powerOnBitPassed);
+}
+
+// SW_HLT_001
+TEST_F(CHealthMonitorTest, ALostInterfaceIsACriticalFault) {
+    counters_.lost = true;
+
+    runFor(60ms);
+
+    EXPECT_EQ(faults_.value().activeFaults, 1U << CHealthMonitor::kInterfaceLost);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+}
+
+// SW_HLT_002
+TEST_F(CHealthMonitorTest, FiveOverrunsInASecondAreADegradedFault) {
+    counters_.overrunCount = 5U;
+
+    runFor(1100ms);  // The window ends at 1 s; the fault is confirmed 60 ms later.
+
+    EXPECT_EQ(faults_.value().activeFaults, 1U << CHealthMonitor::kOverruns);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+}
+
+// SW_HLT_002
+TEST_F(CHealthMonitorTest, FourOverrunsInASecondAreNotAFault) {
+    counters_.overrunCount = 4U;
+
+    runFor(1100ms);
+
+    EXPECT_EQ(faults_.value().activeFaults, 0U);
+}
+
+// SW_HLT_002
+TEST_F(CHealthMonitorTest, OverrunsBeforeInitDoNotCount) {
+    counters_.overrunCount = 10U;
+    ASSERT_TRUE(monitor_.init());
+
+    runFor(1100ms);
+
+    EXPECT_EQ(faults_.value().activeFaults, 0U);
+}
+
+// SW_HLT_002
+TEST_F(CHealthMonitorTest, TheOverrunFaultClearsAfterAQuietSecond) {
+    counters_.overrunCount = 5U;
+    runFor(1100ms);
+    ASSERT_NE(faults_.value().activeFaults, 0U);
+
+    runFor(2s);  // The next window has no overruns; the fault clears 1 s after that.
+
+    EXPECT_EQ(faults_.value().activeFaults, 0U);
+}
+
+// SW_HLT_003
+TEST_F(CHealthMonitorTest, ALostReceivedFrameIsAWarning) {
+    counters_.lossCount = 1U;
+
+    runFor(1100ms);
+
+    EXPECT_EQ(faults_.value().activeFaults, 1U << CHealthMonitor::kReceiveLosses);
+    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+}
+
+// SW_HLT_005
+TEST_F(CHealthMonitorTest, DoesNotAllocateWhileRunningACycle) {
+    counters_.lost = true;
+
+    const std::size_t before = allocationCount();
+    runFor(1100ms);
+    const std::size_t after = allocationCount();
+
+    EXPECT_EQ(after - before, 0U);
+}

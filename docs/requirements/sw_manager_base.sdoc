@@ -45,8 +45,8 @@ is the same for all of them and runs as a fixed sequence of steps in each cycle 
 manager handles the status message of one vehicle unit, which it takes from the receive dispatcher.
 
 This version covers receiving the unit's status message, its E2E check, the detection of a silent
-unit, and the faults of the unit: the base checks them with the fault handling (sw_fault_handling.sdoc)
-and publishes them. BIT is stated later.
+unit, the unit's power-on BIT result, and the faults of the unit: the base checks them with the fault
+handling (sw_fault_handling.sdoc) and publishes them.
 "Accepted message" means a message whose E2E check reports it correct, or correct with lost messages
 before it (SW_E2E_007).
 
@@ -135,7 +135,7 @@ UID: SW_MGR_007
 STATUS: Approved
 TAGS: manager_base, derived
 TITLE: Initialising again
-STATEMENT: Initialising a manager again shall bring the manager base back to its initial state: counts at zero, no accepted message, the E2E check restarted, frames waiting from before discarded, and every fault inactive.
+STATEMENT: Initialising a manager again shall bring the manager base back to its initial state: counts at zero, no accepted message, the E2E check restarted, frames waiting from before discarded, every fault inactive, and the power-on BIT not passed.
 RATIONALE: Derived from the initialisation decision: init() brings a stopped manager back to its initial state without destroying it (ADR 0009, ADR 0005).
 VERIFICATION: Test
 
@@ -169,7 +169,7 @@ UID: SW_MGR_010
 STATUS: Approved
 TAGS: manager_base
 TITLE: Unit faults published
-STATEMENT: In each cycle, after checking the faults, the manager base shall publish to the shared buffer which of its manager's faults are active, and the highest severity among them, or that none is active.
+STATEMENT: In each cycle, after checking the faults, the manager base shall publish to the shared buffer which of its manager's faults are active, the highest severity among them, or that none is active, and whether its unit has passed its power-on BIT (SW_MGR_011).
 RATIONALE: The vehicle state manager decides the vehicle state from the severity of the active faults (SYS_STATE_002 to SYS_STATE_005). Publishing every cycle keeps the published faults current.
 VERIFICATION: Test
 RELATIONS:
@@ -181,3 +181,17 @@ RELATIONS:
   VALUE: SYS_STATE_004
 - TYPE: Parent
   VALUE: SYS_STATE_005
+
+[REQUIREMENT]
+UID: SW_MGR_011
+STATUS: Approved
+TAGS: manager_base
+TITLE: Power-on BIT
+STATEMENT: The manager base shall keep the power-on BIT result that its manager passes on from each accepted status message (Running, Passed or Failed), and shall have a fault, with the severity of the unit-silent fault, whose condition is that the unit is not silent and either its last result is Failed, or it has not reported Passed since initialisation and at least 1 s has passed since initialisation.
+RATIONALE: Every unit must pass its power-on self-test before normal operation (SYS_BOOT_001); the unit reports the result in its status message (ADR 0012). 1 s is the start-up time a unit has for its first message (SW_MGR_005), so a unit that starts late is not a fault for a slow self-test. A failed self-test leaves the unit as unusable as a silent one, so the fault has the same severity. While the unit is silent, the silence fault stands for it.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_BOOT_001
+- TYPE: Parent
+  VALUE: SYS_FAULT_001

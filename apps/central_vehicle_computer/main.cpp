@@ -20,7 +20,9 @@
 #include "faults/fault_severity.hpp"
 #include "managers/brakes_manager.hpp"
 #include "managers/engine_manager.hpp"
+#include "managers/health_monitor.hpp"
 #include "managers/lighting_manager.hpp"
+#include "managers/system_health_counters.hpp"
 #include "managers/vehicle_state_manager.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
 #include "shared_buffer/engine_unit_status.hpp"
@@ -42,7 +44,9 @@ using cvc::core::CCyclicScheduler;
 using cvc::core::CSystemClock;
 using cvc::managers::CBrakesManager;
 using cvc::managers::CEngineManager;
+using cvc::managers::CHealthMonitor;
 using cvc::managers::CLightingManager;
+using cvc::managers::CSystemHealthCounters;
 using cvc::managers::CVehicleStateManager;
 using cvc::shared_buffer::CStatusEntry;
 using cvc::shared_buffer::EVehicleState;
@@ -100,8 +104,10 @@ const char* vehicleStateText(EVehicleState state) {
 }
 
 void printFaults(const char* unit, const SUnitFaults& faults) {
-    std::printf("%s faults: highest %s, silence fault %s, unit fault bits 0x%02x\n", unit, severityText(faults),
-                faults.silenceFaultActive ? "active" : "inactive", static_cast<unsigned int>(faults.activeFaults));
+    std::printf("%s: power-on BIT %s; faults: highest %s, silence %s, power-on BIT %s, fault bits 0x%02x\n", unit,
+                faults.powerOnBitPassed ? "passed" : "not passed", severityText(faults),
+                faults.silenceFaultActive ? "active" : "inactive", faults.powerOnBitFaultActive ? "active" : "inactive",
+                static_cast<unsigned int>(faults.activeFaults));
 }
 
 // Large objects with static storage, so they do not depend on the stack size.
@@ -129,8 +135,15 @@ int main(int argc, char** argv) {
     CStatusEntry<EVehicleState> vehicleState;
     CVehicleStateManager vehicle(clock, vehicleState, bus, interfaceStatus);
     CCyclicScheduler scheduler(clock, cvc::app::kCyclePeriod);
+    const CSystemHealthCounters healthCounters(scheduler, bus, rxThread, interfaceStatus);
+    CStatusEntry<SUnitFaults> healthFaults;
+    CHealthMonitor health(clock, healthCounters, healthFaults);
 
     // 2. Initialise every manager in execution order; each registers its identifier with the dispatcher.
+    if (!health.init()) {
+        std::fprintf(stderr, "health monitor failed to initialise\n");
+        return EXIT_FAILURE;
+    }
     if (!engine.init()) {
         std::fprintf(stderr, "engine manager failed to initialise\n");
         return EXIT_FAILURE;
@@ -139,8 +152,8 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "brakes manager failed to initialise\n");
         return EXIT_FAILURE;
     }
-    if (!vehicle.addUnit(engineFaults) || !vehicle.addUnit(brakeFaults) || !vehicle.addUnit(lightingFaults) ||
-        !vehicle.init()) {
+    if (!vehicle.addUnit(healthFaults) || !vehicle.addUnit(engineFaults) || !vehicle.addUnit(brakeFaults) ||
+        !vehicle.addUnit(lightingFaults) || !vehicle.init()) {
         std::fprintf(stderr, "vehicle state manager failed to initialise\n");
         return EXIT_FAILURE;
     }
@@ -149,10 +162,10 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    // 3. The dispatcher runs first in every cycle (SW_CANRX_014); then the reporting managers, the vehicle state
-    //    manager and the reacting managers (ADR 0002).
-    if (!scheduler.registerTask(dispatcher) || !scheduler.registerTask(engine) || !scheduler.registerTask(brakes) ||
-        !scheduler.registerTask(vehicle) || !scheduler.registerTask(lighting)) {
+    // 3. The dispatcher runs first in every cycle (SW_CANRX_014); then the health monitor and the reporting
+    //    managers, the vehicle state manager and the reacting managers (ADR 0002).
+    if (!scheduler.registerTask(dispatcher) || !scheduler.registerTask(health) || !scheduler.registerTask(engine) ||
+        !scheduler.registerTask(brakes) || !scheduler.registerTask(vehicle) || !scheduler.registerTask(lighting)) {
         std::fprintf(stderr, "failed to register the tasks\n");
         return EXIT_FAILURE;
     }
@@ -200,6 +213,7 @@ int main(int argc, char** argv) {
                 lighting.isUnitSilent() ? ", silent" : "", toUll(lighting.failedSends()));
     std::printf("Vehicle state: %s; %llu failed VEHICLE_STATE sends\n", vehicleStateText(vehicleState.value()),
                 toUll(vehicle.failedSends()));
+    printFaults("Central computer", healthFaults.value());
     printFaults("Engine", engineFaults.value());
     printFaults("Brakes", brakeFaults.value());
     printFaults("Lighting", lightingFaults.value());

@@ -2,7 +2,18 @@
 
 Requirements: `docs/requirements/sw_fault_handling.sdoc`, and `SW_MGR_009`, `SW_MGR_010` in `docs/requirements/sw_manager_base.sdoc`. Architecture: [ADR 0002](../adr/0002-template-method-managers.md), [ADR 0010](../adr/0010-fault-timing.md).
 
-Every manager has a fault table. The manager base checks each fault once per cycle and publishes the unit's active faults to the shared buffer, where the [vehicle state manager](vehicle_state_manager.md) reads them. Storing faults as DTCs and BIT come later.
+Every manager has a fault table. The manager base checks each fault once per cycle and publishes the unit's active faults to the shared buffer, where the [vehicle state manager](vehicle_state_manager.md) reads them. Storing faults as DTCs comes later.
+
+## Built-in test
+
+| Kind | What runs it | Faults |
+| --- | --- | --- |
+| Power-on BIT (`SYS_BOOT_001`) | Each unit tests itself when it starts and reports Running, Passed or Failed in its status message (ADR 0012); the manager base turns the result into a fault (`SW_MGR_011`) | power-on BIT failed, or not passed within 1 s |
+| Continuous BIT of the units | Every cycle: E2E and silence in the manager base, the unit's own fault flags, plausibility between signals, and actuator feedback | silence, reported faults, implausible values, command not followed |
+| Continuous BIT of the central computer | The [health monitor](health_monitor.md) | interface lost, repeated overruns, received frames lost |
+| Initiated BIT (`SYS_DIAG_003`) | Later, with the diagnostics | — |
+
+The dashboard lamp test of `SYS_BOOT_001` comes with the dashboard warning lamps.
 
 ## Files
 
@@ -47,7 +58,8 @@ Each cycle, after `onCycle()`, the base (`SW_MGR_009`, `SW_MGR_010`):
 
 1. Updates the silence fault with `isUnitSilent()`.
 2. Updates fault i with `isFaultConditionPresent(i)`, for every fault of the table.
-3. Publishes `SUnitFaults`: `silenceFaultActive`, `activeFaults` (bit i for fault i), and `highestSeverity`, empty when no fault is active.
+3. Updates the power-on BIT fault (`SW_MGR_011`): the unit is not silent and its last result is Failed, or it has not reported Passed and 1 s has passed since `init()`. The derived manager passes the result from each accepted message with `reportPowerOnBit()`. Same severity as the silence fault.
+4. Publishes `SUnitFaults`: `powerOnBitPassed`, `powerOnBitFaultActive`, `silenceFaultActive`, `activeFaults` (bit i for fault i), and `highestSeverity`, empty when no fault is active.
 
 `init()` resets every fault, so a latched Critical fault clears only on a restart (`SW_MGR_007`, `SW_FLT_004`).
 
@@ -58,12 +70,18 @@ A condition that depends on a message is checked only while the unit is reportin
 | Manager | Fault | Condition | Severity | Requirement |
 | --- | --- | --- | --- | --- |
 | Engine | silence | unit silent | Critical | `SW_ENG_003` |
+| Engine | power-on BIT | EngineBitStatus Failed, or not Passed within 1 s | Critical | `SW_ENG_006`, `SW_MGR_011` |
 | Engine | 0 `kEngineFaultReported` | engine state Fault | Critical | `SW_ENG_004` |
 | Engine | 1 `kCoolantTempHigh` | coolant above 110 °C | Degraded | `SW_ENG_005` |
+| Engine | 2 `kImplausibleSpeed` | Off with speed, or Running at 0 rpm | Warning | `SW_ENG_007` |
 | Brakes | silence | unit silent | Critical | `SW_BRK_003` |
+| Brakes | power-on BIT | BrakeBitStatus Failed, or not Passed within 1 s | Critical | `SW_BRK_005`, `SW_MGR_011` |
 | Brakes | 0 `kAbsFault` | AbsFault reported | Degraded | `SW_BRK_004` |
+| Brakes | 1 `kImplausiblePressure` | pressed below 1 bar, or released above 5 bar | Warning | `SW_BRK_006` |
 | Lighting | silence | unit silent | Degraded | `SW_LGT_006` |
+| Lighting | power-on BIT | LightBitStatus Failed, or not Passed within 1 s | Degraded | `SW_LGT_008`, `SW_MGR_011` |
 | Lighting | 0 `kBrakeLightBulbFault` | BrakeLightBulbFault reported | Degraded | `SW_LGT_007` |
+| Lighting | 1 `kCommandNotFollowed` | brake lights reported differ from the last command | Degraded | `SW_LGT_009` |
 
 ## Timing
 
@@ -80,3 +98,4 @@ A unit that stops sending is silent 70 to 91 ms after its last message (`SW_MGR_
 | `SW_FLT_005` No allocation | `CFaultDebouncer` |
 | `SW_MGR_009` Unit faults | `CManagerBase` constructor, `updateFaults()` |
 | `SW_MGR_010` Unit faults published | `CManagerBase::updateFaults()`, `SUnitFaults` |
+| `SW_MGR_011` Power-on BIT | `CManagerBase::reportPowerOnBit()`, `updateFaults()`, `toBitStatus()` |

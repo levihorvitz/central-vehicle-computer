@@ -23,11 +23,20 @@ bool CSimulatedBrakesUnit::isSending() const noexcept {
     return sending_;
 }
 
+void CSimulatedBrakesUnit::setPowerOnBitFailing(bool failing) noexcept {
+    powerOnBit_.setFailing(failing);
+}
+
+bool CSimulatedBrakesUnit::isPowerOnBitFailing() const noexcept {
+    return powerOnBit_.isFailing();
+}
+
 std::uint64_t CSimulatedBrakesUnit::failedSends() const noexcept {
     return failedSends_;
 }
 
 void CSimulatedBrakesUnit::step() noexcept {
+    powerOnBit_.advance();
     if (!sending_) {
         return;
     }
@@ -35,6 +44,7 @@ void CSimulatedBrakesUnit::step() noexcept {
     comm::SBrakeStatus message;
     message.brakePedalPressed = pedalPressed_;
     message.brakePressureBar = pedalPressed_ ? kPressedPressureBar : 0.0F;
+    message.brakeBitStatus = powerOnBit_.messageStatus<comm::EBrakeBitStatus>();
 
     comm::SCanFrame frame;
     frame.id = comm::SBrakeStatus::kId;

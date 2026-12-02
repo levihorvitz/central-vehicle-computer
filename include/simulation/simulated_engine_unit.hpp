@@ -6,6 +6,7 @@
 #include "comm/e2e_sender.hpp"
 #include "comm/message_codec.hpp"
 #include "core/task.hpp"
+#include "simulation/simulated_power_on_bit.hpp"
 
 namespace cvc::simulation {
 
@@ -46,6 +47,12 @@ public:
     [[nodiscard]]
     std::uint64_t failedSends() const noexcept;
 
+    // Makes the power-on self-test report Failed once it has run, to show the central computer's reaction.
+    void setPowerOnBitFailing(bool failing) noexcept;
+
+    [[nodiscard]]
+    bool isPowerOnBitFailing() const noexcept;
+
     void step() noexcept override;
 
 private:
@@ -58,6 +65,7 @@ private:
     float coolantTempDegC_ = kAmbientTempDegC;
     bool sending_ = true;
     std::uint64_t failedSends_ = 0U;
+    CSimulatedPowerOnBit powerOnBit_;
 };
 
 }  // namespace cvc::simulation

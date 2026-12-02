@@ -1,5 +1,7 @@
 // Test-environment code: no software requirements to trace (docs/design/simulation_and_dashboard.md).
 
+#include <cstdint>
+
 #include <gtest/gtest.h>
 
 #include "comm/can_bus.hpp"
@@ -10,6 +12,7 @@
 #include "fakes/fake_can_bus.hpp"
 #include "fakes/fake_clock.hpp"
 #include "simulation/simulated_brakes_unit.hpp"
+#include "simulation/simulated_power_on_bit.hpp"
 
 using cvc::comm::CE2eReceiver;
 using cvc::comm::EBusMode;
@@ -93,4 +96,25 @@ TEST_F(CSimulatedBrakesUnitTest, CountsFailedSends) {
     unit_.step();
 
     EXPECT_EQ(unit_.failedSends(), 1U);
+}
+
+TEST_F(CSimulatedBrakesUnitTest, ReportsThePowerOnBitRunningThenPassed) {
+    for (std::uint32_t step = 0U; step < cvc::simulation::CSimulatedPowerOnBit::kRunningSteps - 1U; ++step) {
+        unit_.step();
+        EXPECT_EQ(takeBrakeStatus().brakeBitStatus, cvc::comm::EBrakeBitStatus::kRunning) << "step " << step;
+    }
+    unit_.step();
+    EXPECT_EQ(takeBrakeStatus().brakeBitStatus, cvc::comm::EBrakeBitStatus::kPassed);
+}
+
+TEST_F(CSimulatedBrakesUnitTest, ReportsAFailingPowerOnBitAsFailed) {
+    unit_.setPowerOnBitFailing(true);
+    for (std::uint32_t step = 0U; step < cvc::simulation::CSimulatedPowerOnBit::kRunningSteps; ++step) {
+        unit_.step();
+        static_cast<void>(takeBrakeStatus());
+    }
+
+    unit_.step();
+
+    EXPECT_EQ(takeBrakeStatus().brakeBitStatus, cvc::comm::EBrakeBitStatus::kFailed);
 }

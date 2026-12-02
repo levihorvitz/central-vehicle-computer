@@ -23,6 +23,7 @@ Each file in this folder records one significant design decision: the context, t
 | [0009](0009-manager-initialization.md) | Manager initialization with init(), power-on BIT inside the cycle | Accepted |
 | [0010](0010-fault-timing.md) | Fault timing measured in elapsed clock time | Accepted |
 | [0011](0011-generated-message-codec.md) | Message codec generated from the DBC by our own generator | Accepted |
+| [0012](0012-power-on-bit-in-status-messages.md) | Power-on BIT result reported in each unit's status message | Accepted |
 
 ## Template
 

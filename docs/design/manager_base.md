@@ -30,7 +30,7 @@ A derived manager implements three private virtual hooks (non-virtual interface 
 | Hook | Called | Typical work |
 | --- | --- | --- |
 | `onInit()` | from `init()` | reset unit state; return `false` if it cannot start |
-| `onMessage(payload)` | step 3, once per accepted message | `comm::decode()` into the latest unit status |
+| `onMessage(payload)` | step 3, once per accepted message | `comm::decode()` into the latest unit status; `reportPowerOnBit()` with the unit's BitStatus |
 | `onCycle()` | step 5, once per cycle | publish status to the shared buffer, react, send |
 | `isFaultConditionPresent(i)` | step 6, once per fault | whether the condition of fault i of the fault table is present |
 
@@ -69,3 +69,4 @@ Before the first message, a unit has `kUnitStartupTime` (1 s), because units sta
 | `SW_MGR_008` No allocation while running | `step()` |
 | `SW_MGR_009` Unit faults | constructor, `updateFaults()` |
 | `SW_MGR_010` Unit faults published | `updateFaults()` |
+| `SW_MGR_011` Power-on BIT | `reportPowerOnBit()`, `updateFaults()` |

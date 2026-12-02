@@ -16,7 +16,8 @@ Requirements: `docs/requirements/sw_vehicle_state_manager.sdoc`. Architecture: [
 
 ```cpp
 CVehicleStateManager vehicle(clock, vehicleState, bus, interfaceStatus);
-vehicle.addUnit(engineFaults);    // up to kMaxUnits (8), before the first step() (SW_VSM_006)
+vehicle.addUnit(healthFaults);    // up to kMaxUnits (8), before the first step() (SW_VSM_006)
+vehicle.addUnit(engineFaults);
 vehicle.addUnit(brakeFaults);
 vehicle.addUnit(lightingFaults);
 vehicle.init();                   // starts the start-up time (ADR 0009)
@@ -32,8 +33,8 @@ scheduler.registerTask(vehicle);  // after the reporting managers, before the re
 | --- | --- |
 | Critical | Safe |
 | Degraded | Limited |
-| Warning, Info or none, less than `kVehicleStartupTime` after `init()` | Starting |
-| Warning, Info or none, later | Normal |
+| Warning, Info or none, a unit has not passed its power-on BIT, less than `kVehicleStartupTime` after `init()` | Starting |
+| Warning, Info or none, otherwise | Normal |
 
 3. Publish the state to the shared buffer (`SW_VSM_003`).
 4. Encode VEHICLE_STATE, protect it with its own `CE2eSender`, and send it from the logic thread (`SW_VSM_004`). A failed send is counted; `kInterfaceLost` also marks the interface status as lost.
@@ -42,7 +43,7 @@ The state is decided again from the faults in every cycle; there is no transitio
 
 ## Start-up
 
-A unit has `kUnitStartupTime` (1 s) after `init()` for its first message before it is silent (`SW_MGR_005`), so starting the units a little after the central computer is not a fault. A unit still missing then is silent at 1 s, its silence fault is active at 1060 ms, and a fault of the lighting manager, which runs after the vehicle state manager, is seen one cycle later. `kVehicleStartupTime` = 1000 + 60 + 20 ms: until then the state is Starting rather than Normal. A Degraded or Critical fault that is active earlier decides the state at once.
+The state is Starting until every unit has reported its power-on BIT passed (`SW_MGR_011`, ADR 0009, ADR 0012); the health monitor always reports passed. A unit has `kUnitStartupTime` (1 s) after `init()` to report and pass (`SW_MGR_005`, `SW_MGR_011`). A unit that has not is a silence or power-on BIT fault condition at 1 s, an active fault at 1060 ms, and, for the lighting manager, which runs after the vehicle state manager, seen one cycle later. So Starting lasts at most `kVehicleStartupTime` = 1000 + 60 + 20 ms; from then on the faults decide the state. A Degraded or Critical fault that is active earlier decides the state at once.
 
 ## Timing
 

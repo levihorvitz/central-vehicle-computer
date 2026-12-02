@@ -70,11 +70,13 @@ std::uint64_t CVehicleStateManager::failedSends() const noexcept {
 // (SYS_STATE_004), and Safe is kept while a Critical fault is active (SYS_STATE_005).
 EVehicleState CVehicleStateManager::decide() const noexcept {
     std::optional<EFaultSeverity> highest;
+    bool allPassed = true;
     for (std::size_t i = 0U; i < unitCount_; ++i) {
-        const std::optional<EFaultSeverity>& unitHighest = units_[i]->value().highestSeverity;
-        if (unitHighest.has_value() && (!highest.has_value() || *unitHighest > *highest)) {
-            highest = unitHighest;
+        const shared_buffer::SUnitFaults& unit = units_[i]->value();
+        if (unit.highestSeverity.has_value() && (!highest.has_value() || *unit.highestSeverity > *highest)) {
+            highest = unit.highestSeverity;
         }
+        allPassed = allPassed && unit.powerOnBitPassed;
     }
 
     if (highest == EFaultSeverity::kCritical) {
@@ -83,7 +85,10 @@ EVehicleState CVehicleStateManager::decide() const noexcept {
     if (highest == EFaultSeverity::kDegraded) {
         return EVehicleState::kLimited;
     }
-    return clock_.now() - initTime_ < app::kVehicleStartupTime ? EVehicleState::kStarting : EVehicleState::kNormal;
+    // Starting ends when every unit has passed its power-on BIT (ADR 0009). A unit that has not passed by the
+    // end of the start-up time is a fault by then (SW_MGR_011), which decides the state.
+    const bool starting = !allPassed && clock_.now() - initTime_ < app::kVehicleStartupTime;
+    return starting ? EVehicleState::kStarting : EVehicleState::kNormal;
 }
 
 void CVehicleStateManager::send(EVehicleState state) noexcept {

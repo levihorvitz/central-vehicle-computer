@@ -1,5 +1,7 @@
 #include "managers/engine_manager.hpp"
 
+#include "managers/bit_status_from_message.hpp"
+
 #include <cstddef>
 #include <optional>
 
@@ -45,6 +47,7 @@ bool CEngineManager::onInit() noexcept {
 void CEngineManager::onMessage(const comm::TPayload& payload) noexcept {
     comm::decode(payload, latest_);
     hasMessage_ = true;
+    reportPowerOnBit(toBitStatus(latest_.engineBitStatus));
 }
 
 void CEngineManager::onCycle() noexcept {
@@ -66,6 +69,14 @@ bool CEngineManager::isFaultConditionPresent(std::size_t fault) const noexcept {
             return current_.state == EEngineState::kFault;
         case kCoolantTempHigh:
             return current_.coolantTempDegC.has_value() && *current_.coolantTempDegC > kCoolantTempHighDegC;
+        case kImplausibleSpeed: {
+            if (!current_.engineSpeedRpm.has_value()) {
+                return false;
+            }
+            const float speedRpm = *current_.engineSpeedRpm;
+            return (current_.state == EEngineState::kOff && speedRpm > 0.0F) ||
+                   (current_.state == EEngineState::kRunning && speedRpm <= 0.0F);
+        }
         default:
             return false;
     }
