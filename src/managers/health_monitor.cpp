@@ -8,8 +8,8 @@ namespace cvc::managers {
 using faults::EFaultSeverity;
 
 CHealthMonitor::CHealthMonitor(core::IClock& clock, const IHealthCounters& counters,
-                               shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept
-    : clock_(clock), counters_(counters), faults_(faults) {}
+                               shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
+    : clock_(clock), counters_(counters), faultsWriter_(faultsWriter) {}
 
 bool CHealthMonitor::init() noexcept {
     clearFaults();
@@ -45,7 +45,7 @@ void CHealthMonitor::step() noexcept {
         published.activeFaults |= std::uint32_t{1U} << i;
         shared_buffer::addActiveSeverity(published, kFaultSeverities[i]);
     }
-    faults_.publish(published);
+    faultsWriter_.publish(published);
 }
 
 // A condition decided at the end of a window holds until the end of the next one, long enough to be

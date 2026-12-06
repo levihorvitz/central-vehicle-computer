@@ -31,15 +31,16 @@ comm::EVehicleState toMessage(EVehicleState state) noexcept {
 
 }  // namespace
 
-CVehicleStateManager::CVehicleStateManager(core::IClock& clock, shared_buffer::CStatusEntry<EVehicleState>& state,
+CVehicleStateManager::CVehicleStateManager(core::IClock& clock, shared_buffer::CStatusEntry<EVehicleState>& stateWriter,
                                            comm::ICanBus& bus, comm::CInterfaceStatus& interfaceStatus) noexcept
-    : clock_(clock), state_(state), sender_(bus, interfaceStatus) {}
+    : clock_(clock), stateWriter_(stateWriter), sender_(bus, interfaceStatus) {}
 
-bool CVehicleStateManager::addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept {
+bool CVehicleStateManager::addUnit(
+    const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader) noexcept {
     if (started_ || unitCount_ == kMaxUnits) {
         return false;
     }
-    units_[unitCount_] = &faults;
+    unitFaultsReaders_[unitCount_] = &faultsReader;
     ++unitCount_;
     return true;
 }
@@ -56,7 +57,7 @@ void CVehicleStateManager::step() noexcept {
     started_ = true;
 
     const EVehicleState state = decide();
-    state_.publish(state);
+    stateWriter_.publish(state);
 
     comm::SVehicleState message;
     message.vehicleState = toMessage(state);
@@ -73,7 +74,7 @@ EVehicleState CVehicleStateManager::decide() const noexcept {
     std::optional<EFaultSeverity> highest;
     bool allPassed = true;
     for (std::size_t i = 0U; i < unitCount_; ++i) {
-        const shared_buffer::SUnitFaults& unit = units_[i]->value();
+        const shared_buffer::SUnitFaults& unit = unitFaultsReaders_[i]->value();
         if (unit.highestSeverity.has_value() && (!highest.has_value() || *unit.highestSeverity > *highest)) {
             highest = unit.highestSeverity;
         }

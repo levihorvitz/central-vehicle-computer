@@ -28,8 +28,8 @@ public:
     static constexpr float kCoolantTempHighDegC = 110.0F;                                          // [SW_ENG_005]
 
     CEngineManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                   shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& status,
-                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept;
+                   shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& statusWriter,
+                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept;
 
     CEngineManager(const CEngineManager&) = delete;
     CEngineManager& operator=(const CEngineManager&) = delete;
@@ -51,7 +51,7 @@ private:
     [[nodiscard]]
     bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 
-    shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& status_;
+    shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& statusWriter_;
     shared_buffer::SEngineUnitStatus current_{};  // Published in this cycle; the fault conditions read it.
     comm::SEngineStatus latest_{};
     bool hasMessage_ = false;

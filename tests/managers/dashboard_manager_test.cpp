@@ -239,9 +239,9 @@ TEST_F(CDashboardManagerTest, SendsAtMost32Entries) {
     SUnitFaults all = faultsWith(0xFFU, EFaultSeverity::kWarning);
     all.silenceFaultActive = true;
     all.selfTestFaultActive = true;
-    for (CStatusEntry<SUnitFaults>& unit : more) {
-        ASSERT_TRUE(manager_.addUnit(unit, dtcs));
-        unit.publish(all);  // 10 DTCs each: 60 in all.
+    for (CStatusEntry<SUnitFaults>& faultsWriter : more) {
+        ASSERT_TRUE(manager_.addUnit(faultsWriter, dtcs));
+        faultsWriter.publish(all);  // 10 DTCs each: 60 in all.
     }
 
     const SDashboardStatus message = runCycle();

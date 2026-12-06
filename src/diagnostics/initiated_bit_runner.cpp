@@ -12,13 +12,13 @@ CInitiatedBitRunner::CInitiatedBitRunner(core::IClock& clock, comm::ICanBus& bus
                                          comm::CInterfaceStatus& interfaceStatus) noexcept
     : clock_(clock), sender_(bus, interfaceStatus) {}
 
-bool CInitiatedBitRunner::addUnit(comm::EBitTarget unit,
-                                  const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept {
+bool CInitiatedBitRunner::addUnit(
+    comm::EBitTarget unit, const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader) noexcept {
     if (started_ || unit == comm::EBitTarget::kNone || unitCount_ == kMaxUnits || find(unit) != nullptr) {
         return false;
     }
     units_[unitCount_].unit = unit;
-    units_[unitCount_].faults = &faults;
+    units_[unitCount_].faultsReader = &faultsReader;
     ++unitCount_;
     return true;
 }
@@ -92,7 +92,7 @@ const CInitiatedBitRunner::SUnit* CInitiatedBitRunner::find(comm::EBitTarget uni
 // The status in the unit's last accepted message; empty while the unit is silent, so a silent unit is no
 // response rather than the result of an old message.
 std::optional<EBitStatus> CInitiatedBitRunner::bitStatus() const noexcept {
-    const shared_buffer::SUnitFaults& faults = testing_->faults->value();
+    const shared_buffer::SUnitFaults& faults = testing_->faultsReader->value();
     if (faults.silenceFaultActive) {
         return std::nullopt;
     }

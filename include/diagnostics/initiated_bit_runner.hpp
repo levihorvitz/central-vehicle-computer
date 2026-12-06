@@ -40,7 +40,8 @@ public:
     // already added, or after a step has run.
     // [SW_IBIT_005]
     [[nodiscard]]
-    bool addUnit(comm::EBitTarget unit, const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept;
+    bool addUnit(comm::EBitTarget unit,
+                 const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader) noexcept;
 
     // Call before the first step(), and again to restart (ADR 0009): a running self-test is dropped.
     [[nodiscard]]
@@ -71,7 +72,7 @@ private:
 
     struct SUnit {
         comm::EBitTarget unit = comm::EBitTarget::kNone;
-        const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>* faults = nullptr;
+        const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>* faultsReader = nullptr;
     };
 
     [[nodiscard]]

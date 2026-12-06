@@ -29,8 +29,8 @@ public:
     static constexpr float kVoltageHighV = 15.0F;                                                 // [SW_BAT_004]
 
     CBatteryManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                    shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& status,
-                    shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept;
+                    shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& statusWriter,
+                    shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept;
 
     CBatteryManager(const CBatteryManager&) = delete;
     CBatteryManager& operator=(const CBatteryManager&) = delete;
@@ -52,7 +52,7 @@ private:
     [[nodiscard]]
     bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 
-    shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& status_;
+    shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& statusWriter_;
     shared_buffer::SBatteryUnitStatus current_{};  // Published in this cycle; the fault conditions read it.
     comm::SBatteryStatus latest_{};
     bool hasMessage_ = false;

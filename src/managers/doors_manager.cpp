@@ -18,12 +18,12 @@ std::uint8_t openDoors(const comm::SDoorStatus& message) noexcept {
 }  // namespace
 
 CDoorsManager::CDoorsManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                             const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnit,
-                             shared_buffer::CStatusEntry<SDoorUnitStatus>& status,
-                             shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept
-    : CManagerBase(clock, dispatcher, comm::SDoorStatus::kId, faults, kSilenceSeverity, kFaultSeverities),
-      brakeUnit_(brakeUnit),
-      status_(status) {}
+                             const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnitReader,
+                             shared_buffer::CStatusEntry<SDoorUnitStatus>& statusWriter,
+                             shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
+    : CManagerBase(clock, dispatcher, comm::SDoorStatus::kId, faultsWriter, kSilenceSeverity, kFaultSeverities),
+      brakeUnitReader_(brakeUnitReader),
+      statusWriter_(statusWriter) {}
 
 bool CDoorsManager::onInit() noexcept {
     current_ = SDoorUnitStatus{};
@@ -44,15 +44,15 @@ void CDoorsManager::onCycle() noexcept {
     if (hasMessage_ && !current_.unitSilent) {
         current_.openDoors = openDoors(latest_);
     }
-    status_.publish(current_);
+    statusWriter_.publish(current_);
 }
 
 // Unknown doors or an unknown speed are not a fault condition: the silence faults of the two units cover them.
 bool CDoorsManager::isFaultConditionPresent(std::size_t fault) const noexcept {
-    if (fault != kDoorOpenWhileMoving || !current_.openDoors.has_value() || !brakeUnit_.hasValue()) {
+    if (fault != kDoorOpenWhileMoving || !current_.openDoors.has_value() || !brakeUnitReader_.hasValue()) {
         return false;
     }
-    const std::optional<float>& speedKmh = brakeUnit_.value().vehicleSpeedKmh;
+    const std::optional<float>& speedKmh = brakeUnitReader_.value().vehicleSpeedKmh;
     return *current_.openDoors != 0U && speedKmh.has_value() && *speedKmh > kMovingSpeedKmh;
 }
 

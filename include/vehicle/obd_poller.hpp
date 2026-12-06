@@ -33,7 +33,7 @@ public:
     static constexpr core::TDuration kValueMaxAge = std::chrono::seconds(1);  // [SW_OBD_005]
 
     CObdPoller(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::ICanBus& bus,
-               shared_buffer::CStatusEntry<SVehicleValues>& values) noexcept;
+               shared_buffer::CStatusEntry<SVehicleValues>& valuesWriter) noexcept;
 
     CObdPoller(const CObdPoller&) = delete;
     CObdPoller& operator=(const CObdPoller&) = delete;
@@ -67,7 +67,7 @@ private:
     core::IClock& clock_;
     comm::CCanRxDispatcher& dispatcher_;
     comm::ICanBus& bus_;
-    shared_buffer::CStatusEntry<SVehicleValues>& values_;
+    shared_buffer::CStatusEntry<SVehicleValues>& valuesWriter_;
     CRequestRateLimiter limiter_;
     std::array<std::optional<float>, kObdValueCount> latest_{};
     std::array<core::TTimePoint, kObdValueCount> readAt_{};

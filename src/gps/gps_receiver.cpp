@@ -5,8 +5,8 @@
 namespace cvc::gps {
 
 CGpsReceiver::CGpsReceiver(core::IClock& clock, platform::ISerialPort* port,
-                           shared_buffer::CStatusEntry<SGpsStatus>& status) noexcept
-    : clock_(clock), port_(port), status_(status) {}
+                           shared_buffer::CStatusEntry<SGpsStatus>& statusWriter) noexcept
+    : clock_(clock), port_(port), statusWriter_(statusWriter) {}
 
 void CGpsReceiver::step() noexcept {
     const core::TTimePoint now = clock_.now();
@@ -29,7 +29,7 @@ void CGpsReceiver::step() noexcept {
         status.fix = latest_;
         status.receivedAt = latestAt_;
     }
-    status_.publish(status);
+    statusWriter_.publish(status);
 }
 
 // Only RMC carries the fix; other sentences with a valid checksum are ignored.

@@ -7,10 +7,10 @@ namespace cvc::managers {
 using shared_buffer::SBatteryUnitStatus;
 
 CBatteryManager::CBatteryManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                                 shared_buffer::CStatusEntry<SBatteryUnitStatus>& status,
-                                 shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept
-    : CManagerBase(clock, dispatcher, comm::SBatteryStatus::kId, faults, kSilenceSeverity, kFaultSeverities),
-      status_(status) {}
+                                 shared_buffer::CStatusEntry<SBatteryUnitStatus>& statusWriter,
+                                 shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
+    : CManagerBase(clock, dispatcher, comm::SBatteryStatus::kId, faultsWriter, kSilenceSeverity, kFaultSeverities),
+      statusWriter_(statusWriter) {}
 
 bool CBatteryManager::onInit() noexcept {
     current_ = SBatteryUnitStatus{};
@@ -31,7 +31,7 @@ void CBatteryManager::onCycle() noexcept {
     if (hasMessage_ && !current_.unitSilent) {
         current_.voltageV = latest_.batteryVoltageV;
     }
-    status_.publish(current_);
+    statusWriter_.publish(current_);
 }
 
 // An unknown voltage is never a fault condition: a silent unit is the silence fault instead (SW_BAT_002).

@@ -51,8 +51,8 @@ public:
                                                                      EFaultSeverity::kDegraded};
 
     CFakeManager(cvc::core::IClock& clock, CCanRxDispatcher& dispatcher, TMessageId statusId,
-                 CStatusEntry<SUnitFaults>& faults)
-        : CManagerBase(clock, dispatcher, statusId, faults, EFaultSeverity::kCritical, kFaultSeverities) {}
+                 CStatusEntry<SUnitFaults>& faultsWriter)
+        : CManagerBase(clock, dispatcher, statusId, faultsWriter, EFaultSeverity::kCritical, kFaultSeverities) {}
 
     std::array<bool, 2U> faultConditions{};
     EBitStatus bitToReport = EBitStatus::kPassed;  // Reported with every message.

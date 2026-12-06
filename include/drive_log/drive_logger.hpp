@@ -26,9 +26,9 @@ public:
     static constexpr core::TDuration kDriveEndTime = std::chrono::seconds(30);
 
     CDriveLogger(core::IClock& clock, const diagnostics::IWallClock& systemClock,
-                 const shared_buffer::CStatusEntry<vehicle::SVehicleValues>& values,
-                 const shared_buffer::CStatusEntry<gps::SGpsStatus>& gps, const vehicle::CGearEstimator& gearEstimator,
-                 IDriveRecordSink& sink) noexcept;
+                 const shared_buffer::CStatusEntry<vehicle::SVehicleValues>& valuesReader,
+                 const shared_buffer::CStatusEntry<gps::SGpsStatus>& gpsReader,
+                 const vehicle::CGearEstimator& gearEstimator, IDriveRecordSink& sink) noexcept;
 
     CDriveLogger(const CDriveLogger&) = delete;
     CDriveLogger& operator=(const CDriveLogger&) = delete;
@@ -60,8 +60,8 @@ private:
 
     core::IClock& clock_;
     const diagnostics::IWallClock& systemClock_;
-    const shared_buffer::CStatusEntry<vehicle::SVehicleValues>& values_;
-    const shared_buffer::CStatusEntry<gps::SGpsStatus>& gps_;
+    const shared_buffer::CStatusEntry<vehicle::SVehicleValues>& valuesReader_;
+    const shared_buffer::CStatusEntry<gps::SGpsStatus>& gpsReader_;
     const vehicle::CGearEstimator& gearEstimator_;
     IDriveRecordSink& sink_;
     bool inDrive_ = false;

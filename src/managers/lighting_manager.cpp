@@ -12,11 +12,11 @@ using shared_buffer::EBrakePedal;
 using shared_buffer::SBrakeUnitStatus;
 
 CLightingManager::CLightingManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                                   const shared_buffer::CStatusEntry<SBrakeUnitStatus>& brakeUnit, comm::ICanBus& bus,
-                                   comm::CInterfaceStatus& interfaceStatus,
-                                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept
-    : CManagerBase(clock, dispatcher, comm::SLightStatus::kId, faults, kSilenceSeverity, kFaultSeverities),
-      brakeUnit_(brakeUnit),
+                                   const shared_buffer::CStatusEntry<SBrakeUnitStatus>& brakeUnitReader,
+                                   comm::ICanBus& bus, comm::CInterfaceStatus& interfaceStatus,
+                                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
+    : CManagerBase(clock, dispatcher, comm::SLightStatus::kId, faultsWriter, kSilenceSeverity, kFaultSeverities),
+      brakeUnitReader_(brakeUnitReader),
       commandSender_(bus, interfaceStatus) {}
 
 std::uint64_t CLightingManager::failedSends() const noexcept {
@@ -44,7 +44,7 @@ void CLightingManager::onCycle() noexcept {
 
 bool CLightingManager::brakeLightsRequested() const noexcept {
     // Unknown pedal state turns the lights on: a missed brake light is the dangerous failure (SW_LGT_002).
-    return !brakeUnit_.hasValue() || brakeUnit_.value().pedal != EBrakePedal::kReleased;
+    return !brakeUnitReader_.hasValue() || brakeUnitReader_.value().pedal != EBrakePedal::kReleased;
 }
 
 void CLightingManager::sendCommand(bool brakeLightsOn) noexcept {
