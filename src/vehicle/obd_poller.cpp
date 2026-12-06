@@ -11,8 +11,8 @@ constexpr std::uint8_t kNegativeResponse = 0x7FU;
 }  // namespace
 
 CObdPoller::CObdPoller(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::ICanBus& bus,
-                       shared_buffer::CStatusEntry<SVehicleValues>& values) noexcept
-    : clock_(clock), dispatcher_(dispatcher), bus_(bus), values_(values) {}
+                       shared_buffer::CStatusEntry<SVehicleValues>& valuesWriter) noexcept
+    : clock_(clock), dispatcher_(dispatcher), bus_(bus), valuesWriter_(valuesWriter) {}
 
 bool CObdPoller::init() noexcept {
     if (!registered_) {
@@ -108,7 +108,7 @@ void CObdPoller::publish(core::TTimePoint now) noexcept {
     values.engineSpeedRpm = current[static_cast<std::size_t>(EObdValue::kEngineSpeed)];
     values.coolantTempDegC = current[static_cast<std::size_t>(EObdValue::kCoolantTemp)];
     values.moduleVoltageV = current[static_cast<std::size_t>(EObdValue::kModuleVoltage)];
-    values_.publish(values);
+    valuesWriter_.publish(values);
 }
 
 std::uint64_t CObdPoller::requestsSent() const noexcept {

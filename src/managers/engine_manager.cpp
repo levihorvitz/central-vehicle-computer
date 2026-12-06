@@ -32,10 +32,10 @@ EEngineState toEngineState(const std::optional<comm::EEngineState>& state) noexc
 }  // namespace
 
 CEngineManager::CEngineManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                               shared_buffer::CStatusEntry<SEngineUnitStatus>& status,
-                               shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept
-    : CManagerBase(clock, dispatcher, comm::SEngineStatus::kId, faults, kSilenceSeverity, kFaultSeverities),
-      status_(status) {}
+                               shared_buffer::CStatusEntry<SEngineUnitStatus>& statusWriter,
+                               shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
+    : CManagerBase(clock, dispatcher, comm::SEngineStatus::kId, faultsWriter, kSilenceSeverity, kFaultSeverities),
+      statusWriter_(statusWriter) {}
 
 bool CEngineManager::onInit() noexcept {
     current_ = SEngineUnitStatus{};
@@ -58,7 +58,7 @@ void CEngineManager::onCycle() noexcept {
         current_.engineSpeedRpm = latest_.engineSpeedRpm;
         current_.coolantTempDegC = latest_.coolantTempDegC;
     }
-    status_.publish(current_);
+    statusWriter_.publish(current_);
 }
 
 // The conditions use the status published in this cycle, so a value that is unknown is never a fault

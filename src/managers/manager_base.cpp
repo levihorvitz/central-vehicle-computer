@@ -15,14 +15,14 @@ constexpr std::uint8_t kProtectedFrameDlc = static_cast<std::uint8_t>(comm::kCrc
 }  // namespace
 
 CManagerBase::CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
-                           shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults,
+                           shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter,
                            faults::EFaultSeverity silenceSeverity, const faults::EFaultSeverity* unitFaultSeverities,
                            std::size_t unitFaultCount) noexcept
     : clock_(clock),
       dispatcher_(dispatcher),
       statusId_(statusId),
       e2e_(statusId),
-      faults_(faults),
+      faultsWriter_(faultsWriter),
       silenceSeverity_(silenceSeverity),
       unitFaultCount_(unitFaultCount) {
     for (std::size_t i = 0U; i < unitFaultCount; ++i) {
@@ -150,7 +150,7 @@ void CManagerBase::updateFaults() noexcept {
             addActive(unitFaultSeverities_[i]);
         }
     }
-    faults_.publish(published);
+    faultsWriter_.publish(published);
 }
 
 void CManagerBase::handleFrame(const comm::SReceivedFrame& received) noexcept {

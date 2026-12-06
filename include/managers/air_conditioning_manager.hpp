@@ -33,11 +33,11 @@ public:
     static constexpr float kMinBatteryVoltageV = 12.0F;                                           // [SW_AC_001]
 
     CAirConditioningManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                            const shared_buffer::CStatusEntry<shared_buffer::EVehicleState>& vehicleState,
-                            const shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& engineUnit,
-                            const shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& batteryUnit,
+                            const shared_buffer::CStatusEntry<shared_buffer::EVehicleState>& vehicleStateReader,
+                            const shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& engineUnitReader,
+                            const shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& batteryUnitReader,
                             comm::ICanBus& bus, comm::CInterfaceStatus& interfaceStatus,
-                            shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept;
+                            shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept;
 
     CAirConditioningManager(const CAirConditioningManager&) = delete;
     CAirConditioningManager& operator=(const CAirConditioningManager&) = delete;
@@ -66,9 +66,9 @@ private:
     [[nodiscard]]
     bool compressorAllowed() const noexcept;
 
-    const shared_buffer::CStatusEntry<shared_buffer::EVehicleState>& vehicleState_;
-    const shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& engineUnit_;
-    const shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& batteryUnit_;
+    const shared_buffer::CStatusEntry<shared_buffer::EVehicleState>& vehicleStateReader_;
+    const shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& engineUnitReader_;
+    const shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& batteryUnitReader_;
     comm::CMessageSender<comm::SAcCommand> commandSender_;
     comm::SAcStatus latest_{};
     bool hasMessage_ = false;

@@ -11,14 +11,15 @@ using shared_buffer::EVehicleState;
 
 CAirConditioningManager::CAirConditioningManager(
     core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-    const shared_buffer::CStatusEntry<EVehicleState>& vehicleState,
-    const shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& engineUnit,
-    const shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& batteryUnit, comm::ICanBus& bus,
-    comm::CInterfaceStatus& interfaceStatus, shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept
-    : CManagerBase(clock, dispatcher, comm::SAcStatus::kId, faults, kSilenceSeverity, kFaultSeverities),
-      vehicleState_(vehicleState),
-      engineUnit_(engineUnit),
-      batteryUnit_(batteryUnit),
+    const shared_buffer::CStatusEntry<EVehicleState>& vehicleStateReader,
+    const shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& engineUnitReader,
+    const shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& batteryUnitReader, comm::ICanBus& bus,
+    comm::CInterfaceStatus& interfaceStatus,
+    shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
+    : CManagerBase(clock, dispatcher, comm::SAcStatus::kId, faultsWriter, kSilenceSeverity, kFaultSeverities),
+      vehicleStateReader_(vehicleStateReader),
+      engineUnitReader_(engineUnitReader),
+      batteryUnitReader_(batteryUnitReader),
       commandSender_(bus, interfaceStatus) {}
 
 std::uint64_t CAirConditioningManager::failedSends() const noexcept {
@@ -49,16 +50,16 @@ void CAirConditioningManager::onCycle() noexcept {
 // The compressor is a comfort load: it is shed in Limited and Safe, when the engine is not running (it drives
 // the compressor), and when the battery is low or unknown. Anything unknown sheds it.
 bool CAirConditioningManager::compressorAllowed() const noexcept {
-    if (!vehicleState_.hasValue() || vehicleState_.value() != EVehicleState::kNormal) {
+    if (!vehicleStateReader_.hasValue() || vehicleStateReader_.value() != EVehicleState::kNormal) {
         return false;
     }
-    if (!engineUnit_.hasValue() || engineUnit_.value().state != EEngineState::kRunning) {
+    if (!engineUnitReader_.hasValue() || engineUnitReader_.value().state != EEngineState::kRunning) {
         return false;
     }
-    if (!batteryUnit_.hasValue()) {
+    if (!batteryUnitReader_.hasValue()) {
         return false;
     }
-    const std::optional<float>& voltageV = batteryUnit_.value().voltageV;
+    const std::optional<float>& voltageV = batteryUnitReader_.value().voltageV;
     return voltageV.has_value() && *voltageV >= kMinBatteryVoltageV;
 }
 

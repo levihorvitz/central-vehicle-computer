@@ -30,9 +30,9 @@ public:
     static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kDegraded;  // [SW_LGT_006]
 
     CLightingManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                     const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnit, comm::ICanBus& bus,
-                     comm::CInterfaceStatus& interfaceStatus,
-                     shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept;
+                     const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnitReader,
+                     comm::ICanBus& bus, comm::CInterfaceStatus& interfaceStatus,
+                     shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept;
 
     CLightingManager(const CLightingManager&) = delete;
     CLightingManager& operator=(const CLightingManager&) = delete;
@@ -63,7 +63,7 @@ private:
 
     void sendCommand(bool brakeLightsOn) noexcept;
 
-    const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnit_;
+    const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnitReader_;
     comm::CMessageSender<comm::SLightCommand> commandSender_;
     comm::SLightStatus latest_{};
     bool hasMessage_ = false;

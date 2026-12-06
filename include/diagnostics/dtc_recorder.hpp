@@ -33,14 +33,15 @@ public:
     // without side effects when kMaxUnits units are already added or a step has run.
     // [SW_DIAG_001]
     [[nodiscard]]
-    bool addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults, const SUnitDtcs& dtcs) noexcept;
+    bool addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader,
+                 const SUnitDtcs& dtcs) noexcept;
 
     // [SW_DIAG_002] [SW_DIAG_004] [SW_DIAG_010]
     void step() noexcept override;
 
 private:
     struct SUnit {
-        const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>* faults = nullptr;
+        const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>* faultsReader = nullptr;
         SUnitDtcs dtcs{};
         shared_buffer::SUnitFaults previous{};  // As published in the previous cycle.
     };

@@ -12,19 +12,19 @@ bool engineRunning(const vehicle::SVehicleValues& values) noexcept {
 }  // namespace
 
 CDriveLogger::CDriveLogger(core::IClock& clock, const diagnostics::IWallClock& systemClock,
-                           const shared_buffer::CStatusEntry<vehicle::SVehicleValues>& values,
-                           const shared_buffer::CStatusEntry<gps::SGpsStatus>& gps,
+                           const shared_buffer::CStatusEntry<vehicle::SVehicleValues>& valuesReader,
+                           const shared_buffer::CStatusEntry<gps::SGpsStatus>& gpsReader,
                            const vehicle::CGearEstimator& gearEstimator, IDriveRecordSink& sink) noexcept
     : clock_(clock),
       systemClock_(systemClock),
-      values_(values),
-      gps_(gps),
+      valuesReader_(valuesReader),
+      gpsReader_(gpsReader),
       gearEstimator_(gearEstimator),
       sink_(sink) {}
 
 void CDriveLogger::step() noexcept {
     const core::TTimePoint now = clock_.now();
-    const bool running = values_.hasValue() && engineRunning(values_.value());
+    const bool running = valuesReader_.hasValue() && engineRunning(valuesReader_.value());
     if (running) {
         engineLastRunning_ = now;
     }
@@ -66,7 +66,7 @@ std::uint64_t CDriveLogger::lostRecords() const noexcept {
 }
 
 gps::STimestamp CDriveLogger::timestamp(core::TTimePoint now) const noexcept {
-    return gps::timestampNow(gps_.hasValue() ? gps_.value() : gps::SGpsStatus{}, now, systemClock_);
+    return gps::timestampNow(gpsReader_.hasValue() ? gpsReader_.value() : gps::SGpsStatus{}, now, systemClock_);
 }
 
 void CDriveLogger::startDrive(core::TTimePoint now) noexcept {
@@ -88,8 +88,8 @@ void CDriveLogger::sample(core::TTimePoint now) noexcept {
     record_.kind = SDriveRecord::EKind::kSample;
     SDriveSample& current = record_.sample;
     current.time = timestamp(now);
-    current.values = values_.hasValue() ? values_.value() : vehicle::SVehicleValues{};
-    current.position = gps_.hasValue() ? gps_.value().fix : std::nullopt;
+    current.values = valuesReader_.hasValue() ? valuesReader_.value() : vehicle::SVehicleValues{};
+    current.position = gpsReader_.hasValue() ? gpsReader_.value().fix : std::nullopt;
     current.gear = gearEstimator_.estimate(current.values.vehicleSpeedKmh, current.values.engineSpeedRpm);
     if (current.position.has_value() && current.values.vehicleSpeedKmh.has_value()) {
         speedComparison_.add(current.position->speedKmh, *current.values.vehicleSpeedKmh);

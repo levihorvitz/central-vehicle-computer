@@ -30,10 +30,10 @@ public:
     // [SW_MGR_009] [SW_MGR_010]
     template <std::size_t kUnitFaultCount>
     CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
-                 shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults,
+                 shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter,
                  faults::EFaultSeverity silenceSeverity,
                  const std::array<faults::EFaultSeverity, kUnitFaultCount>& unitFaultSeverities) noexcept
-        : CManagerBase(clock, dispatcher, statusId, faults, silenceSeverity, unitFaultSeverities.data(),
+        : CManagerBase(clock, dispatcher, statusId, faultsWriter, silenceSeverity, unitFaultSeverities.data(),
                        kUnitFaultCount) {
         static_assert(kUnitFaultCount <= kMaxUnitFaults, "a manager has at most kMaxUnitFaults unit-specific faults");
     }
@@ -85,7 +85,7 @@ protected:
 
 private:
     CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
-                 shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults,
+                 shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter,
                  faults::EFaultSeverity silenceSeverity, const faults::EFaultSeverity* unitFaultSeverities,
                  std::size_t unitFaultCount) noexcept;
 
@@ -114,7 +114,7 @@ private:
     comm::CCanRxDispatcher& dispatcher_;
     const comm::TMessageId statusId_;
     comm::CE2eReceiver e2e_;
-    shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults_;
+    shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter_;
     const faults::EFaultSeverity silenceSeverity_;
     std::array<faults::EFaultSeverity, kMaxUnitFaults> unitFaultSeverities_{};
     const std::size_t unitFaultCount_;

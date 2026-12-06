@@ -37,7 +37,7 @@ public:
     // without side effects when kMaxUnits units are already added or a step has run.
     // [SW_DSH_005]
     [[nodiscard]]
-    bool addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults,
+    bool addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader,
                  const diagnostics::SUnitDtcs& dtcs) noexcept;
 
     // Call before the first step(), and again to restart (ADR 0009).
@@ -53,7 +53,7 @@ public:
 
 private:
     struct SUnit {
-        const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>* faults = nullptr;
+        const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>* faultsReader = nullptr;
         diagnostics::SUnitDtcs dtcs{};
     };
 

@@ -28,8 +28,8 @@ public:
     static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kCritical;  // [SW_BRK_003]
 
     CBrakesManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                   shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& status,
-                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept;
+                   shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& statusWriter,
+                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept;
 
     CBrakesManager(const CBrakesManager&) = delete;
     CBrakesManager& operator=(const CBrakesManager&) = delete;
@@ -51,7 +51,7 @@ private:
     [[nodiscard]]
     bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 
-    shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& status_;
+    shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& statusWriter_;
     comm::SBrakeStatus latest_{};
     bool hasMessage_ = false;
 };

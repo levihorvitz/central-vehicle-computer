@@ -49,12 +49,12 @@ protected:
         report(doors_, EBitStatus::kPassed);
     }
 
-    static void report(CStatusEntry<SUnitFaults>& unit, EBitStatus status, bool silent = false) {
+    static void report(CStatusEntry<SUnitFaults>& faultsWriter, EBitStatus status, bool silent = false) {
         SUnitFaults faults;
         faults.powerOnBitPassed = true;
         faults.bitStatus = status;
         faults.silenceFaultActive = silent;
-        unit.publish(faults);
+        faultsWriter.publish(faults);
     }
 
     // Runs one cycle, 20 ms after the last, and returns the unit BIT_REQUEST named.

@@ -23,6 +23,14 @@ Every type name starts with a letter that says what kind of type it is.
 | Namespaces | lower case | `cvc::core` |
 | Files | snake_case | `system_clock.hpp`, `scheduler_test.cpp` |
 
+A reference or pointer to a status entry (`shared_buffer::CStatusEntry<T>`) says in its name whether the component writes to the entry or only reads it. This applies to members, parameters and pointers:
+
+- `const CStatusEntry<T>&` or `const CStatusEntry<T>*`: the component only reads the entry. The name ends in `Reader`: `brakeUnitReader_`, `faultsReader`.
+- `CStatusEntry<T>&`: the component publishes through it. The name ends in `Writer`: `statusWriter_`, `faultsWriter`.
+- An array of readers gets a plural name: `unitFaultsReaders_`.
+
+The entries themselves, where they are created (`main`, test fixtures), have neither suffix: their owner is neither the reader nor the writer.
+
 ## Files and folders
 
 - Headers use `.hpp`, sources use `.cpp`.

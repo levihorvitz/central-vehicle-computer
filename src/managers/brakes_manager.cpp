@@ -10,10 +10,10 @@ using shared_buffer::EBrakePedal;
 using shared_buffer::SBrakeUnitStatus;
 
 CBrakesManager::CBrakesManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                               shared_buffer::CStatusEntry<SBrakeUnitStatus>& status,
-                               shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faults) noexcept
-    : CManagerBase(clock, dispatcher, comm::SBrakeStatus::kId, faults, kSilenceSeverity, kFaultSeverities),
-      status_(status) {}
+                               shared_buffer::CStatusEntry<SBrakeUnitStatus>& statusWriter,
+                               shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
+    : CManagerBase(clock, dispatcher, comm::SBrakeStatus::kId, faultsWriter, kSilenceSeverity, kFaultSeverities),
+      statusWriter_(statusWriter) {}
 
 bool CBrakesManager::onInit() noexcept {
     latest_ = comm::SBrakeStatus{};
@@ -36,7 +36,7 @@ void CBrakesManager::onCycle() noexcept {
         status.pedal = latest_.brakePedalPressed ? EBrakePedal::kPressed : EBrakePedal::kReleased;
         status.vehicleSpeedKmh = latest_.vehicleSpeedKmh;
     }
-    status_.publish(status);
+    statusWriter_.publish(status);
 }
 
 // Only a message from a unit that is reporting counts: a silent unit is the silence fault instead (SW_BRK_003).
