@@ -38,7 +38,7 @@ flowchart LR
 
 ## Cycle order
 
-`main` registers: dispatcher, **diagnostic server**, health monitor, engine, brakes, battery, doors, vehicle state, lighting, air conditioning, dashboard, **initiated self-test runner**, **DTC recorder**. The server runs first, so a clear (service 04) makes the faults inactive before the managers publish them in that cycle. The runner and the recorder run last, so they see every fault and self-test status published in the cycle; the server sends a self-test result the cycle after the runner has it.
+`app::CCentralVehicleComputer` registers: dispatcher, **diagnostic server**, health monitor, engine, brakes, battery, doors, vehicle state, lighting, air conditioning, dashboard, **initiated self-test runner**, **DTC recorder**. The server runs first, so a clear (service 04) makes the faults inactive before the managers publish them in that cycle. The runner and the recorder run last, so they see every fault and self-test status published in the cycle; the server sends a self-test result the cycle after the runner has it.
 
 ## Storing DTCs
 
@@ -55,7 +55,7 @@ U0121 1733140001000 1733140001000 1
 END b2940b8d
 ```
 
-The writer formats it into a fixed 4 KB buffer, writes `<file>.tmp`, `fsync`s it, renames it over the file and `fsync`s the directory (ADR 0013). At start-up `main` loads it: a missing file means no DTCs; a damaged one (header, line format or CRC-32) is reported and not used (`SW_DIAG_005`). At shutdown the writer is stopped and the final content is written once more.
+The writer formats it into a fixed 4 KB buffer, writes `<file>.tmp`, `fsync`s it, renames it over the file and `fsync`s the directory (ADR 0013). At start-up `app::CCentralVehicleComputer` loads it: a missing file means no DTCs; a damaged one (header, line format or CRC-32) is reported and not used (`SW_DIAG_005`). At shutdown the writer is stopped and the final content is written once more.
 
 ## Diagnostic requests
 
@@ -109,11 +109,11 @@ sequenceDiagram
 
 | Requirement | Where |
 | --- | --- |
-| `SW_DIAG_001` DTC of every fault | `app::dtc`, `SUnitDtcs` in `main` |
+| `SW_DIAG_001` DTC of every fault | `app::dtc`, `SUnitDtcs` in `app::CCentralVehicleComputer` |
 | `SW_DIAG_002` Storing a confirmed fault | `CDtcRecorder::step()`, `CDtcStore::add()` |
 | `SW_DIAG_003` Store capacity | `SDtcSnapshot::kCapacity`, `CDtcStore::notStored()` |
 | `SW_DIAG_004` Persistence | `CDtcFile::save()`, `load()`, `CDtcWriter`, `CDtcRecorder::step()` |
-| `SW_DIAG_005` Damaged storage | `CDtcFile::parse()`, `ELoadResult::kCorrupted`, `main` |
+| `SW_DIAG_005` Damaged storage | `CDtcFile::parse()`, `ELoadResult::kCorrupted`, `app::CCentralVehicleComputer` |
 | `SW_DIAG_006` Reading DTCs | `CDiagnosticServer::handleRequest()` |
 | `SW_DIAG_007` Clearing DTCs | `CDiagnosticServer::handleRequest()`, `IFaultClearable` |
 | `SW_DIAG_008` Long responses | `CDiagnosticServer::startResponse()`, `handleFlowControl()`, `sendConsecutiveFrames()` |

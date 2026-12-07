@@ -101,6 +101,13 @@ add_library(cvc_diagnostics
 target_include_directories(cvc_diagnostics PUBLIC include)
 target_link_libraries(cvc_diagnostics PUBLIC cvc_comm cvc_core cvc_faults cvc_shared_buffer Threads::Threads)
 
+# The central vehicle computer: every component of the system, wired together (docs/design/main.md).
+add_library(cvc_app
+    src/app/central_vehicle_computer.cpp
+)
+target_include_directories(cvc_app PUBLIC include)
+target_link_libraries(cvc_app PUBLIC cvc_managers cvc_diagnostics)
+
 # Test environment: simulated vehicle units.
 add_library(cvc_simulation
     src/simulation/simulated_air_conditioning_unit.cpp

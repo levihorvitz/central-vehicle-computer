@@ -71,11 +71,11 @@ Everything right of the queue runs on the logic thread, inside the cycle. Only `
 
 `isRunning()` turns false in all three cases. A second `start()` while running fails; `start()` after the thread has ended joins the old thread first.
 
-`TCanRxQueue` is a single-producer, single-consumer ring buffer (`core::CSpscRingBuffer`) with 512 slots, the smallest power of two above the 426 frames of `SW_CANRX_003`. The receive thread only pushes and the dispatcher only pops, so neither ever waits for the other (`SW_CANRX_006`). The queue has static storage in `main`.
+`TCanRxQueue` is a single-producer, single-consumer ring buffer (`core::CSpscRingBuffer`) with 512 slots, the smallest power of two above the 426 frames of `SW_CANRX_003`. The receive thread only pushes and the dispatcher only pops, so neither ever waits for the other (`SW_CANRX_006`). The queue is a member of `app::CCentralVehicleComputer`, which the program gives static storage ([main design](main.md)).
 
 ## Receive dispatcher
 
-`CCanRxDispatcher` is a `core::ITask`. `main` registers it with the scheduler before every manager, so the frames of a cycle are handed out before any manager runs (`SW_CANRX_014`).
+`CCanRxDispatcher` is a `core::ITask`. `app::CCentralVehicleComputer` registers it with the scheduler before every manager, so the frames of a cycle are handed out before any manager runs (`SW_CANRX_014`).
 
 - **Registration.** Each manager calls `registerId(id)` from its `init()`, before the first `step()`. It fails without side effects for an identifier already registered, above `0x7FF`, after 32 identifiers, or once dispatching has started (`SW_CANRX_015`).
 - **`step()`** pops up to 256 frames (`SW_CANRX_005`) and puts each one in the queue of its identifier, in order (`SW_CANRX_013`). A frame of an unregistered identifier is counted in `unregisteredFrames()` and dropped (`SW_CANRX_018`). Each identifier queue holds 4 frames; when it is full, the new frame is dropped and counted in `discardedFrames(id)` (`SW_CANRX_016`, `SW_CANRX_017`).
@@ -134,8 +134,8 @@ There is no transmit queue and no transmit thread. The manager that owns a messa
 | --- | --- |
 | `ICanBus::receive()` | Receive thread only |
 | `ICanBus::send()` | Logic thread only |
-| `ICanBus::open()`, `close()` | `main`, before the receive thread starts and after it stops (`SW_CAN_015`) |
-| `CCanRxThread::start()`, `stop()` | `main` |
+| `ICanBus::open()`, `close()` | `app::CCentralVehicleComputer`, before the receive thread starts and after it stops (`SW_CAN_015`) |
+| `CCanRxThread::start()`, `stop()` | `app::CCentralVehicleComputer` |
 | `CCanRxThread::discardedFrames()`, `ICanBus::droppedFrames()`, `CInterfaceStatus` | Any thread (atomics) |
 | `CCanRxDispatcher`, `CE2eSender`, `CE2eReceiver`, codec | Logic thread only; plain members, no locks |
 
@@ -183,7 +183,7 @@ Nothing in this layer allocates after initialisation (ADR 0005): `CSocketCanBus`
 | `SW_CANRX_011` Interface lost while sending | the sending manager, e.g. `CLightingManager::sendCommand()` |
 | `SW_CANRX_012` Lost status is kept | `CInterfaceStatus::markLost()` |
 | `SW_CANRX_013` Dispatch by identifier | `CCanRxDispatcher::step()`, `tryTake()` |
-| `SW_CANRX_014` Dispatch before managers | task order in `main` |
+| `SW_CANRX_014` Dispatch before managers | task order in `app::CCentralVehicleComputer` |
 | `SW_CANRX_015` Identifier registration | `CCanRxDispatcher::registerId()` |
 | `SW_CANRX_016` Identifier queue capacity | `kIdentifierQueueCapacity` (4) |
 | `SW_CANRX_017` Full identifier queue | `CCanRxDispatcher::dispatch()`, `discardedFrames()` |

@@ -35,7 +35,7 @@ brakeStatus.publish(current);
 if (brakeStatus.hasValue() && brakeStatus.value().pedalPressed) { /* turn the brake lights on */ }
 ```
 
-Each entry has one publisher: the manager of the unit the signal belongs to. Readers receive the entry as a `const` reference, so only the publisher can call `publish()`. The entries are grouped into one struct, created in `main` and passed to the managers, when the managers are written.
+Each entry has one publisher: the manager of the unit the signal belongs to. Readers receive the entry as a `const` reference, so only the publisher can call `publish()`. The entries are grouped into one struct, created in `app::CCentralVehicleComputer` and passed to the managers, when the managers are written.
 
 ## Memory and threads
 

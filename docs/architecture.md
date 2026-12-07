@@ -49,6 +49,7 @@ flowchart TB
 
 | Component | Responsibility | Requirements |
 | --- | --- | --- |
+| Central vehicle computer | Owns every component, wires them together, starts them in a fixed order and runs the cycle; the program only brings it up | [design](design/main.md) |
 | Cyclic scheduler | Runs every task at 50 Hz in a fixed order; measures its own timing; signals liveness | `docs/requirements/sw_scheduler.sdoc` |
 | Clock | Provides the current time and sleeps until a deadline; a fake clock is injected in tests | via the scheduler |
 | Bus interface | Abstracts the CAN bus: `vcan0`, `can0`, or an in-memory bus in unit tests | `docs/requirements/sw_can_bus.sdoc`, [design](design/communication.md) |

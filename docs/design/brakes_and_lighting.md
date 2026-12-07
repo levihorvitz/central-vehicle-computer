@@ -23,7 +23,7 @@ flowchart LR
     LGT -- LIGHT_COMMAND --> BUS([ICanBus])
 ```
 
-`main` registers the tasks in this order: dispatcher, brakes manager, lighting manager. The lighting manager therefore reads the brake unit status of the same cycle (`SW_LGT_001`).
+`app::CCentralVehicleComputer` registers the tasks in this order: dispatcher, brakes manager, lighting manager. The lighting manager therefore reads the brake unit status of the same cycle (`SW_LGT_001`).
 
 ## Brakes manager
 
@@ -47,7 +47,7 @@ flowchart LR
 
 ## Memory and threads
 
-Both managers run only on the logic thread and allocate nothing in a cycle (`SW_BRK_002`, `SW_LGT_005`). They hold references to the dispatcher, the status entry, the bus and the interface status; their owners in `main` must outlive them.
+Both managers run only on the logic thread and allocate nothing in a cycle (`SW_BRK_002`, `SW_LGT_005`). They hold references to the dispatcher, the status entry, the bus and the interface status; their owner, `app::CCentralVehicleComputer`, holds them as members declared before the managers.
 
 ## Requirement coverage
 
