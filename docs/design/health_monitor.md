@@ -10,7 +10,7 @@ Requirements: `docs/requirements/sw_health_monitor.sdoc`. The continuous BIT of 
 | `include/managers/system_health_counters.hpp`, `src/managers/system_health_counters.cpp` | `CSystemHealthCounters`, over the scheduler, the bus, the receive thread and the interface status |
 | `include/managers/health_monitor.hpp`, `src/managers/health_monitor.cpp` | `CHealthMonitor` |
 
-`CHealthMonitor` is a `core::ITask` that reads `IHealthCounters`; tests give it a fake, `main` gives it `CSystemHealthCounters`. Namespace `cvc::managers`.
+`CHealthMonitor` is a `core::ITask` that reads `IHealthCounters`; tests give it a fake, `app::CCentralVehicleComputer` gives it `CSystemHealthCounters`. Namespace `cvc::managers`.
 
 ## Each cycle
 
@@ -26,7 +26,7 @@ Requirements: `docs/requirements/sw_health_monitor.sdoc`. The continuous BIT of 
 
 `init()` takes the current counters as the start of the first window, so counts from before do not become faults.
 
-`main` registers the health monitor right after the dispatcher, before the unit managers, and adds its faults to the vehicle state manager like a unit's.
+`app::CCentralVehicleComputer` registers the health monitor right after the dispatcher, before the unit managers, and adds its faults to the vehicle state manager like a unit's.
 
 ## Requirement coverage
 

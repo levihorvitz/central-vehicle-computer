@@ -32,11 +32,11 @@ It publishes the engine unit's status and has the engine's faults ([fault handli
 - `onMessage()` also passes EngineBitStatus to the base with `reportPowerOnBit()`; an invalid value counts as Failed (`SW_ENG_006`).
 - `onInit()` forgets the last message.
 
-No other manager reads the engine status yet; the vehicle state manager reads its faults. `main` runs the engine manager first among the managers, as the first reporting manager (ADR 0002).
+No other manager reads the engine status yet; the vehicle state manager reads its faults. `app::CCentralVehicleComputer` runs the engine manager first among the managers, as the first reporting manager (ADR 0002).
 
 ## Memory and threads
 
-Only on the logic thread; no allocation in a cycle (`SW_ENG_002`). It holds references to the dispatcher and the status entry; their owners in `main` must outlive it.
+Only on the logic thread; no allocation in a cycle (`SW_ENG_002`). It holds references to the dispatcher and the status entry; their owner, `app::CCentralVehicleComputer`, holds them as members declared before the manager.
 
 ## Requirement coverage
 

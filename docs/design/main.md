@@ -1,6 +1,8 @@
-# Detailed design — Start-up and shutdown (`main`)
+# Detailed design — The central vehicle computer and its start-up and shutdown
 
-The executable `central_vehicle_computer` (`apps/central_vehicle_computer/main.cpp`) builds every component, starts them in a fixed order, and runs the cycle until `SIGINT` or `SIGTERM`. It holds no logic of its own.
+The system is one class, `app::CCentralVehicleComputer` (`include/app/central_vehicle_computer.hpp`, library `cvc_app`). It owns every component and wires them together, starts them in a fixed order, runs the cycle until `requestStop()`, shuts them down and prints a summary, all in `run()`.
+
+The program `central_vehicle_computer` (`apps/central_vehicle_computer/main.cpp`) only brings the system up: it reads the arguments, creates the system clock, the SocketCAN bus and the system, sends `SIGINT` and `SIGTERM` to `requestStop()`, and calls `run()`. It holds no logic of its own. The clock and the bus are injected, so the same system can run on another clock and bus.
 
 ## Usage
 
@@ -20,8 +22,8 @@ The executable `central_vehicle_computer` (`apps/central_vehicle_computer/main.c
 
 ## Shutdown
 
-After `run()` returns: stop the receive thread, close the bus, stop the DTC writer and write the stored DTCs once more, then print the scheduler statistics, the receive, E2E and send counts (with the failed DASHBOARD_STATUS and BIT_REQUEST sends), the vehicle state, the active faults of each unit, and the stored DTCs.
+After the scheduler stops, still in `run()`: stop the receive thread, close the bus, stop the DTC writer and write the stored DTCs once more, then print the scheduler statistics, the receive, E2E and send counts (with the failed DASHBOARD_STATUS and BIT_REQUEST sends), the vehicle state, the active faults of each unit, and the stored DTCs.
 
 ## Memory
 
-The receive queue (512 frames) has static storage, so it does not depend on the stack size. Every other component lives in `main`'s frame and outlives the scheduler run. Each component states its own no-allocation requirement (ADR 0005).
+The system holds the receive queue (512 frames) and the DTC store, so `main` gives it static storage, with the clock and the bus: it does not depend on the stack size. The three are built in that order, so the system is destroyed before the bus and the clock it refers to. Each component states its own no-allocation requirement (ADR 0005).

@@ -51,7 +51,7 @@ The engine and brakes managers run before the vehicle state manager, so their fa
 
 ## Memory and threads
 
-Only on the logic thread; no allocation in `step()` (`SW_VSM_005`): the units are a fixed array of pointers to status entries. The entries, the bus and the interface status are owned by `main` and outlive the manager.
+Only on the logic thread; no allocation in `step()` (`SW_VSM_005`): the units are a fixed array of pointers to status entries. The entries, the bus and the interface status are owned by `app::CCentralVehicleComputer` and outlive the manager.
 
 ## Requirement coverage
 

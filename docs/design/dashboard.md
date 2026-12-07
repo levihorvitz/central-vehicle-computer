@@ -32,7 +32,7 @@ flowchart LR
 
 `include/managers/dashboard_manager.hpp`. A reacting task after the vehicle state manager; like it, a plain `ITask`, because it has no status message of its own.
 
-- **Inputs.** `addUnit(faultsReader, dtcs)` before the first step, up to 8 units (`SW_DSH_005`): the `SUnitFaults` status entry of each unit and the DTC of each of its faults (`diagnostics::SUnitDtcs`, the same table the DTC recorder uses). `main` adds the health monitor and the three units.
+- **Inputs.** `addUnit(faultsReader, dtcs)` before the first step, up to 8 units (`SW_DSH_005`): the `SUnitFaults` status entry of each unit and the DTC of each of its faults (`diagnostics::SUnitDtcs`, the same table the DTC recorder uses). `app::CCentralVehicleComputer` adds the health monitor and the three units.
 - **Lamps** (`SW_DSH_001`). From `SUnitFaults::activeSeverities`, a bit per severity that the manager base and the health monitor set with `addActiveSeverity()`. `highestSeverity` alone is not enough: with a Critical fault active, a Warning would be hidden, and both lamps should show.
 - **Fault list** (`SW_DSH_003`). Every cycle the active DTCs are collected into a fixed array of 32, in unit order and in each unit silence, self-test, then the fault table by bit; faults without a DTC are skipped. Each message carries the count and the entry at `nextIndex_`, which then moves on and wraps; when the list becomes shorter than `nextIndex_`, the turn starts again from 0.
 - **Sending** (`SW_DSH_002`, `SW_DSH_004`). `comm::CMessageSender<SDashboardStatus>`: encodes, adds the E2E counter and CRC, sends, counts a failed send and marks the interface lost when the bus reports it. The lighting and vehicle state managers send through the same template.

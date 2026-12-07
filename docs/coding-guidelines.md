@@ -29,7 +29,7 @@ A reference or pointer to a status entry (`shared_buffer::CStatusEntry<T>`) says
 - `CStatusEntry<T>&`: the component publishes through it. The name ends in `Writer`: `statusWriter_`, `faultsWriter`.
 - An array of readers gets a plural name: `unitFaultsReaders_`.
 
-The entries themselves, where they are created (`main`, test fixtures), have neither suffix: their owner is neither the reader nor the writer.
+The entries themselves, where they are created (`app::CCentralVehicleComputer`, test fixtures), have neither suffix: their owner is neither the reader nor the writer.
 
 ## Files and folders
 
