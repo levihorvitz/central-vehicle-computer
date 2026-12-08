@@ -29,23 +29,36 @@ public:
     static constexpr core::TDuration kResponseTimeout = std::chrono::seconds(1);
     // After a response pending: P2*server_max, 5 s by default (ISO 14229-2).
     static constexpr core::TDuration kPendingResponseTimeout = std::chrono::seconds(5);
+    static constexpr std::uint8_t kPositiveResponseOffset = 0x40U;
     static constexpr std::uint8_t kNegativeResponse = 0x7FU;
     static constexpr std::uint8_t kResponsePending = 0x78U;
 
     CDiagnosticClient(comm::ICanBus& bus, comm::TMessageId requestId, comm::TMessageId responseId) noexcept;
 
-    // request: at most 7 bytes. On kOk, response holds responseLength bytes.
+    // request: at most 7 bytes. On kOk, response holds responseLength bytes. Only an answer to the service of
+    // the request counts; other answers on the response identifier are ignored (SW_DIAG_013).
     [[nodiscard]]
     ERequestResult request(const std::uint8_t* request, std::size_t requestLength, TResponse& response,
                            std::size_t& responseLength) noexcept;
 
 private:
+    using TDeadline = std::chrono::steady_clock::time_point;
+
+    // Whether a single or first frame starts an answer to the service: its positive response or 7F <service>.
+    [[nodiscard]]
+    static bool answers(const comm::SCanFrame& frame, std::uint8_t service) noexcept;
+
     [[nodiscard]]
     static bool isResponsePending(const comm::SCanFrame& frame) noexcept;
 
-    // The next frame with the response identifier, or false after timeout.
+    // The next frame with the response identifier that starts an answer to the service, or false at the
+    // deadline.
     [[nodiscard]]
-    bool receiveResponseFrame(comm::SCanFrame& frame, core::TDuration timeout) noexcept;
+    bool receiveAnswer(comm::SCanFrame& frame, std::uint8_t service, TDeadline deadline) noexcept;
+
+    // The next frame with the response identifier, or false at the deadline.
+    [[nodiscard]]
+    bool receiveResponseFrame(comm::SCanFrame& frame, TDeadline deadline) noexcept;
 
     comm::ICanBus& bus_;
     comm::TMessageId requestId_;

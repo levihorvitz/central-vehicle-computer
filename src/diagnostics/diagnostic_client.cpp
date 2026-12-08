@@ -23,16 +23,18 @@ ERequestResult CDiagnosticClient::request(const std::uint8_t* request, std::size
         return ERequestResult::kSendFailed;
     }
 
+    const std::uint8_t service = request[0];
     comm::SCanFrame received;
-    core::TDuration timeout = kResponseTimeout;
+    TDeadline deadline = std::chrono::steady_clock::now() + kResponseTimeout;
     while (true) {
-        if (!receiveResponseFrame(received, timeout)) {
+        if (!receiveAnswer(received, service, deadline)) {
             return ERequestResult::kTimeout;
         }
         if (!isResponsePending(received)) {
             break;
         }
-        timeout = kPendingResponseTimeout;  // The final response follows (ISO 14229-1, NRC 0x78).
+        // The final response follows (ISO 14229-1, NRC 0x78).
+        deadline = std::chrono::steady_clock::now() + kPendingResponseTimeout;
     }
     switch (iso_tp::frameType(received)) {
         case EFrameType::kSingle: {
@@ -71,7 +73,7 @@ ERequestResult CDiagnosticClient::request(const std::uint8_t* request, std::size
 
     std::uint8_t expectedSequence = 1U;
     while (done < length) {
-        if (!receiveResponseFrame(received, kResponseTimeout)) {
+        if (!receiveResponseFrame(received, std::chrono::steady_clock::now() + kResponseTimeout)) {
             return ERequestResult::kTimeout;
         }
         if (iso_tp::frameType(received) != EFrameType::kConsecutive || (received.data[0] & 0x0FU) != expectedSequence) {
@@ -87,15 +89,46 @@ ERequestResult CDiagnosticClient::request(const std::uint8_t* request, std::size
     return ERequestResult::kOk;
 }
 
+// ISO 14229-1 and ISO 15031-5 match an answer to its request by the service: the positive response is the
+// service + 0x40, the negative one 7F <service>. Other testers' answers come on the same identifier: on the
+// vehicle, the drive logger polls the same engine control unit with service 01.
+bool CDiagnosticClient::answers(const comm::SCanFrame& frame, std::uint8_t service) noexcept {
+    std::size_t first = 0U;  // Where the message starts in the frame.
+    switch (iso_tp::frameType(frame)) {
+        case EFrameType::kSingle:
+            first = 1U;
+            break;
+        case EFrameType::kFirst:
+            first = 2U;
+            break;
+        case EFrameType::kConsecutive:
+        case EFrameType::kFlowControl:
+        case EFrameType::kInvalid:
+            return false;
+    }
+    const std::uint8_t responseService = frame.data[first];
+    return responseService == static_cast<std::uint8_t>(service + kPositiveResponseOffset) ||
+           (responseService == kNegativeResponse && frame.data[first + 1U] == service);
+}
+
 // A single frame 7F <service> 78: the server needs more time and sends the final response later.
 bool CDiagnosticClient::isResponsePending(const comm::SCanFrame& frame) noexcept {
     return iso_tp::frameType(frame) == EFrameType::kSingle && (frame.data[0] & 0x0FU) == 3U &&
            frame.data[1] == kNegativeResponse && frame.data[3] == kResponsePending;
 }
 
+// Answers to other testers do not extend the wait: the deadline holds for the whole wait.
+bool CDiagnosticClient::receiveAnswer(comm::SCanFrame& frame, std::uint8_t service, TDeadline deadline) noexcept {
+    while (receiveResponseFrame(frame, deadline)) {
+        if (answers(frame, service)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Other units keep sending while the tool waits, so the timeout is a deadline for the whole wait.
-bool CDiagnosticClient::receiveResponseFrame(comm::SCanFrame& frame, core::TDuration timeout) noexcept {
-    const auto deadline = std::chrono::steady_clock::now() + timeout;
+bool CDiagnosticClient::receiveResponseFrame(comm::SCanFrame& frame, TDeadline deadline) noexcept {
     comm::SReceivedFrame received{};
     while (true) {
         const auto remaining = deadline - std::chrono::steady_clock::now();

@@ -122,3 +122,31 @@ TEST_F(CDiagnosticClientTest, GivesAnotherNegativeResponseAsTheResponse) {
     EXPECT_EQ(length_, 3U);
     EXPECT_EQ(response_[2], 0x21);
 }
+
+// On the vehicle the drive logger polls the same engine control unit, whose answers to it come on the same
+// identifier while the tool waits for its own.
+// SW_DIAG_013
+TEST_F(CDiagnosticClientTest, IgnoresTheAnswersToAnotherTestersRequests) {
+    bus_.deliver(frame(kResponseId, {0x04, 0x41, 0x0D, 0x32, 0x00}));                    // 41 0D: vehicle speed.
+    bus_.deliver(frame(kResponseId, {0x03, 0x7F, 0x01, 0x12}));                          // A refusal of service 01.
+    bus_.deliver(frame(kResponseId, {0x10, 0x14, 0x49, 0x02, 0x01, 0x57, 0x30, 0x4C}));  // The start of a VIN.
+    bus_.deliver(frame(kResponseId, {0x21, 0x30, 0x30, 0x30, 0x30, 0x34, 0x33, 0x4D}));
+    bus_.deliver(frame(kResponseId, {0x02, 0x43, 0x00}));
+
+    ASSERT_EQ(read(), ERequestResult::kOk);
+
+    EXPECT_EQ(length_, 2U);
+    EXPECT_EQ(response_[0], 0x43);
+    SCanFrame sent;
+    ASSERT_TRUE(bus_.takeTransmitted(sent));   // The request.
+    EXPECT_FALSE(bus_.takeTransmitted(sent));  // No flow control for another tester's VIN.
+}
+
+// SW_DIAG_013
+TEST_F(CDiagnosticClientTest, TimesOutWhenOnlyAnotherTesterGetsAnswers) {
+    for (int i = 0; i < 20; ++i) {
+        bus_.deliver(frame(kResponseId, {0x04, 0x41, 0x0D, 0x32, 0x00}));
+    }
+
+    EXPECT_EQ(read(), ERequestResult::kTimeout);
+}

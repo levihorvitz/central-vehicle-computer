@@ -121,6 +121,7 @@ sequenceDiagram
 | `SW_DIAG_010` No waiting in the cycle | `CDtcWriter::offer()`, `CDiagnosticServer::sendConsecutiveFrames()` |
 | `SW_DIAG_011` Self-test on request | `CDiagnosticServer::handleRoutineControl()`, `answerSelfTest()`; `CDiagnosticClient` (response pending) |
 | `SW_DIAG_012` Self-test request refused | `CDiagnosticServer::handleRoutineControl()` |
+| `SW_DIAG_013` Answer to the tool's request | `CDiagnosticClient::answers()`, `receiveAnswer()` |
 | `SW_IBIT_001` Request | `CInitiatedBitRunner::start()`, `step()` |
 | `SW_IBIT_002` Result | `CInitiatedBitRunner::step()`, `takeResult()` |
 | `SW_IBIT_003` No response | `CInitiatedBitRunner::step()`, `bitStatus()`, `kTimeout` |

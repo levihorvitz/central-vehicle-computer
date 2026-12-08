@@ -210,3 +210,17 @@ VERIFICATION: Test
 RELATIONS:
 - TYPE: Parent
   VALUE: SYS_DIAG_003
+
+[REQUIREMENT]
+UID: SW_DIAG_013
+STATUS: Approved
+TAGS: diagnostics
+TITLE: Answer to the tool's request
+STATEMENT: The diagnostic tool shall take as the answer to its request only a frame on the response identifier that answers the service it requested, its positive response (the service + 40) or a negative response 7F followed by the service, ignore every other frame on that identifier, and give up 1 s after the request (5 s after a response pending) however many other frames arrive.
+RATIONALE: Other testers get their answers on the same identifier: on the vehicle the drive logger polls the same engine control unit with service 01 (SW_OBD_001), and its answers on 0x7E8 arrive while the tool waits for service 03. ISO 14229-1 and ISO 15031-5 match an answer to its request by the service.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DIAG_001
+- TYPE: Parent
+  VALUE: SYS_VEH_002

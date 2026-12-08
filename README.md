@@ -33,7 +33,7 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 
 | Done | Next |
 | --- | --- |
-| 40 system requirements and 194 software requirements across 25 components, managed in StrictDoc with traceability | The first drive in the car: measure the gear ratios, check the bit rate and the timestamps |
+| 40 system requirements and 195 software requirements across 25 components, managed in StrictDoc with traceability | The first drive in the car: measure the gear ratios, check the bit rate and the timestamps |
 | Software architecture and ADRs 0001–0018 | GPS PPS for 1 ms timestamps; a dashboard in the car |
 | Cyclic scheduler at 50 Hz with timing statistics and overrun handling | Event entries of the shared buffer |
 | Communication layer: SocketCAN bus, receive thread with a lock-free queue, receive dispatcher, E2E protection, message codec generated from the DBC | |
