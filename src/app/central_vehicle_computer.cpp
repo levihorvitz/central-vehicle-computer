@@ -135,7 +135,8 @@ SUnitDtcs airConditioningDtcs() noexcept {
 
 // 1. Construct: constructors only store their dependencies (ADR 0009).
 CCentralVehicleComputer::CCentralVehicleComputer(core::IClock& clock, comm::ICanBus& bus,
-                                                 std::string_view interfaceName, const char* dtcFilePath) noexcept
+                                                 std::string_view interfaceName, const char* dtcFilePath,
+                                                 core::ILivenessListener* liveness) noexcept
     : clock_(clock),
       bus_(bus),
       interfaceName_(interfaceName),
@@ -152,7 +153,7 @@ CCentralVehicleComputer::CCentralVehicleComputer(core::IClock& clock, comm::ICan
                        airConditioningFaults_),
       dashboard_(bus_, interfaceStatus_),
       initiatedBit_(clock_, bus_, interfaceStatus_),
-      scheduler_(clock_, kCyclePeriod),
+      scheduler_(clock_, kCyclePeriod, liveness),
       healthCounters_(scheduler_, bus_, rxThread_, interfaceStatus_),
       health_(clock_, healthCounters_, healthFaults_),
       dtcFile_(dtcFilePath_),

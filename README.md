@@ -47,7 +47,7 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 | Simulated engine, brake, lighting, battery, door and A/C units, with keys to inject faults | |
 | Communication matrix (ICD) v1.3.0 for six units and the dashboard | |
 | Car stage, tested against fakes: drive logger reading OBD-II read-only within 20 requests per second, GPS (NMEA), gear estimation, a CSV log per drive with the GPS against speedometer comparison, systemd watchdog; a simulated OBD-II ECU and the car's fault codes from the diagnostic tool | |
-| 571 unit tests; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, runs the smoke test on `vcan0`, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
+| 571 unit tests, and a software-in-the-loop test of the whole central computer with the six simulated units against the system requirements' reaction times, in virtual time; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, runs the smoke test on `vcan0`, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
 
 Next phase: the first drives in the Peugeot 208, then release `v1.0.0`. Work is tracked on the project board.
 
@@ -60,6 +60,7 @@ Next phase: the first drives in the Peugeot 208, then release `v1.0.0`. Work is 
 | Interface control document under change requests and semantic versioning | [icd/central_vehicle_computer.dbc](icd/central_vehicle_computer.dbc), [docs/icd](docs/icd) |
 | Detailed design before implementation | [docs/design](docs/design) |
 | Test-driven development; injected clock for deterministic timing tests | [tests](tests) |
+| Software-in-the-loop test: the whole central computer against the system requirements, in virtual time | [design](docs/design/sil_test.md), [tests/sil](tests/sil) |
 | No dynamic allocation after initialisation; strict warnings as errors; clang-format and clang-tidy in CI | [docs/coding-guidelines.md](docs/coding-guidelines.md), [.clang-tidy](.clang-tidy) |
 | Protected `main`: pull request, review and green CI for every change | `.github/workflows` |
 | Semantic versioning: the version set once in CMake and printed by every program (`--version`); releases built, tested and packaged by CI from a tag | [ADR 0019](docs/adr/0019-versioning-and-releases.md), [release workflow](.github/workflows/release.yml) |

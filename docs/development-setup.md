@@ -98,6 +98,8 @@ Before opening a pull request, run `scripts/build_and_test.sh`. It builds and te
 
 Then run `scripts/lint.sh`. It checks the formatting of every C++ file with clang-format (`.clang-format`), checks that no ADR is still Proposed (`scripts/check_adr_status.py`), and runs clang-tidy (`.clang-tidy`) on `src/` and `apps/`, as CI does. To fix the formatting of a file: `clang-format-18 -i <file>`.
 
+`ctest` also runs the software-in-the-loop test (`sil_tests`): the whole central computer with the six simulated units in virtual time, checked against the reaction times of the system requirements ([design](design/sil_test.md)).
+
 Finally run `scripts/smoke_test.sh` (vcan0 up first). The unit tests run against fakes; the smoke test runs the real programs together on vcan0 and the real clock: the six simulated units with the central computer (vehicle state Normal, no DTC, every unit's self-test passes), the web dashboard (with `curl`), and the drive logger with the simulated OBD-II ECU (a drive logged with the vehicle's values, the vehicle's DTCs read). It prints PASS or FAIL for each check and keeps the programs' logs when a check fails.
 
 ## 8. Virtual CAN
