@@ -11,6 +11,7 @@
 #include "comm/interface_status.hpp"
 #include "comm/message_codec.hpp"
 #include "core/clock.hpp"
+#include "core/liveness.hpp"
 #include "core/scheduler.hpp"
 #include "diagnostics/diagnostic_server.hpp"
 #include "diagnostics/dtc_file.hpp"
@@ -47,8 +48,9 @@ namespace cvc::app {
 class CCentralVehicleComputer final {
 public:
     // interfaceName and dtcFilePath must outlive the object (the program passes argv or constants).
+    // liveness, if given, is notified at the end of every cycle (the software-in-the-loop test uses it).
     CCentralVehicleComputer(core::IClock& clock, comm::ICanBus& bus, std::string_view interfaceName,
-                            const char* dtcFilePath) noexcept;
+                            const char* dtcFilePath, core::ILivenessListener* liveness = nullptr) noexcept;
 
     CCentralVehicleComputer(const CCentralVehicleComputer&) = delete;
     CCentralVehicleComputer& operator=(const CCentralVehicleComputer&) = delete;

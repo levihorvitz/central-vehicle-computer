@@ -136,6 +136,18 @@ target_include_directories(simulation_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(simulation_tests PRIVATE cvc_simulation GTest::gtest_main)
 gtest_discover_tests(simulation_tests NO_PRETTY_VALUES)
 
+# Software-in-the-loop: the whole central computer with the simulated units, in the fake clock's time
+# (docs/design/sil_test.md).
+add_executable(sil_tests
+    fakes/fake_can_bus.cpp
+    sil/central_vehicle_computer_sil_test.cpp
+    sil/sil_can_bus.cpp
+    sil/sil_vehicle.cpp
+)
+target_include_directories(sil_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(sil_tests PRIVATE cvc_app cvc_simulation GTest::gtest_main)
+gtest_discover_tests(sil_tests)
+
 add_executable(socketcan_tests
     comm/can_bus_contract_test.cpp
     comm/socket_can_bus_test.cpp

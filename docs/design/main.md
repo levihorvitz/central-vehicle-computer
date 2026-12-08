@@ -2,7 +2,7 @@
 
 The system is one class, `app::CCentralVehicleComputer` (`include/app/central_vehicle_computer.hpp`, library `cvc_app`). It owns every component and wires them together, starts them in a fixed order, runs the cycle until `requestStop()`, shuts them down and prints a summary, all in `run()`.
 
-The program `central_vehicle_computer` (`apps/central_vehicle_computer/main.cpp`) only brings the system up: it reads the arguments, creates the system clock, the SocketCAN bus and the system, sends `SIGINT` and `SIGTERM` to `requestStop()`, and calls `run()`. It holds no logic of its own. The clock and the bus are injected, so the same system can run on another clock and bus.
+The program `central_vehicle_computer` (`apps/central_vehicle_computer/main.cpp`) only brings the system up: it reads the arguments, creates the system clock, the SocketCAN bus and the system, sends `SIGINT` and `SIGTERM` to `requestStop()`, and calls `run()`. It holds no logic of its own. The clock and the bus are injected, so the same system can run on another clock and bus. An optional liveness listener is notified at the end of every cycle; the [software-in-the-loop test](sil_test.md) uses it to run the simulated units around the computer, on the fake clock and in-memory buses.
 
 ## Usage
 
