@@ -9,7 +9,7 @@
 #include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::managers {
@@ -28,8 +28,8 @@ public:
     static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kCritical;  // [SW_BRK_003]
 
     CBrakesManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                   shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& statusWriter,
-                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept;
+                   shared_buffer::CStatusWriter<shared_buffer::SBrakeUnitStatus> statusWriter,
+                   shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept;
 
     CBrakesManager(const CBrakesManager&) = delete;
     CBrakesManager& operator=(const CBrakesManager&) = delete;
@@ -51,7 +51,7 @@ private:
     [[nodiscard]]
     bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 
-    shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& statusWriter_;
+    shared_buffer::CStatusWriter<shared_buffer::SBrakeUnitStatus> statusWriter_;
     comm::SBrakeStatus latest_{};
     bool hasMessage_ = false;
 };

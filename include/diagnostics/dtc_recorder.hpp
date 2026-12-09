@@ -10,7 +10,7 @@
 #include "diagnostics/dtc_store.hpp"
 #include "diagnostics/unit_dtcs.hpp"
 #include "diagnostics/wall_clock.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_reader.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::diagnostics {
@@ -33,8 +33,7 @@ public:
     // without side effects when kMaxUnits units are already added or a step has run.
     // [SW_DIAG_001]
     [[nodiscard]]
-    bool addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader,
-                 const SUnitDtcs& dtcs) noexcept;
+    bool addUnit(shared_buffer::CStatusReader<shared_buffer::SUnitFaults> faultsReader, const SUnitDtcs& dtcs) noexcept;
 
     // Nothing to prepare; returns true (ADR 0020).
     [[nodiscard]]
@@ -45,7 +44,7 @@ public:
 
 private:
     struct SUnit {
-        const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>* faultsReader = nullptr;
+        shared_buffer::CStatusReader<shared_buffer::SUnitFaults> faultsReader{};
         SUnitDtcs dtcs{};
         shared_buffer::SUnitFaults previous{};  // As published in the previous cycle.
     };

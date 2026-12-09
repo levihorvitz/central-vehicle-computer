@@ -1,5 +1,7 @@
 #include "vehicle/obd_poller.hpp"
 
+#include <utility>
+
 #include "diagnostics/iso_tp.hpp"
 
 namespace cvc::vehicle {
@@ -11,8 +13,8 @@ constexpr std::uint8_t kNegativeResponse = 0x7FU;
 }  // namespace
 
 CObdPoller::CObdPoller(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::ICanBus& bus,
-                       shared_buffer::CStatusEntry<SVehicleValues>& valuesWriter) noexcept
-    : clock_(clock), dispatcher_(dispatcher), bus_(bus), valuesWriter_(valuesWriter) {}
+                       shared_buffer::CStatusWriter<SVehicleValues> valuesWriter) noexcept
+    : clock_(clock), dispatcher_(dispatcher), bus_(bus), valuesWriter_(std::move(valuesWriter)) {}
 
 bool CObdPoller::init() noexcept {
     if (!registered_) {

@@ -15,7 +15,8 @@
 #include "managers/manager_base.hpp"
 #include "shared_buffer/battery_unit_status.hpp"
 #include "shared_buffer/engine_unit_status.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_reader.hpp"
+#include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "shared_buffer/vehicle_state.hpp"
 
@@ -33,11 +34,11 @@ public:
     static constexpr float kMinBatteryVoltageV = 12.0F;                                           // [SW_AC_001]
 
     CAirConditioningManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                            const shared_buffer::CStatusEntry<shared_buffer::EVehicleState>& vehicleStateReader,
-                            const shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& engineUnitReader,
-                            const shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& batteryUnitReader,
+                            shared_buffer::CStatusReader<shared_buffer::EVehicleState> vehicleStateReader,
+                            shared_buffer::CStatusReader<shared_buffer::SEngineUnitStatus> engineUnitReader,
+                            shared_buffer::CStatusReader<shared_buffer::SBatteryUnitStatus> batteryUnitReader,
                             comm::ICanBus& bus, comm::CInterfaceStatus& interfaceStatus,
-                            shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept;
+                            shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept;
 
     CAirConditioningManager(const CAirConditioningManager&) = delete;
     CAirConditioningManager& operator=(const CAirConditioningManager&) = delete;
@@ -66,9 +67,9 @@ private:
     [[nodiscard]]
     bool compressorAllowed() const noexcept;
 
-    const shared_buffer::CStatusEntry<shared_buffer::EVehicleState>& vehicleStateReader_;
-    const shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& engineUnitReader_;
-    const shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& batteryUnitReader_;
+    shared_buffer::CStatusReader<shared_buffer::EVehicleState> vehicleStateReader_;
+    shared_buffer::CStatusReader<shared_buffer::SEngineUnitStatus> engineUnitReader_;
+    shared_buffer::CStatusReader<shared_buffer::SBatteryUnitStatus> batteryUnitReader_;
     comm::CMessageSender<comm::SAcCommand> commandSender_;
     comm::SAcStatus latest_{};
     bool hasMessage_ = false;

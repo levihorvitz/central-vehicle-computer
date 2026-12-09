@@ -1,6 +1,7 @@
 #include "managers/lighting_manager.hpp"
 
 #include <cstddef>
+#include <utility>
 
 #include "managers/bit_status_from_message.hpp"
 
@@ -12,10 +13,11 @@ using shared_buffer::EBrakePedal;
 using shared_buffer::SBrakeUnitStatus;
 
 CLightingManager::CLightingManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                                   const shared_buffer::CStatusEntry<SBrakeUnitStatus>& brakeUnitReader,
-                                   comm::ICanBus& bus, comm::CInterfaceStatus& interfaceStatus,
-                                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
-    : CManagerBase(clock, dispatcher, comm::SLightStatus::kId, faultsWriter, kSilenceSeverity, kFaultSeverities),
+                                   shared_buffer::CStatusReader<SBrakeUnitStatus> brakeUnitReader, comm::ICanBus& bus,
+                                   comm::CInterfaceStatus& interfaceStatus,
+                                   shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
+    : CManagerBase(clock, dispatcher, comm::SLightStatus::kId, std::move(faultsWriter), kSilenceSeverity,
+                   kFaultSeverities),
       brakeUnitReader_(brakeUnitReader),
       commandSender_(bus, interfaceStatus) {}
 

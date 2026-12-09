@@ -128,3 +128,12 @@ TITLE: No allocation
 STATEMENT: Publishing to and reading from a status entry shall not allocate memory.
 RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005). Publishing and reading happen inside the cycle.
 VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_BUF_008
+STATUS: Approved
+TAGS: shared_buffer, derived
+TITLE: One writer, any number of readers
+STATEMENT: Each status entry shall give publish access to one component only, and read-only access to any number of components. A component given read access shall not be able to publish. Asking an entry for a second publish access shall be detected as a programming error before the cycle runs.
+RATIONALE: Derived from the shared buffer decision, where each signal has one publisher (ADR 0003), made checkable by the separate writer and reader types (ADR 0021). Two publishers of one signal would overwrite each other within a cycle, and a reader that could publish would bypass the unit's manager.
+VERIFICATION: Test

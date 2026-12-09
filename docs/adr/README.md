@@ -32,6 +32,7 @@ Each file in this folder records one significant design decision: the context, t
 | [0018](0018-systemd-watchdog.md) | Watchdog: the systemd service watchdog, fed by the scheduler's liveness signal | Accepted |
 | [0019](0019-versioning-and-releases.md) | Versioning and releases: one version in CMake, released by CI from a tag | Accepted |
 | [0020](0020-task-initialization.md) | Every task has init(), called by its owner from one table of tasks; power-on BIT inside the cycle | Accepted |
+| [0021](0021-status-entry-reader-writer.md) | Status entries are accessed through a writer and readers | Accepted |
 
 ## Template
 

@@ -68,7 +68,7 @@ protected:
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SBrakeUnitStatus> status_;
     CStatusEntry<SUnitFaults> faults_;
-    CBrakesManager manager_{clock_, dispatcher_, status_, faults_};
+    CBrakesManager manager_{clock_, dispatcher_, status_.writer(), faults_.writer()};
     CE2eSender sender_{SBrakeStatus::kId};
     float vehicleSpeedKmh_ = 0.0F;  // Sent in every BRAKE_STATUS.
 };
@@ -81,9 +81,9 @@ TEST_F(CBrakesManagerTest, PublishesPedalPressed) {
 
     runCycle();
 
-    ASSERT_TRUE(status_.hasValue());
-    EXPECT_EQ(status_.value().pedal, EBrakePedal::kPressed);
-    EXPECT_FALSE(status_.value().unitSilent);
+    ASSERT_TRUE(status_.reader().hasValue());
+    EXPECT_EQ(status_.reader().value().pedal, EBrakePedal::kPressed);
+    EXPECT_FALSE(status_.reader().value().unitSilent);
 }
 
 // SW_BRK_001
@@ -94,7 +94,7 @@ TEST_F(CBrakesManagerTest, PublishesPedalReleased) {
 
     runCycle();
 
-    EXPECT_EQ(status_.value().pedal, EBrakePedal::kReleased);
+    EXPECT_EQ(status_.reader().value().pedal, EBrakePedal::kReleased);
 }
 
 // SW_BRK_001
@@ -104,7 +104,7 @@ TEST_F(CBrakesManagerTest, PublishesTheLastMessageOfTheCycle) {
 
     runCycle();
 
-    EXPECT_EQ(status_.value().pedal, EBrakePedal::kPressed);
+    EXPECT_EQ(status_.reader().value().pedal, EBrakePedal::kPressed);
 }
 
 // SW_BRK_007
@@ -114,8 +114,8 @@ TEST_F(CBrakesManagerTest, PublishesTheVehicleSpeed) {
 
     runCycle();
 
-    ASSERT_TRUE(status_.value().vehicleSpeedKmh.has_value());
-    EXPECT_FLOAT_EQ(*status_.value().vehicleSpeedKmh, 87.5F);
+    ASSERT_TRUE(status_.reader().value().vehicleSpeedKmh.has_value());
+    EXPECT_FLOAT_EQ(*status_.reader().value().vehicleSpeedKmh, 87.5F);
 }
 
 // SW_BRK_007
@@ -126,16 +126,16 @@ TEST_F(CBrakesManagerTest, TheSpeedIsUnknownWhenTheUnitIsSilent) {
     clock_.advance(70ms);
     runCycle();
 
-    EXPECT_FALSE(status_.value().vehicleSpeedKmh.has_value());
+    EXPECT_FALSE(status_.reader().value().vehicleSpeedKmh.has_value());
 }
 
 // SW_BRK_001
 TEST_F(CBrakesManagerTest, PedalIsUnknownBeforeTheFirstMessage) {
     runCycle();
 
-    ASSERT_TRUE(status_.hasValue());
-    EXPECT_EQ(status_.value().pedal, EBrakePedal::kUnknown);
-    EXPECT_FALSE(status_.value().unitSilent);
+    ASSERT_TRUE(status_.reader().hasValue());
+    EXPECT_EQ(status_.reader().value().pedal, EBrakePedal::kUnknown);
+    EXPECT_FALSE(status_.reader().value().unitSilent);
 }
 
 // SW_BRK_001
@@ -146,21 +146,21 @@ TEST_F(CBrakesManagerTest, PedalIsUnknownWhenTheUnitIsSilent) {
     clock_.advance(70ms);
     runCycle();
 
-    EXPECT_EQ(status_.value().pedal, EBrakePedal::kUnknown);
-    EXPECT_TRUE(status_.value().unitSilent);
+    EXPECT_EQ(status_.reader().value().pedal, EBrakePedal::kUnknown);
+    EXPECT_TRUE(status_.reader().value().unitSilent);
 }
 
 // SW_BRK_001
 TEST_F(CBrakesManagerTest, PedalIsKnownAgainWhenTheUnitReportsAgain) {
     clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
-    ASSERT_TRUE(status_.value().unitSilent);
+    ASSERT_TRUE(status_.reader().value().unitSilent);
 
     deliverBrakeStatus(false);
     runCycle();
 
-    EXPECT_EQ(status_.value().pedal, EBrakePedal::kReleased);
-    EXPECT_FALSE(status_.value().unitSilent);
+    EXPECT_EQ(status_.reader().value().pedal, EBrakePedal::kReleased);
+    EXPECT_FALSE(status_.reader().value().unitSilent);
 }
 
 // SW_BRK_001
@@ -170,7 +170,7 @@ TEST_F(CBrakesManagerTest, PublishesInEveryCycle) {
     runCycle();
     runCycle();
 
-    EXPECT_EQ(status_.publishCount(), 3U);
+    EXPECT_EQ(status_.reader().publishCount(), 3U);
 }
 
 // SW_BRK_001
@@ -181,7 +181,7 @@ TEST_F(CBrakesManagerTest, InitAgainForgetsThePedal) {
     ASSERT_TRUE(manager_.init());
     runCycle();
 
-    EXPECT_EQ(status_.value().pedal, EBrakePedal::kUnknown);
+    EXPECT_EQ(status_.reader().value().pedal, EBrakePedal::kUnknown);
 }
 
 // SW_BRK_002
@@ -194,7 +194,7 @@ TEST_F(CBrakesManagerTest, DoesNotAllocateWhileRunningACycle) {
     const std::size_t after = allocationCount();
 
     EXPECT_EQ(after - before, 0U);
-    EXPECT_EQ(status_.value().pedal, EBrakePedal::kPressed);
+    EXPECT_EQ(status_.reader().value().pedal, EBrakePedal::kPressed);
 }
 
 // SW_BRK_003
@@ -204,8 +204,8 @@ TEST_F(CBrakesManagerTest, ASilentBrakeUnitIsACriticalFault) {
     clock_.advance(60ms);
     runCycle();
 
-    EXPECT_TRUE(faults_.value().silenceFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+    EXPECT_TRUE(faults_.reader().value().silenceFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kCritical);
 }
 
 // SW_BRK_004
@@ -218,8 +218,8 @@ TEST_F(CBrakesManagerTest, AnAbsFaultIsADegradedFault) {
         runCycle();
     }
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CBrakesManager::kAbsFault);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CBrakesManager::kAbsFault);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kDegraded);
 }
 
 // SW_BRK_005
@@ -232,8 +232,8 @@ TEST_F(CBrakesManagerTest, AFailedPowerOnBitIsACriticalFault) {
         runCycle();
     }
 
-    EXPECT_TRUE(faults_.value().selfTestFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+    EXPECT_TRUE(faults_.reader().value().selfTestFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kCritical);
 }
 
 // SW_BRK_006
@@ -246,8 +246,8 @@ TEST_F(CBrakesManagerTest, PressureWithThePedalReleasedIsAWarning) {
         runCycle();
     }
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CBrakesManager::kImplausiblePressure);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CBrakesManager::kImplausiblePressure);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
 }
 
 // SW_BRK_006
@@ -260,7 +260,7 @@ TEST_F(CBrakesManagerTest, NoPressureWithThePedalPressedIsAWarning) {
         runCycle();
     }
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CBrakesManager::kImplausiblePressure);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CBrakesManager::kImplausiblePressure);
 }
 
 // SW_BRK_006
@@ -273,5 +273,5 @@ TEST_F(CBrakesManagerTest, PressureWithinTheLimitsIsNotAFault) {
         runCycle();
     }
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }

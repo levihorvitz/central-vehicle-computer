@@ -85,7 +85,7 @@ int main(int argc, char** argv) {
     CCanRxThread rxThread(bus, gRxQueue, interfaceStatus);
     CCanRxDispatcher dispatcher(gRxQueue);
     cvc::shared_buffer::CStatusEntry<cvc::vehicle::SVehicleValues> values;
-    cvc::vehicle::CObdPoller obd(clock, dispatcher, bus, values);
+    cvc::vehicle::CObdPoller obd(clock, dispatcher, bus, values.writer());
 
     cvc::platform::CPosixSerialPort gpsPort;
     const bool hasGps = std::strcmp(gpsDevice, "none") != 0;
@@ -94,11 +94,11 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "warning: cannot open GPS device %s; logging without GPS\n", gpsDevice);
     }
     cvc::shared_buffer::CStatusEntry<cvc::gps::SGpsStatus> gps;
-    cvc::gps::CGpsReceiver gpsReceiver(clock, hasGps ? &gpsPort : nullptr, gps);
+    cvc::gps::CGpsReceiver gpsReceiver(clock, hasGps ? &gpsPort : nullptr, gps.writer());
 
     const cvc::vehicle::CGearEstimator gearEstimator(cvc::app::kGearRatios);
     cvc::drive_log::CDriveLogWriter writer(logDirectory);
-    cvc::drive_log::CDriveLogger driveLogger(clock, wallClock, values, gps, gearEstimator, writer);
+    cvc::drive_log::CDriveLogger driveLogger(clock, wallClock, values.reader(), gps.reader(), gearEstimator, writer);
 
     cvc::platform::CSystemdWatchdog watchdog = cvc::platform::CSystemdWatchdog::fromEnvironment(clock);
     CCyclicScheduler scheduler(clock, cvc::app::kCyclePeriod, &watchdog);

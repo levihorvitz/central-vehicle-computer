@@ -9,7 +9,7 @@
 #include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/engine_unit_status.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::managers {
@@ -28,8 +28,8 @@ public:
     static constexpr float kCoolantTempHighDegC = 110.0F;                                          // [SW_ENG_005]
 
     CEngineManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                   shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& statusWriter,
-                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept;
+                   shared_buffer::CStatusWriter<shared_buffer::SEngineUnitStatus> statusWriter,
+                   shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept;
 
     CEngineManager(const CEngineManager&) = delete;
     CEngineManager& operator=(const CEngineManager&) = delete;
@@ -51,7 +51,7 @@ private:
     [[nodiscard]]
     bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 
-    shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& statusWriter_;
+    shared_buffer::CStatusWriter<shared_buffer::SEngineUnitStatus> statusWriter_;
     shared_buffer::SEngineUnitStatus current_{};  // Published in this cycle; the fault conditions read it.
     comm::SEngineStatus latest_{};
     bool hasMessage_ = false;

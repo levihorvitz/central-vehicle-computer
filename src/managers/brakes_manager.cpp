@@ -1,6 +1,7 @@
 #include "managers/brakes_manager.hpp"
 
 #include <cstddef>
+#include <utility>
 
 #include "managers/bit_status_from_message.hpp"
 
@@ -10,10 +11,11 @@ using shared_buffer::EBrakePedal;
 using shared_buffer::SBrakeUnitStatus;
 
 CBrakesManager::CBrakesManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                               shared_buffer::CStatusEntry<SBrakeUnitStatus>& statusWriter,
-                               shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
-    : CManagerBase(clock, dispatcher, comm::SBrakeStatus::kId, faultsWriter, kSilenceSeverity, kFaultSeverities),
-      statusWriter_(statusWriter) {}
+                               shared_buffer::CStatusWriter<SBrakeUnitStatus> statusWriter,
+                               shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
+    : CManagerBase(clock, dispatcher, comm::SBrakeStatus::kId, std::move(faultsWriter), kSilenceSeverity,
+                   kFaultSeverities),
+      statusWriter_(std::move(statusWriter)) {}
 
 bool CBrakesManager::onInit() noexcept {
     latest_ = comm::SBrakeStatus{};

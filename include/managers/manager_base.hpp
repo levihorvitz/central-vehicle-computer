@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 #include "comm/can_frame.hpp"
 #include "comm/can_rx_dispatcher.hpp"
@@ -13,7 +14,7 @@
 #include "faults/fault_clearable.hpp"
 #include "faults/fault_debouncer.hpp"
 #include "faults/fault_severity.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::managers {
@@ -30,11 +31,11 @@ public:
     // [SW_MGR_009] [SW_MGR_010]
     template <std::size_t kUnitFaultCount>
     CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
-                 shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter,
+                 shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
                  faults::EFaultSeverity silenceSeverity,
                  const std::array<faults::EFaultSeverity, kUnitFaultCount>& unitFaultSeverities) noexcept
-        : CManagerBase(clock, dispatcher, statusId, faultsWriter, silenceSeverity, unitFaultSeverities.data(),
-                       kUnitFaultCount) {
+        : CManagerBase(clock, dispatcher, statusId, std::move(faultsWriter), silenceSeverity,
+                       unitFaultSeverities.data(), kUnitFaultCount) {
         static_assert(kUnitFaultCount <= kMaxUnitFaults, "a manager has at most kMaxUnitFaults unit-specific faults");
     }
 
@@ -85,7 +86,7 @@ protected:
 
 private:
     CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
-                 shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter,
+                 shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
                  faults::EFaultSeverity silenceSeverity, const faults::EFaultSeverity* unitFaultSeverities,
                  std::size_t unitFaultCount) noexcept;
 
@@ -114,7 +115,7 @@ private:
     comm::CCanRxDispatcher& dispatcher_;
     const comm::TMessageId statusId_;
     comm::CE2eReceiver e2e_;
-    shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter_;
+    shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter_;
     const faults::EFaultSeverity silenceSeverity_;
     std::array<faults::EFaultSeverity, kMaxUnitFaults> unitFaultSeverities_{};
     const std::size_t unitFaultCount_;

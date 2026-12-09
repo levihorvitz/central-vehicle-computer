@@ -22,6 +22,7 @@ using cvc::drive_log::SDriveRecord;
 using cvc::gps::SGpsFix;
 using cvc::gps::SGpsStatus;
 using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::CStatusWriter;
 using cvc::test::CFakeClock;
 using cvc::vehicle::CGearEstimator;
 using cvc::vehicle::SGearRatios;
@@ -63,22 +64,22 @@ public:
 class CDriveLoggerTest : public ::testing::Test {
 protected:
     void SetUp() override {
-        values_.publish(SVehicleValues{});
-        gps_.publish(SGpsStatus{});
+        valuesWriter_.publish(SVehicleValues{});
+        gpsWriter_.publish(SGpsStatus{});
     }
 
     void setDriving(float speedKmh, float rpm) {
         SVehicleValues values;
         values.vehicleSpeedKmh = speedKmh;
         values.engineSpeedRpm = rpm;
-        values_.publish(values);
+        valuesWriter_.publish(values);
     }
 
     void setEngineOff() {
         SVehicleValues values;
         values.vehicleSpeedKmh = 0.0F;
         values.engineSpeedRpm = 0.0F;
-        values_.publish(values);
+        valuesWriter_.publish(values);
     }
 
     void setGpsSpeed(float speedKmh) {
@@ -88,7 +89,7 @@ protected:
         fix.speedKmh = speedKmh;
         status.fix = fix;
         status.receivedAt = clock_.now();
-        gps_.publish(status);
+        gpsWriter_.publish(status);
     }
 
     void runFor(std::chrono::milliseconds duration) {
@@ -102,10 +103,12 @@ protected:
     CFakeClock clock_;
     CFakeWallClock wallClock_;
     CStatusEntry<SVehicleValues> values_;
+    CStatusWriter<SVehicleValues> valuesWriter_ = values_.writer();
     CStatusEntry<SGpsStatus> gps_;
+    CStatusWriter<SGpsStatus> gpsWriter_ = gps_.writer();
     CGearEstimator gearEstimator_{kRatios};
     CFakeSink sink_;
-    CDriveLogger logger_{clock_, wallClock_, values_, gps_, gearEstimator_, sink_};
+    CDriveLogger logger_{clock_, wallClock_, values_.reader(), gps_.reader(), gearEstimator_, sink_};
 };
 
 }  // namespace

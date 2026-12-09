@@ -39,6 +39,7 @@ using cvc::comm::TCanRxQueue;
 using cvc::faults::EFaultSeverity;
 using cvc::managers::CAirConditioningManager;
 using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::CStatusWriter;
 using cvc::shared_buffer::EEngineState;
 using cvc::shared_buffer::EVehicleState;
 using cvc::shared_buffer::SBatteryUnitStatus;
@@ -58,13 +59,13 @@ protected:
     }
 
     void setConditions(EVehicleState state, EEngineState engine, std::optional<float> batteryV) {
-        vehicleState_.publish(state);
+        vehicleStateWriter_.publish(state);
         SEngineUnitStatus engineStatus;
         engineStatus.state = engine;
-        engineUnit_.publish(engineStatus);
+        engineUnitWriter_.publish(engineStatus);
         SBatteryUnitStatus battery;
         battery.voltageV = batteryV;
-        batteryUnit_.publish(battery);
+        batteryUnitWriter_.publish(battery);
     }
 
     void deliver(bool compressorOn, EAcBitStatus bitStatus = EAcBitStatus::kPassed) {
@@ -110,11 +111,15 @@ protected:
     TCanRxQueue rxQueue_;
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<EVehicleState> vehicleState_;
+    CStatusWriter<EVehicleState> vehicleStateWriter_ = vehicleState_.writer();
     CStatusEntry<SEngineUnitStatus> engineUnit_;
+    CStatusWriter<SEngineUnitStatus> engineUnitWriter_ = engineUnit_.writer();
     CStatusEntry<SBatteryUnitStatus> batteryUnit_;
+    CStatusWriter<SBatteryUnitStatus> batteryUnitWriter_ = batteryUnit_.writer();
     CStatusEntry<SUnitFaults> faults_;
-    CAirConditioningManager manager_{clock_,       dispatcher_, vehicleState_,    engineUnit_,
-                                     batteryUnit_, bus_,        interfaceStatus_, faults_};
+    CAirConditioningManager manager_{
+        clock_, dispatcher_,      vehicleState_.reader(), engineUnit_.reader(), batteryUnit_.reader(),
+        bus_,   interfaceStatus_, faults_.writer()};
     CE2eSender unit_{SAcStatus::kId};
     CE2eReceiver commandReceiver_{SAcCommand::kId};
 };
@@ -173,8 +178,8 @@ TEST_F(CAirConditioningManagerTest, ASilentUnitIsAWarning) {
     clock_.advance(60ms);
     static_cast<void>(runCycle());
 
-    EXPECT_TRUE(faults_.value().silenceFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_TRUE(faults_.reader().value().silenceFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
 }
 
 // SW_AC_004
@@ -183,22 +188,22 @@ TEST_F(CAirConditioningManagerTest, TheCompressorRunningWhileNotAllowedIsAWarnin
 
     runCyclesFor60ms(true);
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CAirConditioningManager::kCompressorNotAllowed);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CAirConditioningManager::kCompressorNotAllowed);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
 }
 
 // SW_AC_004
 TEST_F(CAirConditioningManagerTest, TheCompressorOffWhileAllowedIsNotAFault) {
     runCyclesFor60ms(false);  // The driver switched the A/C off.
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }
 
 // SW_AC_004
 TEST_F(CAirConditioningManagerTest, TheCompressorRunningWhileAllowedIsNotAFault) {
     runCyclesFor60ms(true);
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }
 
 // SW_AC_005
@@ -211,6 +216,6 @@ TEST_F(CAirConditioningManagerTest, AFailedSelfTestIsAWarning) {
         static_cast<void>(runCycle());
     }
 
-    EXPECT_TRUE(faults_.value().selfTestFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_TRUE(faults_.reader().value().selfTestFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
 }

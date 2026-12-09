@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <utility>
 
 namespace cvc::managers {
 
@@ -32,10 +33,11 @@ EEngineState toEngineState(const std::optional<comm::EEngineState>& state) noexc
 }  // namespace
 
 CEngineManager::CEngineManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                               shared_buffer::CStatusEntry<SEngineUnitStatus>& statusWriter,
-                               shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
-    : CManagerBase(clock, dispatcher, comm::SEngineStatus::kId, faultsWriter, kSilenceSeverity, kFaultSeverities),
-      statusWriter_(statusWriter) {}
+                               shared_buffer::CStatusWriter<SEngineUnitStatus> statusWriter,
+                               shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
+    : CManagerBase(clock, dispatcher, comm::SEngineStatus::kId, std::move(faultsWriter), kSilenceSeverity,
+                   kFaultSeverities),
+      statusWriter_(std::move(statusWriter)) {}
 
 bool CEngineManager::onInit() noexcept {
     current_ = SEngineUnitStatus{};

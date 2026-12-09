@@ -10,7 +10,7 @@
 #include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/battery_unit_status.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::managers {
@@ -29,8 +29,8 @@ public:
     static constexpr float kVoltageHighV = 15.0F;                                                 // [SW_BAT_004]
 
     CBatteryManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                    shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& statusWriter,
-                    shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept;
+                    shared_buffer::CStatusWriter<shared_buffer::SBatteryUnitStatus> statusWriter,
+                    shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept;
 
     CBatteryManager(const CBatteryManager&) = delete;
     CBatteryManager& operator=(const CBatteryManager&) = delete;
@@ -52,7 +52,7 @@ private:
     [[nodiscard]]
     bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 
-    shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& statusWriter_;
+    shared_buffer::CStatusWriter<shared_buffer::SBatteryUnitStatus> statusWriter_;
     shared_buffer::SBatteryUnitStatus current_{};  // Published in this cycle; the fault conditions read it.
     comm::SBatteryStatus latest_{};
     bool hasMessage_ = false;

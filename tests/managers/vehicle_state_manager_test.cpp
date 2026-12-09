@@ -31,6 +31,7 @@ using cvc::comm::SVehicleState;
 using cvc::faults::EFaultSeverity;
 using cvc::managers::CVehicleStateManager;
 using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::CStatusWriter;
 using cvc::shared_buffer::EVehicleState;
 using cvc::shared_buffer::SUnitFaults;
 using cvc::test::allocationCount;
@@ -51,8 +52,8 @@ class CVehicleStateManagerTest : public ::testing::Test {
 protected:
     void SetUp() override {
         ASSERT_EQ(bus_.open(CFakeCanBus::kInterfaceName, EBusMode::kSimulation), EOpenResult::kOpened);
-        ASSERT_TRUE(manager_.addUnit(engine_));
-        ASSERT_TRUE(manager_.addUnit(brakes_));
+        ASSERT_TRUE(manager_.addUnit(engine_.reader()));
+        ASSERT_TRUE(manager_.addUnit(brakes_.reader()));
         ASSERT_TRUE(manager_.init());
     }
 
@@ -66,8 +67,8 @@ protected:
         EXPECT_NE(unitReceiver_.check(frame.data), EE2eResult::kCorrupted);
         SVehicleState message;
         cvc::comm::decode(frame.data, message);
-        EXPECT_EQ(static_cast<int>(message.vehicleState), static_cast<int>(state_.value()));
-        return state_.value();
+        EXPECT_EQ(static_cast<int>(message.vehicleState), static_cast<int>(state_.reader().value()));
+        return state_.reader().value();
     }
 
     void endStartup() { clock_.advance(1080ms); }
@@ -76,9 +77,11 @@ protected:
     CFakeCanBus bus_{clock_};
     CInterfaceStatus interfaceStatus_;
     CStatusEntry<SUnitFaults> engine_;
+    CStatusWriter<SUnitFaults> engineWriter_ = engine_.writer();
     CStatusEntry<SUnitFaults> brakes_;
+    CStatusWriter<SUnitFaults> brakesWriter_ = brakes_.writer();
     CStatusEntry<EVehicleState> state_;
-    CVehicleStateManager manager_{clock_, state_, bus_, interfaceStatus_};
+    CVehicleStateManager manager_{clock_, state_.writer(), bus_, interfaceStatus_};
     CE2eReceiver unitReceiver_{SVehicleState::kId};
 };
 
@@ -102,8 +105,8 @@ TEST_F(CVehicleStateManagerTest, NormalAfterTheStartupTimeWithoutFaults) {
 // SW_VSM_001
 TEST_F(CVehicleStateManagerTest, InfoAndWarningFaultsKeepNormal) {
     endStartup();
-    engine_.publish(faultsWith(EFaultSeverity::kInfo));
-    brakes_.publish(faultsWith(EFaultSeverity::kWarning));
+    engineWriter_.publish(faultsWith(EFaultSeverity::kInfo));
+    brakesWriter_.publish(faultsWith(EFaultSeverity::kWarning));
 
     EXPECT_EQ(runCycle(), EVehicleState::kNormal);
 }
@@ -113,7 +116,7 @@ TEST_F(CVehicleStateManagerTest, LimitedInTheCycleADegradedFaultIsActive) {
     endStartup();
     ASSERT_EQ(runCycle(), EVehicleState::kNormal);
 
-    brakes_.publish(faultsWith(EFaultSeverity::kDegraded));
+    brakesWriter_.publish(faultsWith(EFaultSeverity::kDegraded));
 
     EXPECT_EQ(runCycle(), EVehicleState::kLimited);
 }
@@ -121,28 +124,28 @@ TEST_F(CVehicleStateManagerTest, LimitedInTheCycleADegradedFaultIsActive) {
 // SW_VSM_001
 TEST_F(CVehicleStateManagerTest, SafeInTheCycleACriticalFaultIsActive) {
     endStartup();
-    engine_.publish(faultsWith(EFaultSeverity::kCritical));
-    brakes_.publish(faultsWith(EFaultSeverity::kDegraded));
+    engineWriter_.publish(faultsWith(EFaultSeverity::kCritical));
+    brakesWriter_.publish(faultsWith(EFaultSeverity::kDegraded));
 
     EXPECT_EQ(runCycle(), EVehicleState::kSafe);
 }
 
 // SW_VSM_001 SW_VSM_002
 TEST_F(CVehicleStateManagerTest, FaultsDecideTheStateDuringTheStartupTime) {
-    brakes_.publish(faultsWith(EFaultSeverity::kDegraded));
+    brakesWriter_.publish(faultsWith(EFaultSeverity::kDegraded));
     EXPECT_EQ(runCycle(), EVehicleState::kLimited);
 
-    engine_.publish(faultsWith(EFaultSeverity::kCritical));
+    engineWriter_.publish(faultsWith(EFaultSeverity::kCritical));
     EXPECT_EQ(runCycle(), EVehicleState::kSafe);
 }
 
 // SW_VSM_001
 TEST_F(CVehicleStateManagerTest, BackToNormalWhenNoDegradedFaultIsActive) {
     endStartup();
-    brakes_.publish(faultsWith(EFaultSeverity::kDegraded));
+    brakesWriter_.publish(faultsWith(EFaultSeverity::kDegraded));
     ASSERT_EQ(runCycle(), EVehicleState::kLimited);
 
-    brakes_.publish(faultsWith(std::nullopt));
+    brakesWriter_.publish(faultsWith(std::nullopt));
 
     EXPECT_EQ(runCycle(), EVehicleState::kNormal);
 }
@@ -150,10 +153,10 @@ TEST_F(CVehicleStateManagerTest, BackToNormalWhenNoDegradedFaultIsActive) {
 // SW_VSM_001
 TEST_F(CVehicleStateManagerTest, StaysSafeWhileTheCriticalFaultIsActive) {
     endStartup();
-    engine_.publish(faultsWith(EFaultSeverity::kCritical));
+    engineWriter_.publish(faultsWith(EFaultSeverity::kCritical));
     ASSERT_EQ(runCycle(), EVehicleState::kSafe);
 
-    brakes_.publish(faultsWith(std::nullopt));
+    brakesWriter_.publish(faultsWith(std::nullopt));
     clock_.advance(10s);
 
     EXPECT_EQ(runCycle(), EVehicleState::kSafe);
@@ -164,7 +167,7 @@ TEST_F(CVehicleStateManagerTest, PublishesInEveryCycle) {
     static_cast<void>(runCycle());
     static_cast<void>(runCycle());
 
-    EXPECT_EQ(state_.publishCount(), 2U);
+    EXPECT_EQ(state_.reader().publishCount(), 2U);
 }
 
 // SW_VSM_004
@@ -202,10 +205,10 @@ TEST_F(CVehicleStateManagerTest, MarksTheInterfaceLostWhenTheBusReportsIt) {
 TEST_F(CVehicleStateManagerTest, AcceptsAtMostEightUnits) {
     CStatusEntry<SUnitFaults> more;
     for (std::size_t unit = 2U; unit < CVehicleStateManager::kMaxUnits; ++unit) {
-        EXPECT_TRUE(manager_.addUnit(more)) << "unit " << unit;
+        EXPECT_TRUE(manager_.addUnit(more.reader())) << "unit " << unit;
     }
 
-    EXPECT_FALSE(manager_.addUnit(more));
+    EXPECT_FALSE(manager_.addUnit(more.reader()));
 }
 
 // SW_VSM_006
@@ -213,7 +216,7 @@ TEST_F(CVehicleStateManagerTest, RefusesUnitsAfterTheFirstCycle) {
     manager_.step();
     CStatusEntry<SUnitFaults> late;
 
-    EXPECT_FALSE(manager_.addUnit(late));
+    EXPECT_FALSE(manager_.addUnit(late.reader()));
 }
 
 // SW_VSM_002
@@ -229,22 +232,22 @@ TEST_F(CVehicleStateManagerTest, InitAgainRestartsTheStartupTime) {
 
 // SW_VSM_005
 TEST_F(CVehicleStateManagerTest, DoesNotAllocateWhileRunningACycle) {
-    engine_.publish(faultsWith(EFaultSeverity::kDegraded));
+    engineWriter_.publish(faultsWith(EFaultSeverity::kDegraded));
 
     const std::size_t before = allocationCount();
     manager_.step();
     const std::size_t after = allocationCount();
 
     EXPECT_EQ(after - before, 0U);
-    EXPECT_EQ(state_.value(), EVehicleState::kLimited);
+    EXPECT_EQ(state_.reader().value(), EVehicleState::kLimited);
 }
 
 // SW_VSM_002
 TEST_F(CVehicleStateManagerTest, LeavesStartingWhenEveryUnitPassedItsPowerOnBit) {
-    engine_.publish(faultsWith(std::nullopt));
+    engineWriter_.publish(faultsWith(std::nullopt));
     EXPECT_EQ(runCycle(), EVehicleState::kStarting);  // The brakes have not passed yet.
 
-    brakes_.publish(faultsWith(std::nullopt));
+    brakesWriter_.publish(faultsWith(std::nullopt));
 
     EXPECT_EQ(runCycle(), EVehicleState::kNormal);
 }

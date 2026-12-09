@@ -2,14 +2,15 @@
 
 #include <cassert>
 #include <optional>
+#include <utility>
 
 namespace cvc::managers {
 
 using faults::EFaultSeverity;
 
 CHealthMonitor::CHealthMonitor(core::IClock& clock, const IHealthCounters& counters,
-                               shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
-    : clock_(clock), counters_(counters), faultsWriter_(faultsWriter) {}
+                               shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
+    : clock_(clock), counters_(counters), faultsWriter_(std::move(faultsWriter)) {}
 
 bool CHealthMonitor::init() noexcept {
     clearFaults();

@@ -42,6 +42,7 @@ using cvc::faults::EFaultSeverity;
 using cvc::managers::CBrakesManager;
 using cvc::managers::CLightingManager;
 using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::CStatusWriter;
 using cvc::shared_buffer::EBrakePedal;
 using cvc::shared_buffer::SBrakeUnitStatus;
 using cvc::shared_buffer::SUnitFaults;
@@ -107,8 +108,9 @@ protected:
     TCanRxQueue rxQueue_;
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SBrakeUnitStatus> brakeUnit_;
+    CStatusWriter<SBrakeUnitStatus> brakeUnitWriter_ = brakeUnit_.writer();
     CStatusEntry<SUnitFaults> faults_;
-    CLightingManager manager_{clock_, dispatcher_, brakeUnit_, bus_, interfaceStatus_, faults_};
+    CLightingManager manager_{clock_, dispatcher_, brakeUnit_.reader(), bus_, interfaceStatus_, faults_.writer()};
     CE2eSender lightingUnit_{SLightStatus::kId};
 };
 
@@ -116,7 +118,7 @@ protected:
 
 // SW_LGT_001
 TEST_F(CLightingManagerTest, RequestsBrakeLightsOnWhenThePedalIsPressed) {
-    brakeUnit_.publish(brakeUnit(EBrakePedal::kPressed));
+    brakeUnitWriter_.publish(brakeUnit(EBrakePedal::kPressed));
 
     runCycle();
 
@@ -125,7 +127,7 @@ TEST_F(CLightingManagerTest, RequestsBrakeLightsOnWhenThePedalIsPressed) {
 
 // SW_LGT_001
 TEST_F(CLightingManagerTest, RequestsBrakeLightsOffWhenThePedalIsReleased) {
-    brakeUnit_.publish(brakeUnit(EBrakePedal::kReleased));
+    brakeUnitWriter_.publish(brakeUnit(EBrakePedal::kReleased));
 
     runCycle();
 
@@ -136,7 +138,7 @@ TEST_F(CLightingManagerTest, RequestsBrakeLightsOffWhenThePedalIsReleased) {
 TEST_F(CLightingManagerTest, RequestsBrakeLightsOnWhenThePedalIsUnknown) {
     SBrakeUnitStatus silent = brakeUnit(EBrakePedal::kUnknown);
     silent.unitSilent = true;
-    brakeUnit_.publish(silent);
+    brakeUnitWriter_.publish(silent);
 
     runCycle();
 
@@ -145,7 +147,7 @@ TEST_F(CLightingManagerTest, RequestsBrakeLightsOnWhenThePedalIsUnknown) {
 
 // SW_LGT_002
 TEST_F(CLightingManagerTest, RequestsBrakeLightsOnBeforeAnyBrakeStatus) {
-    ASSERT_FALSE(brakeUnit_.hasValue());
+    ASSERT_FALSE(brakeUnit_.reader().hasValue());
 
     runCycle();
 
@@ -154,7 +156,7 @@ TEST_F(CLightingManagerTest, RequestsBrakeLightsOnBeforeAnyBrakeStatus) {
 
 // SW_LGT_003
 TEST_F(CLightingManagerTest, SendsOneProtectedCommandInEveryCycle) {
-    brakeUnit_.publish(brakeUnit(EBrakePedal::kReleased));
+    brakeUnitWriter_.publish(brakeUnit(EBrakePedal::kReleased));
     CE2eReceiver lightingUnit(SLightCommand::kId);
 
     for (int cycle = 0; cycle < 20; ++cycle) {
@@ -208,9 +210,9 @@ TEST(CBrakeLightsChainTest, BrakeStatusReachesTheCommandInTheSameCycle) {
     CCanRxDispatcher dispatcher(rxQueue);
     CStatusEntry<SBrakeUnitStatus> brakeUnit;
     CStatusEntry<SUnitFaults> brakeFaults;
-    CBrakesManager brakes(clock, dispatcher, brakeUnit, brakeFaults);
+    CBrakesManager brakes(clock, dispatcher, brakeUnit.writer(), brakeFaults.writer());
     CStatusEntry<SUnitFaults> lightingFaults;
-    CLightingManager lighting(clock, dispatcher, brakeUnit, bus, interfaceStatus, lightingFaults);
+    CLightingManager lighting(clock, dispatcher, brakeUnit.reader(), bus, interfaceStatus, lightingFaults.writer());
     ASSERT_TRUE(brakes.init());
     ASSERT_TRUE(lighting.init());
 
@@ -242,7 +244,7 @@ TEST(CBrakeLightsChainTest, BrakeStatusReachesTheCommandInTheSameCycle) {
 
 // SW_LGT_005
 TEST_F(CLightingManagerTest, DoesNotAllocateWhileRunningACycle) {
-    brakeUnit_.publish(brakeUnit(EBrakePedal::kPressed));
+    brakeUnitWriter_.publish(brakeUnit(EBrakePedal::kPressed));
     dispatcher_.step();
 
     const std::size_t before = allocationCount();
@@ -260,8 +262,8 @@ TEST_F(CLightingManagerTest, ASilentLightingUnitIsADegradedFault) {
     clock_.advance(60ms);
     runCycle();
 
-    EXPECT_TRUE(faults_.value().silenceFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+    EXPECT_TRUE(faults_.reader().value().silenceFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kDegraded);
 }
 
 // SW_LGT_006
@@ -270,7 +272,7 @@ TEST_F(CLightingManagerTest, TheSilenceFaultClearsAfterTheUnitReportsAgainFor1s)
     runCycle();
     clock_.advance(60ms);
     runCycle();
-    ASSERT_TRUE(faults_.value().silenceFaultActive);
+    ASSERT_TRUE(faults_.reader().value().silenceFaultActive);
 
     for (int cycle = 0; cycle <= 50; ++cycle) {  // 0 to 1000 ms after the first message.
         if (cycle > 0) {
@@ -280,8 +282,8 @@ TEST_F(CLightingManagerTest, TheSilenceFaultClearsAfterTheUnitReportsAgainFor1s)
         runCycle();
     }
 
-    EXPECT_FALSE(faults_.value().silenceFaultActive);
-    EXPECT_FALSE(faults_.value().highestSeverity.has_value());
+    EXPECT_FALSE(faults_.reader().value().silenceFaultActive);
+    EXPECT_FALSE(faults_.reader().value().highestSeverity.has_value());
 }
 
 // SW_LGT_007
@@ -294,8 +296,8 @@ TEST_F(CLightingManagerTest, ABrakeLightBulbFaultIsADegradedFault) {
         runCycle();
     }
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CLightingManager::kBrakeLightBulbFault);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CLightingManager::kBrakeLightBulbFault);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kDegraded);
 }
 
 // SW_LGT_008
@@ -308,13 +310,13 @@ TEST_F(CLightingManagerTest, AFailedPowerOnBitIsADegradedFault) {
         runCycle();
     }
 
-    EXPECT_TRUE(faults_.value().selfTestFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+    EXPECT_TRUE(faults_.reader().value().selfTestFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kDegraded);
 }
 
 // SW_LGT_009
 TEST_F(CLightingManagerTest, BrakeLightsThatDoNotFollowTheCommandAreADegradedFault) {
-    brakeUnit_.publish(brakeUnit(EBrakePedal::kPressed));  // Requests the brake lights on.
+    brakeUnitWriter_.publish(brakeUnit(EBrakePedal::kPressed));  // Requests the brake lights on.
     for (int cycle = 0; cycle < 4; ++cycle) {
         if (cycle > 0) {
             clock_.advance(20ms);
@@ -323,17 +325,17 @@ TEST_F(CLightingManagerTest, BrakeLightsThatDoNotFollowTheCommandAreADegradedFau
         runCycle();
     }
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CLightingManager::kCommandNotFollowed);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CLightingManager::kCommandNotFollowed);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kDegraded);
 }
 
 // SW_LGT_009
 TEST_F(CLightingManagerTest, ADelayOfTwoCyclesIsNotAFault) {
-    brakeUnit_.publish(brakeUnit(EBrakePedal::kReleased));
+    brakeUnitWriter_.publish(brakeUnit(EBrakePedal::kReleased));
     deliverLightStatus(false, false);
     runCycle();
 
-    brakeUnit_.publish(brakeUnit(EBrakePedal::kPressed));
+    brakeUnitWriter_.publish(brakeUnit(EBrakePedal::kPressed));
     for (int cycle = 0; cycle < 2; ++cycle) {  // The unit still reports off for two cycles.
         clock_.advance(20ms);
         deliverLightStatus(false, false);
@@ -345,5 +347,5 @@ TEST_F(CLightingManagerTest, ADelayOfTwoCyclesIsNotAFault) {
         runCycle();
     }
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }

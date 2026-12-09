@@ -11,7 +11,7 @@
 #include "gps/nmea.hpp"
 #include "gps/nmea_line_reader.hpp"
 #include "platform/serial_port.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_writer.hpp"
 
 namespace cvc::gps {
 
@@ -25,7 +25,7 @@ public:
 
     // port: may be nullptr when the car has no GPS receiver; then there is never a fix (SYS_TIME_002).
     CGpsReceiver(core::IClock& clock, platform::ISerialPort* port,
-                 shared_buffer::CStatusEntry<SGpsStatus>& statusWriter) noexcept;
+                 shared_buffer::CStatusWriter<SGpsStatus> statusWriter) noexcept;
 
     CGpsReceiver(const CGpsReceiver&) = delete;
     CGpsReceiver& operator=(const CGpsReceiver&) = delete;
@@ -53,7 +53,7 @@ private:
 
     core::IClock& clock_;
     platform::ISerialPort* port_;
-    shared_buffer::CStatusEntry<SGpsStatus>& statusWriter_;
+    shared_buffer::CStatusWriter<SGpsStatus> statusWriter_;
     CNmeaLineReader reader_;
     std::optional<SGpsFix> latest_{};
     core::TTimePoint latestAt_{};

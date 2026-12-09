@@ -1,6 +1,7 @@
 #include "managers/air_conditioning_manager.hpp"
 
 #include <optional>
+#include <utility>
 
 #include "managers/bit_status_from_message.hpp"
 
@@ -11,12 +12,13 @@ using shared_buffer::EVehicleState;
 
 CAirConditioningManager::CAirConditioningManager(
     core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-    const shared_buffer::CStatusEntry<EVehicleState>& vehicleStateReader,
-    const shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus>& engineUnitReader,
-    const shared_buffer::CStatusEntry<shared_buffer::SBatteryUnitStatus>& batteryUnitReader, comm::ICanBus& bus,
+    shared_buffer::CStatusReader<EVehicleState> vehicleStateReader,
+    shared_buffer::CStatusReader<shared_buffer::SEngineUnitStatus> engineUnitReader,
+    shared_buffer::CStatusReader<shared_buffer::SBatteryUnitStatus> batteryUnitReader, comm::ICanBus& bus,
     comm::CInterfaceStatus& interfaceStatus,
-    shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
-    : CManagerBase(clock, dispatcher, comm::SAcStatus::kId, faultsWriter, kSilenceSeverity, kFaultSeverities),
+    shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
+    : CManagerBase(clock, dispatcher, comm::SAcStatus::kId, std::move(faultsWriter), kSilenceSeverity,
+                   kFaultSeverities),
       vehicleStateReader_(vehicleStateReader),
       engineUnitReader_(engineUnitReader),
       batteryUnitReader_(batteryUnitReader),

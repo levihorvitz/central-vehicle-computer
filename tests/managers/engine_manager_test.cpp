@@ -93,7 +93,7 @@ protected:
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SEngineUnitStatus> status_;
     CStatusEntry<SUnitFaults> faults_;
-    CEngineManager manager_{clock_, dispatcher_, status_, faults_};
+    CEngineManager manager_{clock_, dispatcher_, status_.writer(), faults_.writer()};
     CE2eSender sender_{SEngineStatus::kId};
 };
 
@@ -111,8 +111,8 @@ TEST_F(CEngineManagerTest, PublishesTheEngineStatus) {
 
     runCycle();
 
-    ASSERT_TRUE(status_.hasValue());
-    const SEngineUnitStatus& status = status_.value();
+    ASSERT_TRUE(status_.reader().hasValue());
+    const SEngineUnitStatus status = status_.reader().value();
     EXPECT_EQ(status.state, EEngineState::kRunning);
     ASSERT_TRUE(status.engineSpeedRpm.has_value());
     EXPECT_FLOAT_EQ(*status.engineSpeedRpm, 2000.0F);
@@ -125,11 +125,11 @@ TEST_F(CEngineManagerTest, PublishesTheEngineStatus) {
 TEST_F(CEngineManagerTest, PublishesEveryEngineState) {
     deliver(engineStatus(cvc::comm::EEngineState::kOff, 0.0F, 20.0F));
     runCycle();
-    EXPECT_EQ(status_.value().state, EEngineState::kOff);
+    EXPECT_EQ(status_.reader().value().state, EEngineState::kOff);
 
     deliver(engineStatus(cvc::comm::EEngineState::kFault, 800.0F, 20.0F));
     runCycle();
-    EXPECT_EQ(status_.value().state, EEngineState::kFault);
+    EXPECT_EQ(status_.reader().value().state, EEngineState::kFault);
 }
 
 // SW_ENG_001
@@ -139,17 +139,17 @@ TEST_F(CEngineManagerTest, PublishesTheLastMessageOfTheCycle) {
 
     runCycle();
 
-    ASSERT_TRUE(status_.value().engineSpeedRpm.has_value());
-    EXPECT_FLOAT_EQ(*status_.value().engineSpeedRpm, 3000.0F);
+    ASSERT_TRUE(status_.reader().value().engineSpeedRpm.has_value());
+    EXPECT_FLOAT_EQ(*status_.reader().value().engineSpeedRpm, 3000.0F);
 }
 
 // SW_ENG_001
 TEST_F(CEngineManagerTest, EverythingIsUnknownBeforeTheFirstMessage) {
     runCycle();
 
-    ASSERT_TRUE(status_.hasValue());
-    expectAllUnknown(status_.value());
-    EXPECT_FALSE(status_.value().unitSilent);
+    ASSERT_TRUE(status_.reader().hasValue());
+    expectAllUnknown(status_.reader().value());
+    EXPECT_FALSE(status_.reader().value().unitSilent);
 }
 
 // SW_ENG_001
@@ -160,21 +160,21 @@ TEST_F(CEngineManagerTest, EverythingIsUnknownWhenTheUnitIsSilent) {
     clock_.advance(70ms);
     runCycle();
 
-    expectAllUnknown(status_.value());
-    EXPECT_TRUE(status_.value().unitSilent);
+    expectAllUnknown(status_.reader().value());
+    EXPECT_TRUE(status_.reader().value().unitSilent);
 }
 
 // SW_ENG_001
 TEST_F(CEngineManagerTest, StatusIsKnownAgainWhenTheUnitReportsAgain) {
     clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
-    ASSERT_TRUE(status_.value().unitSilent);
+    ASSERT_TRUE(status_.reader().value().unitSilent);
 
     deliver(engineStatus(cvc::comm::EEngineState::kOff, 0.0F, 20.0F));
     runCycle();
 
-    EXPECT_EQ(status_.value().state, EEngineState::kOff);
-    EXPECT_FALSE(status_.value().unitSilent);
+    EXPECT_EQ(status_.reader().value().state, EEngineState::kOff);
+    EXPECT_FALSE(status_.reader().value().unitSilent);
 }
 
 // SW_ENG_001
@@ -187,9 +187,9 @@ TEST_F(CEngineManagerTest, InvalidEngineStateIsUnknown) {
 
     runCycle();
 
-    EXPECT_EQ(status_.value().state, EEngineState::kUnknown);
-    EXPECT_TRUE(status_.value().engineSpeedRpm.has_value());
-    EXPECT_TRUE(status_.value().coolantTempDegC.has_value());
+    EXPECT_EQ(status_.reader().value().state, EEngineState::kUnknown);
+    EXPECT_TRUE(status_.reader().value().engineSpeedRpm.has_value());
+    EXPECT_TRUE(status_.reader().value().coolantTempDegC.has_value());
 }
 
 // SW_ENG_001
@@ -203,8 +203,8 @@ TEST_F(CEngineManagerTest, InvalidEngineSpeedIsUnknown) {
 
     runCycle();
 
-    EXPECT_FALSE(status_.value().engineSpeedRpm.has_value());
-    EXPECT_EQ(status_.value().state, EEngineState::kRunning);
+    EXPECT_FALSE(status_.reader().value().engineSpeedRpm.has_value());
+    EXPECT_EQ(status_.reader().value().state, EEngineState::kRunning);
 }
 
 // SW_ENG_001
@@ -214,7 +214,7 @@ TEST_F(CEngineManagerTest, PublishesInEveryCycle) {
     runCycle();
     runCycle();
 
-    EXPECT_EQ(status_.publishCount(), 3U);
+    EXPECT_EQ(status_.reader().publishCount(), 3U);
 }
 
 // SW_ENG_001
@@ -225,7 +225,7 @@ TEST_F(CEngineManagerTest, InitAgainForgetsTheStatus) {
     ASSERT_TRUE(manager_.init());
     runCycle();
 
-    expectAllUnknown(status_.value());
+    expectAllUnknown(status_.reader().value());
 }
 
 // SW_ENG_002
@@ -238,7 +238,7 @@ TEST_F(CEngineManagerTest, DoesNotAllocateWhileRunningACycle) {
     const std::size_t after = allocationCount();
 
     EXPECT_EQ(after - before, 0U);
-    EXPECT_EQ(status_.value().state, EEngineState::kRunning);
+    EXPECT_EQ(status_.reader().value().state, EEngineState::kRunning);
 }
 
 // SW_ENG_003
@@ -248,31 +248,31 @@ TEST_F(CEngineManagerTest, ASilentEngineUnitIsACriticalFault) {
     clock_.advance(60ms);
     runCycle();
 
-    EXPECT_TRUE(faults_.value().silenceFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+    EXPECT_TRUE(faults_.reader().value().silenceFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kCritical);
 }
 
 // SW_ENG_004
 TEST_F(CEngineManagerTest, AReportedEngineFaultIsACriticalFault) {
     runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kFault, 800.0F, 90.0F));
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CEngineManager::kEngineFaultReported);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CEngineManager::kEngineFaultReported);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kCritical);
 }
 
 // SW_ENG_005
 TEST_F(CEngineManagerTest, CoolantAbove110DegCIsADegradedFault) {
     runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kRunning, 2000.0F, 111.0F));
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CEngineManager::kCoolantTempHigh);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CEngineManager::kCoolantTempHigh);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kDegraded);
 }
 
 // SW_ENG_005
 TEST_F(CEngineManagerTest, CoolantAt110DegCIsNotAFault) {
     runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kRunning, 2000.0F, 110.0F));
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }
 
 // SW_ENG_004
@@ -284,16 +284,16 @@ TEST_F(CEngineManagerTest, AFaultInTheLastMessageOfASilentUnitIsNotAFaultConditi
     clock_.advance(60ms);
     runCycle();
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);  // The silence fault covers it.
-    EXPECT_TRUE(faults_.value().silenceFaultActive);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);  // The silence fault covers it.
+    EXPECT_TRUE(faults_.reader().value().silenceFaultActive);
 }
 
 // SW_ENG_006
 TEST_F(CEngineManagerTest, AFailedPowerOnBitIsACriticalFault) {
     runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kOff, 0.0F, 20.0F, cvc::comm::EEngineBitStatus::kFailed));
 
-    EXPECT_TRUE(faults_.value().selfTestFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+    EXPECT_TRUE(faults_.reader().value().selfTestFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kCritical);
 }
 
 // SW_ENG_006
@@ -302,20 +302,20 @@ TEST_F(CEngineManagerTest, PublishesThatThePowerOnBitPassed) {
 
     runCycle();
 
-    EXPECT_TRUE(faults_.value().powerOnBitPassed);
+    EXPECT_TRUE(faults_.reader().value().powerOnBitPassed);
 }
 
 // SW_ENG_007
 TEST_F(CEngineManagerTest, SpeedWithTheEngineOffIsAWarning) {
     runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kOff, 800.0F, 20.0F));
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CEngineManager::kImplausibleSpeed);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CEngineManager::kImplausibleSpeed);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
 }
 
 // SW_ENG_007
 TEST_F(CEngineManagerTest, NoSpeedWithTheEngineRunningIsAWarning) {
     runCyclesFor60ms(engineStatus(cvc::comm::EEngineState::kRunning, 0.0F, 90.0F));
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CEngineManager::kImplausibleSpeed);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CEngineManager::kImplausibleSpeed);
 }

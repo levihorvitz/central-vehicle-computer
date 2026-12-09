@@ -11,7 +11,7 @@
 #include "core/clock.hpp"
 #include "core/task.hpp"
 #include "diagnostics/initiated_bit.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_reader.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::diagnostics {
@@ -40,8 +40,7 @@ public:
     // already added, or after a step has run.
     // [SW_IBIT_005]
     [[nodiscard]]
-    bool addUnit(comm::EBitTarget unit,
-                 const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader) noexcept;
+    bool addUnit(comm::EBitTarget unit, shared_buffer::CStatusReader<shared_buffer::SUnitFaults> faultsReader) noexcept;
 
     // Call before the first step(), and again to restart (ADR 0020): a running self-test is dropped.
     [[nodiscard]]
@@ -72,7 +71,7 @@ private:
 
     struct SUnit {
         comm::EBitTarget unit = comm::EBitTarget::kNone;
-        const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>* faultsReader = nullptr;
+        shared_buffer::CStatusReader<shared_buffer::SUnitFaults> faultsReader{};
     };
 
     [[nodiscard]]

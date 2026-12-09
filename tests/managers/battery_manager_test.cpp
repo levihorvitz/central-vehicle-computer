@@ -74,7 +74,7 @@ protected:
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SBatteryUnitStatus> status_;
     CStatusEntry<SUnitFaults> faults_;
-    CBatteryManager manager_{clock_, dispatcher_, status_, faults_};
+    CBatteryManager manager_{clock_, dispatcher_, status_.writer(), faults_.writer()};
     CE2eSender sender_{SBatteryStatus::kId};
 };
 
@@ -86,17 +86,17 @@ TEST_F(CBatteryManagerTest, PublishesTheVoltage) {
 
     runCycle();
 
-    ASSERT_TRUE(status_.value().voltageV.has_value());
-    EXPECT_NEAR(*status_.value().voltageV, 12.6F, 0.01F);
-    EXPECT_FALSE(status_.value().unitSilent);
+    ASSERT_TRUE(status_.reader().value().voltageV.has_value());
+    EXPECT_NEAR(*status_.reader().value().voltageV, 12.6F, 0.01F);
+    EXPECT_FALSE(status_.reader().value().unitSilent);
 }
 
 // SW_BAT_001
 TEST_F(CBatteryManagerTest, TheVoltageIsUnknownBeforeTheFirstMessage) {
     runCycle();
 
-    EXPECT_TRUE(status_.hasValue());
-    EXPECT_FALSE(status_.value().voltageV.has_value());
+    EXPECT_TRUE(status_.reader().hasValue());
+    EXPECT_FALSE(status_.reader().value().voltageV.has_value());
 }
 
 // SW_BAT_001 SW_BAT_002
@@ -108,44 +108,44 @@ TEST_F(CBatteryManagerTest, ASilentUnitIsAWarningAndItsVoltageUnknown) {
     clock_.advance(60ms);
     runCycle();
 
-    EXPECT_TRUE(status_.value().unitSilent);
-    EXPECT_FALSE(status_.value().voltageV.has_value());
-    EXPECT_TRUE(faults_.value().silenceFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_TRUE(status_.reader().value().unitSilent);
+    EXPECT_FALSE(status_.reader().value().voltageV.has_value());
+    EXPECT_TRUE(faults_.reader().value().silenceFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
 }
 
 // SW_BAT_003
 TEST_F(CBatteryManagerTest, BelowTheLowLimitIsAWarning) {
     runCyclesFor60ms(11.7F);
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CBatteryManager::kVoltageLow);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CBatteryManager::kVoltageLow);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
 }
 
 // SW_BAT_003 SW_BAT_004
 TEST_F(CBatteryManagerTest, JustInsideTheLimitsIsNotAFault) {
     runCyclesFor60ms(11.82F);  // One step of the signal (0.02 V) above the limit.
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 
     runCyclesFor60ms(14.98F);
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }
 
 // SW_BAT_004
 TEST_F(CBatteryManagerTest, AboveTheHighLimitIsADegradedFault) {
     runCyclesFor60ms(15.1F);
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CBatteryManager::kVoltageHigh);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CBatteryManager::kVoltageHigh);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kDegraded);
 }
 
 // SW_BAT_005
 TEST_F(CBatteryManagerTest, AFailedSelfTestIsAWarning) {
     runCyclesFor60ms(12.6F, EBatteryBitStatus::kFailed);
 
-    EXPECT_TRUE(faults_.value().selfTestFaultActive);
-    EXPECT_EQ(faults_.value().bitStatus, EBitStatus::kFailed);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_TRUE(faults_.reader().value().selfTestFaultActive);
+    EXPECT_EQ(faults_.reader().value().bitStatus, EBitStatus::kFailed);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
 }
 
 // SW_BAT_001
@@ -156,7 +156,7 @@ TEST_F(CBatteryManagerTest, InitAgainForgetsTheVoltage) {
     ASSERT_TRUE(manager_.init());
     runCycle();
 
-    EXPECT_FALSE(status_.value().voltageV.has_value());
+    EXPECT_FALSE(status_.reader().value().voltageV.has_value());
 }
 
 // SW_MGR_008

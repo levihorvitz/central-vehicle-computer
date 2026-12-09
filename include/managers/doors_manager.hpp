@@ -11,7 +11,8 @@
 #include "managers/manager_base.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
 #include "shared_buffer/door_unit_status.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_reader.hpp"
+#include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::managers {
@@ -27,9 +28,9 @@ public:
     static constexpr float kMovingSpeedKmh = 5.0F;                                                // [SW_DOR_003]
 
     CDoorsManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                  const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnitReader,
-                  shared_buffer::CStatusEntry<shared_buffer::SDoorUnitStatus>& statusWriter,
-                  shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept;
+                  shared_buffer::CStatusReader<shared_buffer::SBrakeUnitStatus> brakeUnitReader,
+                  shared_buffer::CStatusWriter<shared_buffer::SDoorUnitStatus> statusWriter,
+                  shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept;
 
     CDoorsManager(const CDoorsManager&) = delete;
     CDoorsManager& operator=(const CDoorsManager&) = delete;
@@ -51,8 +52,8 @@ private:
     [[nodiscard]]
     bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 
-    const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnitReader_;
-    shared_buffer::CStatusEntry<shared_buffer::SDoorUnitStatus>& statusWriter_;
+    shared_buffer::CStatusReader<shared_buffer::SBrakeUnitStatus> brakeUnitReader_;
+    shared_buffer::CStatusWriter<shared_buffer::SDoorUnitStatus> statusWriter_;
     shared_buffer::SDoorUnitStatus current_{};  // Published in this cycle; the fault conditions read it.
     comm::SDoorStatus latest_{};
     bool hasMessage_ = false;

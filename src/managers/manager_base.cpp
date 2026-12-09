@@ -1,5 +1,6 @@
 #include <cassert>
 #include <cstdint>
+#include <utility>
 
 #include "app/system_config.hpp"
 #include "comm/e2e.hpp"
@@ -15,14 +16,14 @@ constexpr std::uint8_t kProtectedFrameDlc = static_cast<std::uint8_t>(comm::kCrc
 }  // namespace
 
 CManagerBase::CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
-                           shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter,
+                           shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
                            faults::EFaultSeverity silenceSeverity, const faults::EFaultSeverity* unitFaultSeverities,
                            std::size_t unitFaultCount) noexcept
     : clock_(clock),
       dispatcher_(dispatcher),
       statusId_(statusId),
       e2e_(statusId),
-      faultsWriter_(faultsWriter),
+      faultsWriter_(std::move(faultsWriter)),
       silenceSeverity_(silenceSeverity),
       unitFaultCount_(unitFaultCount) {
     for (std::size_t i = 0U; i < unitFaultCount; ++i) {
