@@ -104,6 +104,7 @@ target_link_libraries(cvc_diagnostics PUBLIC cvc_comm cvc_core cvc_faults cvc_sh
 # The central vehicle computer: every component of the system, wired together (docs/design/main.md).
 add_library(cvc_app
     src/app/central_vehicle_computer.cpp
+    src/app/detail/unit_fault_dtcs.cpp
 )
 target_include_directories(cvc_app PUBLIC include)
 target_link_libraries(cvc_app PUBLIC cvc_managers cvc_diagnostics)

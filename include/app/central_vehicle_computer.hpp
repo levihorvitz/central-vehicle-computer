@@ -31,6 +31,7 @@
 #include "managers/engine_manager.hpp"
 #include "managers/health_monitor.hpp"
 #include "managers/lighting_manager.hpp"
+#include "managers/manager_base.hpp"
 #include "managers/system_health_counters.hpp"
 #include "managers/vehicle_state_manager.hpp"
 #include "shared_buffer/battery_unit_status.hpp"
@@ -75,6 +76,7 @@ private:
         shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>* faults = nullptr;
         diagnostics::SUnitDtcs dtcs{};
         faults::IFaultClearable* clearable = nullptr;
+        const managers::CManagerBase* manager = nullptr;       // nullptr: not a vehicle unit (the health monitor).
         comm::EBitTarget bitTarget = comm::EBitTarget::kNone;  // kNone: no initiated self-test.
     };
 

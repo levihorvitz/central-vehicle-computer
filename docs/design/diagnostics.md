@@ -8,6 +8,7 @@ Requirements: `docs/requirements/sw_diagnostics.sdoc`, `SW_MGR_012`, `SW_HLT_006
 | --- | --- |
 | `include/diagnostics/dtc.hpp` | `TDtcCode` (2-byte OBD-II DTC), `makeDtc()`, `formatDtc()`, `parseDtc()`, `SDtcRecord` |
 | `include/app/dtc_assignments.hpp` | The DTC and description of every fault (`SW_DIAG_001`) |
+| `include/app/detail/unit_fault_dtcs.hpp` | The DTC of each fault of each unit, by fault index (`SUnitDtcs`), for `CCentralVehicleComputer` |
 | `include/diagnostics/dtc_store.hpp` | `CDtcStore` and `SDtcSnapshot` (32 records) |
 | `include/diagnostics/dtc_recorder.hpp` | `CDtcRecorder`: stores the DTC of each fault that becomes active |
 | `include/diagnostics/dtc_file.hpp` | `CDtcFile`: file format, atomic save, load; `crc32()` |
