@@ -103,9 +103,10 @@ int main(int argc, char** argv) {
     cvc::platform::CSystemdWatchdog watchdog = cvc::platform::CSystemdWatchdog::fromEnvironment(clock);
     CCyclicScheduler scheduler(clock, cvc::app::kCyclePeriod, &watchdog);
 
-    if (!obd.init() || !scheduler.registerTask(dispatcher) || !scheduler.registerTask(obd) ||
-        !scheduler.registerTask(gpsReceiver) || !scheduler.registerTask(driveLogger)) {
-        std::fprintf(stderr, "failed to initialise the tasks\n");
+    if (!dispatcher.init() || !obd.init() || !gpsReceiver.init() || !driveLogger.init() ||
+        !scheduler.registerTask(dispatcher) || !scheduler.registerTask(obd) || !scheduler.registerTask(gpsReceiver) ||
+        !scheduler.registerTask(driveLogger)) {
+        std::fprintf(stderr, "failed to initialise or register the tasks\n");
         return EXIT_FAILURE;
     }
     // Real-vehicle mode: the bus component sends nothing but OBD-II requests (SW_CAN_009).

@@ -31,7 +31,7 @@ bool CDashboardManager::init() noexcept {
 }
 
 void CDashboardManager::step() noexcept {
-    assert(initialized_ && "step() called before init() (ADR 0009)");
+    assert(initialized_ && "step() called before init() (ADR 0020)");
     started_ = true;
 
     comm::SDashboardStatus message;

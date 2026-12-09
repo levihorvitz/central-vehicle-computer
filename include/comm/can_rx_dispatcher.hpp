@@ -31,6 +31,10 @@ public:
     [[nodiscard]]
     bool registerId(TMessageId id) noexcept;
 
+    // Nothing to prepare; returns true (ADR 0020).
+    [[nodiscard]]
+    bool init() noexcept override;
+
     // [SW_CANRX_005] [SW_CANRX_013] [SW_CANRX_017] [SW_CANRX_018] [SW_CANRX_019]
     void step() noexcept override;
 

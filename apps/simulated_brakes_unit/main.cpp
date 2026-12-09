@@ -46,6 +46,11 @@ class CKeyboardTask final : public ITask {
 public:
     CKeyboardTask(CSimulatedBrakesUnit& unit, CCyclicScheduler& scheduler) : unit_(unit), scheduler_(scheduler) {}
 
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
+
     void step() override {
         char key = 0;
         bool changed = false;
@@ -107,8 +112,9 @@ int main(int argc, char** argv) {
     if (!terminal.isActive()) {
         std::fprintf(stderr, "warning: stdin is not a terminal; keys are not read\n");
     }
-    if ((terminal.isActive() && !scheduler.registerTask(keyboard)) || !scheduler.registerTask(unit)) {
-        std::fprintf(stderr, "failed to register the tasks\n");
+    if ((terminal.isActive() && (!keyboard.init() || !scheduler.registerTask(keyboard))) || !unit.init() ||
+        !scheduler.registerTask(unit)) {
+        std::fprintf(stderr, "failed to initialise or register the tasks\n");
         return EXIT_FAILURE;
     }
     if (bus.open(interfaceName, EBusMode::kSimulation) != EOpenResult::kOpened) {

@@ -22,6 +22,10 @@ CDriveLogger::CDriveLogger(core::IClock& clock, const diagnostics::IWallClock& s
       gearEstimator_(gearEstimator),
       sink_(sink) {}
 
+bool CDriveLogger::init() noexcept {
+    return true;
+}
+
 void CDriveLogger::step() noexcept {
     const core::TTimePoint now = clock_.now();
     const bool running = valuesReader_.hasValue() && engineRunning(valuesReader_.value());

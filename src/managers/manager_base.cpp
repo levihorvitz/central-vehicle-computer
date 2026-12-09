@@ -63,7 +63,7 @@ bool CManagerBase::init() noexcept {
 }
 
 void CManagerBase::step() noexcept {
-    assert(initialized_ && "step() called before a successful init() (ADR 0009)");
+    assert(initialized_ && "step() called before a successful init() (ADR 0020)");
 
     comm::SReceivedFrame received{};
     while (dispatcher_.tryTake(statusId_, received)) {

@@ -38,10 +38,10 @@ public:
     [[nodiscard]]
     bool addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader) noexcept;
 
-    // Call before the first step(), and again to restart (ADR 0009); starts the start-up time.
+    // Call before the first step(), and again to restart (ADR 0020); starts the start-up time.
     // [SW_VSM_002]
     [[nodiscard]]
-    bool init() noexcept;
+    bool init() noexcept override;
 
     // [SW_VSM_001] [SW_VSM_002] [SW_VSM_003] [SW_VSM_004] [SW_VSM_005]
     void step() noexcept override;

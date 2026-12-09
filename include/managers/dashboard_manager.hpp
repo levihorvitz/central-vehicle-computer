@@ -40,9 +40,9 @@ public:
     bool addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader,
                  const diagnostics::SUnitDtcs& dtcs) noexcept;
 
-    // Call before the first step(), and again to restart (ADR 0009).
+    // Call before the first step(), and again to restart (ADR 0020).
     [[nodiscard]]
-    bool init() noexcept;
+    bool init() noexcept override;
 
     // [SW_DSH_001] [SW_DSH_002] [SW_DSH_003] [SW_DSH_004]
     void step() noexcept override;

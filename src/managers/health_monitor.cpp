@@ -29,7 +29,7 @@ void CHealthMonitor::clearFaults() noexcept {
 }
 
 void CHealthMonitor::step() noexcept {
-    assert(initialized_ && "step() called before init() (ADR 0009)");
+    assert(initialized_ && "step() called before init() (ADR 0020)");
     const core::TTimePoint now = clock_.now();
     updateWindow(now);
 

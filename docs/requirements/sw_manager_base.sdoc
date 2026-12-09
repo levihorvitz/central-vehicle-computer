@@ -77,7 +77,7 @@ STATUS: Approved
 TAGS: manager_base, derived
 TITLE: Initialisation
 STATEMENT: On initialisation, the manager base shall register its unit's status message identifier with the receive dispatcher, and then initialise the unit-specific part. Initialisation shall report failure if the registration or the unit-specific part fails.
-RATIONALE: Derived from the initialisation decision (ADR 0009). A manager whose identifier cannot be registered would never receive its messages, so the system must not start.
+RATIONALE: Derived from the initialisation decision (ADR 0020). A manager whose identifier cannot be registered would never receive its messages, so the system must not start.
 VERIFICATION: Test
 
 [REQUIREMENT]
@@ -136,7 +136,7 @@ STATUS: Approved
 TAGS: manager_base, derived
 TITLE: Initialising again
 STATEMENT: Initialising a manager again shall bring the manager base back to its initial state: counts at zero, no accepted message, the E2E check restarted, frames waiting from before discarded, every fault inactive, and the power-on BIT not passed.
-RATIONALE: Derived from the initialisation decision: init() brings a stopped manager back to its initial state without destroying it (ADR 0009, ADR 0005).
+RATIONALE: Derived from the initialisation decision: init() brings a stopped manager back to its initial state without destroying it (ADR 0020, ADR 0005).
 VERIFICATION: Test
 
 [REQUIREMENT]

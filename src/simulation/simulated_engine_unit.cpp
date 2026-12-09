@@ -50,6 +50,10 @@ std::uint64_t CSimulatedEngineUnit::failedSends() const noexcept {
     return failedSends_;
 }
 
+bool CSimulatedEngineUnit::init() noexcept {
+    return true;
+}
+
 void CSimulatedEngineUnit::step() noexcept {
     selfTest_.advance();
     readFrames(bus_, bitListener_, selfTest_, [](const comm::SCanFrame& /*frame*/) noexcept {});

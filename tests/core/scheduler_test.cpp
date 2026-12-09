@@ -27,6 +27,11 @@ class CStopAfter final : public ITask {
 public:
     CStopAfter(CCyclicScheduler& scheduler, std::uint64_t cycles) : scheduler_(scheduler), remaining_(cycles) {}
 
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
+
     void step() override {
         if (remaining_ > 0 && --remaining_ == 0) {
             scheduler_.requestStop();
@@ -41,6 +46,11 @@ private:
 class CStartTimeRecorder final : public ITask {
 public:
     explicit CStartTimeRecorder(const IClock& clock) : clock_(clock) {}
+
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
 
     void step() override {
         if (count_ < times_.size()) {
@@ -68,6 +78,11 @@ class CBusy final : public ITask {
 public:
     CBusy(CFakeClock& clock, TDuration each) : clock_(clock), each_(each) {}
 
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
+
     void step() override { clock_.advance(each_); }
 
 private:
@@ -79,6 +94,11 @@ class CSlowOnce final : public ITask {
 public:
     CSlowOnce(CFakeClock& clock, std::size_t cycle, TDuration duration)
         : clock_(clock), cycle_(cycle), duration_(duration) {}
+
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
 
     void step() override {
         if (current_ == cycle_) {
@@ -96,6 +116,11 @@ private:
 
 class CCallCounter final : public ITask {
 public:
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
+
     void step() override { ++calls_; }
 
     [[nodiscard]]
@@ -133,6 +158,11 @@ private:
 class CTagged final : public ITask {
 public:
     CTagged(COrderLog& log, int id) : log_(log), id_(id) {}
+
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
 
     void step() override { log_.add(id_); }
 
@@ -179,6 +209,11 @@ class CRegisterDuringRun final : public ITask {
 public:
     CRegisterDuringRun(CCyclicScheduler& scheduler, ITask& extra) : scheduler_(scheduler), extra_(extra) {}
 
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
+
     void step() override {
         accepted_ = scheduler_.registerTask(extra_);
         scheduler_.requestStop();
@@ -198,6 +233,11 @@ private:
 class CAllocationProbe final : public ITask {
 public:
     CAllocationProbe(CCyclicScheduler& scheduler, std::uint64_t cycles) : scheduler_(scheduler), cycles_(cycles) {}
+
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
 
     void step() override {
         ++current_;

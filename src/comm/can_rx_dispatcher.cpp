@@ -18,6 +18,10 @@ bool CCanRxDispatcher::registerId(TMessageId id) noexcept {
     return true;
 }
 
+bool CCanRxDispatcher::init() noexcept {
+    return true;
+}
+
 void CCanRxDispatcher::step() noexcept {
     started_ = true;
 

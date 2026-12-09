@@ -13,6 +13,7 @@
 #include "core/clock.hpp"
 #include "core/liveness.hpp"
 #include "core/scheduler.hpp"
+#include "core/task.hpp"
 #include "diagnostics/diagnostic_server.hpp"
 #include "diagnostics/dtc_file.hpp"
 #include "diagnostics/dtc_recorder.hpp"
@@ -77,7 +78,15 @@ private:
         comm::EBitTarget bitTarget = comm::EBitTarget::kNone;  // kNone: no initiated self-test.
     };
 
+    // One task of the cycle. The table of tasks is in execution order: the order of init() and of the
+    // scheduler (ADR 0020).
+    struct STask {
+        const char* name = "";
+        core::ITask* task = nullptr;
+    };
+
     static constexpr std::size_t kFaultSourceCount = 7U;
+    static constexpr std::size_t kTaskCount = 13U;
 
     [[nodiscard]]
     bool startUp();
@@ -142,6 +151,7 @@ private:
     diagnostics::CDiagnosticServer diagnostics_;
 
     const std::array<SFaultSource, kFaultSourceCount> faultSources_;
+    const std::array<STask, kTaskCount> tasks_;
 };
 
 }  // namespace cvc::app

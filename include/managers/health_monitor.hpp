@@ -38,9 +38,9 @@ public:
     CHealthMonitor& operator=(CHealthMonitor&&) = delete;
     ~CHealthMonitor() override = default;
 
-    // Call before the first step(), and again to restart (ADR 0009); every fault becomes inactive.
+    // Call before the first step(), and again to restart (ADR 0020); every fault becomes inactive.
     [[nodiscard]]
-    bool init() noexcept;
+    bool init() noexcept override;
 
     // [SW_HLT_001] [SW_HLT_002] [SW_HLT_003] [SW_HLT_004] [SW_HLT_005]
     void step() noexcept override;

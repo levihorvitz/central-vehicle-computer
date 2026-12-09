@@ -55,6 +55,10 @@ public:
     [[nodiscard]]
     bool isSelfTestFailing() const noexcept;
 
+    // Nothing to prepare; returns true (ADR 0020).
+    [[nodiscard]]
+    bool init() noexcept override;
+
     void step() noexcept override;
 
 private:

@@ -48,6 +48,10 @@ std::uint64_t CSimulatedAirConditioningUnit::failedSends() const noexcept {
     return sender_.failedSends();
 }
 
+bool CSimulatedAirConditioningUnit::init() noexcept {
+    return true;
+}
+
 void CSimulatedAirConditioningUnit::step() noexcept {
     selfTest_.advance();
     readFrames(bus_, bitListener_, selfTest_, [this](const comm::SCanFrame& frame) noexcept {

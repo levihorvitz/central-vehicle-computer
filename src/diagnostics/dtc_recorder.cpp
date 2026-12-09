@@ -16,6 +16,10 @@ bool CDtcRecorder::addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUni
     return true;
 }
 
+bool CDtcRecorder::init() noexcept {
+    return true;
+}
+
 void CDtcRecorder::step() noexcept {
     started_ = true;
     const std::int64_t nowUtcMs = wallClock_.nowUtcMs();

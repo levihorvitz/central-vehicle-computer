@@ -1,6 +1,6 @@
 # Detailed design — Manager base
 
-Requirements: `docs/requirements/sw_manager_base.sdoc`. Architecture: [ADR 0002](../adr/0002-template-method-managers.md), [ADR 0009](../adr/0009-manager-initialization.md), [ADR 0010](../adr/0010-fault-timing.md).
+Requirements: `docs/requirements/sw_manager_base.sdoc`. Architecture: [ADR 0002](../adr/0002-template-method-managers.md), [ADR 0020](../adr/0020-task-initialization.md), [ADR 0010](../adr/0010-fault-timing.md).
 
 This version covers the unit's status message, its E2E check, silence detection and the unit's faults ([fault handling design](fault_handling.md)). BIT comes later.
 
@@ -44,7 +44,7 @@ Inside `onCycle()` the derived manager reads `isUnitSilent()` and the counts, wh
 2. Discards frames waiting from before, restarts the E2E check, zeroes the counts, makes every fault inactive, and takes `clock.now()` as the start of the silence measurement.
 3. Calls `onInit()`.
 
-`app::CCentralVehicleComputer` registers the dispatcher with the scheduler before every manager, and calls `init()` on every manager before `run()` (ADR 0009). `step()` before a successful `init()` is a programming error, caught by an `assert`.
+`app::CCentralVehicleComputer` registers the dispatcher with the scheduler before every manager, and calls `init()` on every task before `run()` (ADR 0020). `step()` before a successful `init()` is a programming error, caught by an `assert`.
 
 ## Silence timing
 

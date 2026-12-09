@@ -36,6 +36,10 @@ public:
     bool addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader,
                  const SUnitDtcs& dtcs) noexcept;
 
+    // Nothing to prepare; returns true (ADR 0020).
+    [[nodiscard]]
+    bool init() noexcept override;
+
     // [SW_DIAG_002] [SW_DIAG_004] [SW_DIAG_010]
     void step() noexcept override;
 

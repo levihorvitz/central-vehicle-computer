@@ -33,6 +33,10 @@ public:
     CGpsReceiver& operator=(CGpsReceiver&&) = delete;
     ~CGpsReceiver() override = default;
 
+    // Nothing to prepare; returns true (ADR 0020).
+    [[nodiscard]]
+    bool init() noexcept override;
+
     // [SW_GPS_001] [SW_GPS_002] [SW_GPS_003] [SW_GPS_004]
     void step() noexcept override;
 

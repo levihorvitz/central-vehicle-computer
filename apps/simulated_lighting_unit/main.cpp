@@ -40,6 +40,11 @@ class CLightsPrinter final : public ITask {
 public:
     explicit CLightsPrinter(const CSimulatedLightingUnit& unit) : unit_(unit) {}
 
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
+
     void step() override {
         if (printed_ && unit_.brakeLightsOn() == lastOn_) {
             return;
@@ -71,8 +76,8 @@ int main(int argc, char** argv) {
     CCyclicScheduler scheduler(clock, cvc::app::kCyclePeriod);
     CLightsPrinter printer(unit);
 
-    if (!scheduler.registerTask(unit) || !scheduler.registerTask(printer)) {
-        std::fprintf(stderr, "failed to register the tasks\n");
+    if (!unit.init() || !printer.init() || !scheduler.registerTask(unit) || !scheduler.registerTask(printer)) {
+        std::fprintf(stderr, "failed to initialise or register the tasks\n");
         return EXIT_FAILURE;
     }
     if (bus.open(interfaceName, EBusMode::kSimulation) != EOpenResult::kOpened) {
