@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 
-#include "app/dtc_assignments.hpp"
+#include "app/detail/unit_fault_dtcs.hpp"
 #include "app/system_config.hpp"
 #include "faults/fault_severity.hpp"
 
@@ -13,14 +13,6 @@ namespace cvc::app {
 
 namespace {
 
-using diagnostics::SUnitDtcs;
-using managers::CAirConditioningManager;
-using managers::CBatteryManager;
-using managers::CBrakesManager;
-using managers::CDoorsManager;
-using managers::CEngineManager;
-using managers::CHealthMonitor;
-using managers::CLightingManager;
 using shared_buffer::EVehicleState;
 using shared_buffer::SUnitFaults;
 
@@ -70,67 +62,6 @@ void printFaults(const char* unit, const SUnitFaults& faults) {
                 static_cast<unsigned int>(faults.activeFaults));
 }
 
-SUnitDtcs healthDtcs() noexcept {
-    SUnitDtcs dtcs;
-    dtcs.faults[CHealthMonitor::kInterfaceLost] = dtc::kCanBusLost;
-    dtcs.faults[CHealthMonitor::kOverruns] = dtc::kRepeatedOverruns;
-    dtcs.faults[CHealthMonitor::kReceiveLosses] = dtc::kReceivedFramesLost;
-    return dtcs;
-}
-
-SUnitDtcs engineDtcs() noexcept {
-    SUnitDtcs dtcs;
-    dtcs.silence = dtc::kEngineSilent;
-    dtcs.selfTest = dtc::kEngineSelfTestFailed;
-    dtcs.faults[CEngineManager::kEngineFaultReported] = dtc::kEngineFaultReported;
-    dtcs.faults[CEngineManager::kCoolantTempHigh] = dtc::kCoolantTempHigh;
-    dtcs.faults[CEngineManager::kImplausibleSpeed] = dtc::kImplausibleEngineSpeed;
-    return dtcs;
-}
-
-SUnitDtcs brakesDtcs() noexcept {
-    SUnitDtcs dtcs;
-    dtcs.silence = dtc::kBrakesSilent;
-    dtcs.selfTest = dtc::kBrakesSelfTestFailed;
-    dtcs.faults[CBrakesManager::kAbsFault] = dtc::kAbsFault;
-    dtcs.faults[CBrakesManager::kImplausiblePressure] = dtc::kImplausibleBrakePressure;
-    return dtcs;
-}
-
-SUnitDtcs lightingDtcs() noexcept {
-    SUnitDtcs dtcs;
-    dtcs.silence = dtc::kLightingSilent;
-    dtcs.selfTest = dtc::kLightingSelfTestFailed;
-    dtcs.faults[CLightingManager::kBrakeLightBulbFault] = dtc::kBrakeLightBulbFault;
-    dtcs.faults[CLightingManager::kCommandNotFollowed] = dtc::kBrakeLightsNotFollowing;
-    return dtcs;
-}
-
-SUnitDtcs batteryDtcs() noexcept {
-    SUnitDtcs dtcs;
-    dtcs.silence = dtc::kBatterySilent;
-    dtcs.selfTest = dtc::kBatterySelfTestFailed;
-    dtcs.faults[CBatteryManager::kVoltageLow] = dtc::kBatteryVoltageLow;
-    dtcs.faults[CBatteryManager::kVoltageHigh] = dtc::kBatteryVoltageHigh;
-    return dtcs;
-}
-
-SUnitDtcs doorsDtcs() noexcept {
-    SUnitDtcs dtcs;
-    dtcs.silence = dtc::kDoorsSilent;
-    dtcs.selfTest = dtc::kDoorsSelfTestFailed;
-    dtcs.faults[CDoorsManager::kDoorOpenWhileMoving] = dtc::kDoorOpenWhileMoving;
-    return dtcs;
-}
-
-SUnitDtcs airConditioningDtcs() noexcept {
-    SUnitDtcs dtcs;
-    dtcs.silence = dtc::kAirConditioningSilent;
-    dtcs.selfTest = dtc::kAirConditioningSelfTestFailed;
-    dtcs.faults[CAirConditioningManager::kCompressorNotAllowed] = dtc::kCompressorNotAllowed;
-    return dtcs;
-}
-
 }  // namespace
 
 // 1. Construct: constructors only store their dependencies (ADR 0020).
@@ -161,14 +92,14 @@ CCentralVehicleComputer::CCentralVehicleComputer(core::IClock& clock, comm::ICan
       dtcRecorder_(wallClock_, dtcStore_, dtcWriter_),
       diagnostics_(clock_, dispatcher_, bus_, interfaceStatus_, dtcStore_),
       faultSources_{{
-          {"Central computer", &healthFaults_, healthDtcs(), &health_, comm::EBitTarget::kNone},
-          {"Engine", &engineFaults_, engineDtcs(), &engine_, comm::EBitTarget::kEngine},
-          {"Brakes", &brakeFaults_, brakesDtcs(), &brakes_, comm::EBitTarget::kBrakes},
-          {"Battery", &batteryFaults_, batteryDtcs(), &battery_, comm::EBitTarget::kBattery},
-          {"Doors", &doorFaults_, doorsDtcs(), &doors_, comm::EBitTarget::kDoors},
-          {"Lighting", &lightingFaults_, lightingDtcs(), &lighting_, comm::EBitTarget::kLighting},
-          {"Air conditioning", &airConditioningFaults_, airConditioningDtcs(), &airConditioning_,
-           comm::EBitTarget::kAirConditioning},
+          {"Central computer", &healthFaults_, detail::healthDtcs(), &health_, nullptr, comm::EBitTarget::kNone},
+          {"Engine", &engineFaults_, detail::engineDtcs(), &engine_, &engine_, comm::EBitTarget::kEngine},
+          {"Brakes", &brakeFaults_, detail::brakesDtcs(), &brakes_, &brakes_, comm::EBitTarget::kBrakes},
+          {"Battery", &batteryFaults_, detail::batteryDtcs(), &battery_, &battery_, comm::EBitTarget::kBattery},
+          {"Doors", &doorFaults_, detail::doorsDtcs(), &doors_, &doors_, comm::EBitTarget::kDoors},
+          {"Lighting", &lightingFaults_, detail::lightingDtcs(), &lighting_, &lighting_, comm::EBitTarget::kLighting},
+          {"Air conditioning", &airConditioningFaults_, detail::airConditioningDtcs(), &airConditioning_,
+           &airConditioning_, comm::EBitTarget::kAirConditioning},
       }},
       // Execution order. The dispatcher runs first in every cycle (SW_CANRX_014), then the diagnostic server,
       // so a clear takes effect in the same cycle; then the health monitor and the reporting managers (the
@@ -316,33 +247,20 @@ void CCentralVehicleComputer::printSummary(bool dtcsSaved) const {
     std::printf("Receive: %llu discarded (queue full), %llu dropped by the bus, %llu unregistered\n",
                 toUll(rxThread_.discardedFrames()), toUll(bus_.droppedFrames()),
                 toUll(dispatcher_.unregisteredFrames()));
-    std::printf("Engine unit: %llu corrupted, %llu repeated, %llu lost%s\n", toUll(engine_.corruptedMessages()),
-                toUll(engine_.repeatedMessages()), toUll(engine_.lostMessages()),
-                engine_.isUnitSilent() ? ", silent" : "");
-    std::printf("Brake unit: %llu corrupted, %llu repeated, %llu lost%s\n", toUll(brakes_.corruptedMessages()),
-                toUll(brakes_.repeatedMessages()), toUll(brakes_.lostMessages()),
-                brakes_.isUnitSilent() ? ", silent" : "");
-    std::printf("Battery unit: %llu corrupted, %llu repeated, %llu lost%s\n", toUll(battery_.corruptedMessages()),
-                toUll(battery_.repeatedMessages()), toUll(battery_.lostMessages()),
-                battery_.isUnitSilent() ? ", silent" : "");
-    std::printf("Door unit: %llu corrupted, %llu repeated, %llu lost%s\n", toUll(doors_.corruptedMessages()),
-                toUll(doors_.repeatedMessages()), toUll(doors_.lostMessages()),
-                doors_.isUnitSilent() ? ", silent" : "");
-    std::printf("Lighting unit: %llu corrupted, %llu repeated, %llu lost%s; %llu failed command sends\n",
-                toUll(lighting_.corruptedMessages()), toUll(lighting_.repeatedMessages()),
-                toUll(lighting_.lostMessages()), lighting_.isUnitSilent() ? ", silent" : "",
-                toUll(lighting_.failedSends()));
-    std::printf("Air conditioning unit: %llu corrupted, %llu repeated, %llu lost%s; %llu failed command sends\n",
-                toUll(airConditioning_.corruptedMessages()), toUll(airConditioning_.repeatedMessages()),
-                toUll(airConditioning_.lostMessages()), airConditioning_.isUnitSilent() ? ", silent" : "",
-                toUll(airConditioning_.failedSends()));
-    std::printf("Vehicle state: %s; %llu failed VEHICLE_STATE sends\n", vehicleStateText(vehicleState_.value()),
-                toUll(vehicle_.failedSends()));
-    std::printf("Dashboard: %llu failed DASHBOARD_STATUS sends; self-test: %llu failed BIT_REQUEST sends\n",
-                toUll(dashboard_.failedSends()), toUll(initiatedBit_.failedSends()));
     for (const SFaultSource& source : faultSources_) {
+        if (source.manager != nullptr) {
+            std::printf("%s: %llu corrupted, %llu repeated, %llu lost%s\n", source.name,
+                        toUll(source.manager->corruptedMessages()), toUll(source.manager->repeatedMessages()),
+                        toUll(source.manager->lostMessages()), source.manager->isUnitSilent() ? ", silent" : "");
+        }
         printFaults(source.name, source.faults->value());
     }
+    std::printf("Vehicle state: %s\n", vehicleStateText(vehicleState_.value()));
+    std::printf(
+        "Failed sends: LIGHT_COMMAND %llu, AC_COMMAND %llu, VEHICLE_STATE %llu, DASHBOARD_STATUS %llu, "
+        "BIT_REQUEST %llu\n",
+        toUll(lighting_.failedSends()), toUll(airConditioning_.failedSends()), toUll(vehicle_.failedSends()),
+        toUll(dashboard_.failedSends()), toUll(initiatedBit_.failedSends()));
     std::printf("Stored DTCs: %zu (%llu not stored, store full); file %s %s, %llu failed writes\n",
                 dtcStore_.snapshot().count, toUll(dtcStore_.notStored()), dtcFilePath_,
                 dtcsSaved ? "saved" : "NOT saved", toUll(dtcWriter_.failedWrites()));

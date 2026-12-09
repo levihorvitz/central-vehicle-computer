@@ -22,7 +22,7 @@ The program `central_vehicle_computer` (`apps/central_vehicle_computer/main.cpp`
 
 ## Shutdown
 
-After the scheduler stops, still in `run()`: stop the receive thread, close the bus, stop the DTC writer and write the stored DTCs once more, then print the scheduler statistics, the receive, E2E and send counts (with the failed DASHBOARD_STATUS and BIT_REQUEST sends), the vehicle state, the active faults of each unit, and the stored DTCs.
+After the scheduler stops, still in `run()`: stop the receive thread, close the bus, stop the DTC writer and write the stored DTCs once more, then print the scheduler statistics, the receive counts, for each unit its E2E counts and active faults (from the `SFaultSource` table), the vehicle state, the failed sends of every message the central computer sends, and the stored DTCs.
 
 ## Memory
 
