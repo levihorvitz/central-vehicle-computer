@@ -1,12 +1,13 @@
 #include "gps/gps_receiver.hpp"
 
 #include <array>
+#include <utility>
 
 namespace cvc::gps {
 
 CGpsReceiver::CGpsReceiver(core::IClock& clock, platform::ISerialPort* port,
-                           shared_buffer::CStatusEntry<SGpsStatus>& statusWriter) noexcept
-    : clock_(clock), port_(port), statusWriter_(statusWriter) {}
+                           shared_buffer::CStatusWriter<SGpsStatus> statusWriter) noexcept
+    : clock_(clock), port_(port), statusWriter_(std::move(statusWriter)) {}
 
 bool CGpsReceiver::init() noexcept {
     return true;

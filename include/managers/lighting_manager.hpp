@@ -13,7 +13,8 @@
 #include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_reader.hpp"
+#include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::managers {
@@ -30,9 +31,9 @@ public:
     static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kDegraded;  // [SW_LGT_006]
 
     CLightingManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                     const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnitReader,
-                     comm::ICanBus& bus, comm::CInterfaceStatus& interfaceStatus,
-                     shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept;
+                     shared_buffer::CStatusReader<shared_buffer::SBrakeUnitStatus> brakeUnitReader, comm::ICanBus& bus,
+                     comm::CInterfaceStatus& interfaceStatus,
+                     shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept;
 
     CLightingManager(const CLightingManager&) = delete;
     CLightingManager& operator=(const CLightingManager&) = delete;
@@ -63,7 +64,7 @@ private:
 
     void sendCommand(bool brakeLightsOn) noexcept;
 
-    const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnitReader_;
+    shared_buffer::CStatusReader<shared_buffer::SBrakeUnitStatus> brakeUnitReader_;
     comm::CMessageSender<comm::SLightCommand> commandSender_;
     comm::SLightStatus latest_{};
     bool hasMessage_ = false;

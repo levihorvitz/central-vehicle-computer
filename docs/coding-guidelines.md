@@ -23,13 +23,13 @@ Every type name starts with a letter that says what kind of type it is.
 | Namespaces | lower case | `cvc::core` |
 | Files | snake_case | `system_clock.hpp`, `scheduler_test.cpp` |
 
-A reference or pointer to a status entry (`shared_buffer::CStatusEntry<T>`) says in its name whether the component writes to the entry or only reads it. This applies to members, parameters and pointers:
+A component reaches a status entry only through a `shared_buffer::CStatusWriter<T>` or a `shared_buffer::CStatusReader<T>` (ADR 0021), taken by value and kept as a member. The name says the role too:
 
-- `const CStatusEntry<T>&` or `const CStatusEntry<T>*`: the component only reads the entry. The name ends in `Reader`: `brakeUnitReader_`, `faultsReader`.
-- `CStatusEntry<T>&`: the component publishes through it. The name ends in `Writer`: `statusWriter_`, `faultsWriter`.
+- `CStatusReader<T>`: the component only reads the entry. The name ends in `Reader`: `brakeUnitReader_`, `faultsReader`.
+- `CStatusWriter<T>`: the component publishes through it; an entry has one. The name ends in `Writer`: `statusWriter_`, `faultsWriter`.
 - An array of readers gets a plural name: `unitFaultsReaders_`.
 
-The entries themselves, where they are created (`app::CCentralVehicleComputer`, test fixtures), have neither suffix: their owner is neither the reader nor the writer.
+The entries themselves (`CStatusEntry<T>`), where they are created (`app::CCentralVehicleComputer`, test fixtures), have neither suffix: their owner is neither the reader nor the writer. A value read through a temporary reader is copied, not bound to a reference: `const auto status = entry.reader().value();`.
 
 ## Files and folders
 

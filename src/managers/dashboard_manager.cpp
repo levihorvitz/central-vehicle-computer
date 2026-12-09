@@ -11,12 +11,12 @@ using faults::EFaultSeverity;
 CDashboardManager::CDashboardManager(comm::ICanBus& bus, comm::CInterfaceStatus& interfaceStatus) noexcept
     : sender_(bus, interfaceStatus) {}
 
-bool CDashboardManager::addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader,
+bool CDashboardManager::addUnit(shared_buffer::CStatusReader<shared_buffer::SUnitFaults> faultsReader,
                                 const diagnostics::SUnitDtcs& dtcs) noexcept {
     if (started_ || unitCount_ == kMaxUnits) {
         return false;
     }
-    units_[unitCount_].faultsReader = &faultsReader;
+    units_[unitCount_].faultsReader = faultsReader;
     units_[unitCount_].dtcs = dtcs;
     ++unitCount_;
     return true;
@@ -36,7 +36,7 @@ void CDashboardManager::step() noexcept {
 
     comm::SDashboardStatus message;
     for (std::size_t u = 0U; u < unitCount_; ++u) {
-        const shared_buffer::SUnitFaults& faults = units_[u].faultsReader->value();
+        const shared_buffer::SUnitFaults& faults = units_[u].faultsReader.value();
         message.amberLamp = message.amberLamp || hasActiveSeverity(faults, EFaultSeverity::kWarning) ||
                             hasActiveSeverity(faults, EFaultSeverity::kDegraded);
         message.redLamp = message.redLamp || hasActiveSeverity(faults, EFaultSeverity::kCritical);
@@ -68,7 +68,7 @@ std::uint64_t CDashboardManager::failedSends() const noexcept {
 void CDashboardManager::collectActiveDtcs() noexcept {
     activeDtcCount_ = 0U;
     for (std::size_t u = 0U; u < unitCount_; ++u) {
-        const shared_buffer::SUnitFaults& faults = units_[u].faultsReader->value();
+        const shared_buffer::SUnitFaults& faults = units_[u].faultsReader.value();
         const diagnostics::SUnitDtcs& dtcs = units_[u].dtcs;
         if (faults.silenceFaultActive) {
             addActiveDtc(dtcs.silence);

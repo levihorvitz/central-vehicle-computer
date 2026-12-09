@@ -50,7 +50,7 @@ protected:
     void SetUp() override {
         ASSERT_EQ(centralBus_.open(CFakeCanBus::kInterfaceName, EBusMode::kSimulation), EOpenResult::kOpened);
         ASSERT_EQ(unitBus_.open(CFakeCanBus::kInterfaceName, EBusMode::kSimulation), EOpenResult::kOpened);
-        ASSERT_TRUE(runner_.addUnit(EBitTarget::kBrakes, brakeFaults_));
+        ASSERT_TRUE(runner_.addUnit(EBitTarget::kBrakes, brakeFaults_.reader()));
         ASSERT_TRUE(server_.setInitiatedBit(runner_));
         ASSERT_TRUE(server_.init());
         ASSERT_TRUE(brakes_.init());
@@ -112,7 +112,7 @@ protected:
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SBrakeUnitStatus> brakeUnit_;
     CStatusEntry<SUnitFaults> brakeFaults_;
-    CBrakesManager brakes_{clock_, dispatcher_, brakeUnit_, brakeFaults_};
+    CBrakesManager brakes_{clock_, dispatcher_, brakeUnit_.writer(), brakeFaults_.writer()};
     CInitiatedBitRunner runner_{clock_, centralBus_, interfaceStatus_};
     CDtcStore store_;
     CDiagnosticServer server_{clock_, dispatcher_, centralBus_, interfaceStatus_, store_};
@@ -126,7 +126,7 @@ TEST_F(CInitiatedBitChainTest, ThePassedSelfTestOfTheUnitWithin1s) {
     for (int cycle = 0; cycle < 15; ++cycle) {
         static_cast<void>(runCycle());  // The power-on self-test passes.
     }
-    ASSERT_TRUE(brakeFaults_.value().powerOnBitPassed);
+    ASSERT_TRUE(brakeFaults_.reader().value().powerOnBitPassed);
 
     EXPECT_EQ(selfTest(), CDiagnosticServer::kSelfTestPassed);
 }
@@ -142,7 +142,7 @@ TEST_F(CInitiatedBitChainTest, AFailedSelfTestIsReportedAndRaisesTheSelfTestFaul
     for (int cycle = 0; cycle < 4; ++cycle) {
         static_cast<void>(runCycle());  // 60 ms to confirm.
     }
-    EXPECT_TRUE(brakeFaults_.value().selfTestFaultActive);
+    EXPECT_TRUE(brakeFaults_.reader().value().selfTestFaultActive);
 }
 
 // SW_IBIT_003

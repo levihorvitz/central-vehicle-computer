@@ -74,19 +74,19 @@ CCentralVehicleComputer::CCentralVehicleComputer(core::IClock& clock, comm::ICan
       dtcFilePath_(dtcFilePath),
       rxThread_(bus_, rxQueue_, interfaceStatus_),
       dispatcher_(rxQueue_),
-      engine_(clock_, dispatcher_, engineUnit_, engineFaults_),
-      brakes_(clock_, dispatcher_, brakeUnit_, brakeFaults_),
-      battery_(clock_, dispatcher_, batteryUnit_, batteryFaults_),
-      doors_(clock_, dispatcher_, brakeUnit_, doorUnit_, doorFaults_),
-      lighting_(clock_, dispatcher_, brakeUnit_, bus_, interfaceStatus_, lightingFaults_),
-      vehicle_(clock_, vehicleState_, bus_, interfaceStatus_),
-      airConditioning_(clock_, dispatcher_, vehicleState_, engineUnit_, batteryUnit_, bus_, interfaceStatus_,
-                       airConditioningFaults_),
+      engine_(clock_, dispatcher_, engineUnit_.writer(), engineFaults_.writer()),
+      brakes_(clock_, dispatcher_, brakeUnit_.writer(), brakeFaults_.writer()),
+      battery_(clock_, dispatcher_, batteryUnit_.writer(), batteryFaults_.writer()),
+      doors_(clock_, dispatcher_, brakeUnit_.reader(), doorUnit_.writer(), doorFaults_.writer()),
+      lighting_(clock_, dispatcher_, brakeUnit_.reader(), bus_, interfaceStatus_, lightingFaults_.writer()),
+      vehicle_(clock_, vehicleState_.writer(), bus_, interfaceStatus_),
+      airConditioning_(clock_, dispatcher_, vehicleState_.reader(), engineUnit_.reader(), batteryUnit_.reader(), bus_,
+                       interfaceStatus_, airConditioningFaults_.writer()),
       dashboard_(bus_, interfaceStatus_),
       initiatedBit_(clock_, bus_, interfaceStatus_),
       scheduler_(clock_, kCyclePeriod, liveness),
       healthCounters_(scheduler_, bus_, rxThread_, interfaceStatus_),
-      health_(clock_, healthCounters_, healthFaults_),
+      health_(clock_, healthCounters_, healthFaults_.writer()),
       dtcFile_(dtcFilePath_),
       dtcWriter_(dtcFile_),
       dtcRecorder_(wallClock_, dtcStore_, dtcWriter_),
@@ -176,9 +176,10 @@ bool CCentralVehicleComputer::addFaultSources() {
 }
 
 bool CCentralVehicleComputer::addFaultSource(const SFaultSource& source) {
-    return diagnostics_.addClearable(*source.clearable) && vehicle_.addUnit(*source.faults) &&
-           dashboard_.addUnit(*source.faults, source.dtcs) && dtcRecorder_.addUnit(*source.faults, source.dtcs) &&
-           (source.bitTarget == comm::EBitTarget::kNone || initiatedBit_.addUnit(source.bitTarget, *source.faults));
+    const auto faultsReader = source.faults->reader();
+    return diagnostics_.addClearable(*source.clearable) && vehicle_.addUnit(faultsReader) &&
+           dashboard_.addUnit(faultsReader, source.dtcs) && dtcRecorder_.addUnit(faultsReader, source.dtcs) &&
+           (source.bitTarget == comm::EBitTarget::kNone || initiatedBit_.addUnit(source.bitTarget, faultsReader));
 }
 
 //    Connect the initiated self-test to the diagnostic server, then initialise every task in execution order
@@ -253,9 +254,9 @@ void CCentralVehicleComputer::printSummary(bool dtcsSaved) const {
                         toUll(source.manager->corruptedMessages()), toUll(source.manager->repeatedMessages()),
                         toUll(source.manager->lostMessages()), source.manager->isUnitSilent() ? ", silent" : "");
         }
-        printFaults(source.name, source.faults->value());
+        printFaults(source.name, source.faults->reader().value());
     }
-    std::printf("Vehicle state: %s\n", vehicleStateText(vehicleState_.value()));
+    std::printf("Vehicle state: %s\n", vehicleStateText(vehicleState_.reader().value()));
     std::printf(
         "Failed sends: LIGHT_COMMAND %llu, AC_COMMAND %llu, VEHICLE_STATE %llu, DASHBOARD_STATUS %llu, "
         "BIT_REQUEST %llu\n",

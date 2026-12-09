@@ -36,6 +36,7 @@ using cvc::faults::EFaultSeverity;
 using cvc::managers::CDashboardManager;
 using cvc::shared_buffer::addActiveSeverity;
 using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::CStatusWriter;
 using cvc::shared_buffer::SUnitFaults;
 using cvc::test::allocationCount;
 using cvc::test::CFakeCanBus;
@@ -79,11 +80,11 @@ class CDashboardManagerTest : public ::testing::Test {
 protected:
     void SetUp() override {
         ASSERT_EQ(bus_.open(CFakeCanBus::kInterfaceName, EBusMode::kSimulation), EOpenResult::kOpened);
-        ASSERT_TRUE(manager_.addUnit(engine_, engineDtcs()));
-        ASSERT_TRUE(manager_.addUnit(brakes_, brakesDtcs()));
+        ASSERT_TRUE(manager_.addUnit(engine_.reader(), engineDtcs()));
+        ASSERT_TRUE(manager_.addUnit(brakes_.reader(), brakesDtcs()));
         ASSERT_TRUE(manager_.init());
-        engine_.publish(SUnitFaults{});
-        brakes_.publish(SUnitFaults{});
+        engineWriter_.publish(SUnitFaults{});
+        brakesWriter_.publish(SUnitFaults{});
     }
 
     // Runs one cycle and takes the DASHBOARD_STATUS it sent; fails the test if there is none.
@@ -114,7 +115,9 @@ protected:
     CFakeCanBus bus_{clock_};
     CInterfaceStatus interfaceStatus_;
     CStatusEntry<SUnitFaults> engine_;
+    CStatusWriter<SUnitFaults> engineWriter_ = engine_.writer();
     CStatusEntry<SUnitFaults> brakes_;
+    CStatusWriter<SUnitFaults> brakesWriter_ = brakes_.writer();
     CDashboardManager manager_{bus_, interfaceStatus_};
     CE2eReceiver dashboardReceiver_{SDashboardStatus::kId};
 };
@@ -135,7 +138,7 @@ TEST_F(CDashboardManagerTest, NoLampAndAnEmptyListWithoutFaults) {
 
 // SW_DSH_001
 TEST_F(CDashboardManagerTest, AmberForAWarningFault) {
-    brakes_.publish(faultsWith(0b1U, EFaultSeverity::kWarning));
+    brakesWriter_.publish(faultsWith(0b1U, EFaultSeverity::kWarning));
 
     const SDashboardStatus message = runCycle();
 
@@ -148,14 +151,14 @@ TEST_F(CDashboardManagerTest, AmberForAWarningFault) {
 TEST_F(CDashboardManagerTest, AmberForADegradedFaultInTheCycleItIsPublished) {
     ASSERT_FALSE(runCycle().amberLamp);
 
-    engine_.publish(faultsWith(0b10U, EFaultSeverity::kDegraded));
+    engineWriter_.publish(faultsWith(0b10U, EFaultSeverity::kDegraded));
 
     EXPECT_TRUE(runCycle().amberLamp);
 }
 
 // SW_DSH_001
 TEST_F(CDashboardManagerTest, RedAndAlertForACriticalFault) {
-    engine_.publish(faultsWith(0b1U, EFaultSeverity::kCritical));
+    engineWriter_.publish(faultsWith(0b1U, EFaultSeverity::kCritical));
 
     const SDashboardStatus message = runCycle();
 
@@ -166,8 +169,8 @@ TEST_F(CDashboardManagerTest, RedAndAlertForACriticalFault) {
 
 // SW_DSH_001
 TEST_F(CDashboardManagerTest, BothLampsWhenAWarningAndACriticalFaultAreActive) {
-    engine_.publish(faultsWith(0b1U, EFaultSeverity::kCritical));
-    brakes_.publish(faultsWith(0b1U, EFaultSeverity::kWarning));
+    engineWriter_.publish(faultsWith(0b1U, EFaultSeverity::kCritical));
+    brakesWriter_.publish(faultsWith(0b1U, EFaultSeverity::kWarning));
 
     const SDashboardStatus message = runCycle();
 
@@ -177,7 +180,7 @@ TEST_F(CDashboardManagerTest, BothLampsWhenAWarningAndACriticalFaultAreActive) {
 
 // SW_DSH_001
 TEST_F(CDashboardManagerTest, AnInfoFaultLightsNoLamp) {
-    brakes_.publish(faultsWith(0b1U, EFaultSeverity::kInfo));
+    brakesWriter_.publish(faultsWith(0b1U, EFaultSeverity::kInfo));
 
     const SDashboardStatus message = runCycle();
 
@@ -188,10 +191,10 @@ TEST_F(CDashboardManagerTest, AnInfoFaultLightsNoLamp) {
 
 // SW_DSH_001
 TEST_F(CDashboardManagerTest, LampsGoOutWhenTheFaultsClear) {
-    engine_.publish(faultsWith(0b1U, EFaultSeverity::kCritical));
+    engineWriter_.publish(faultsWith(0b1U, EFaultSeverity::kCritical));
     ASSERT_TRUE(runCycle().redLamp);
 
-    engine_.publish(SUnitFaults{});
+    engineWriter_.publish(SUnitFaults{});
 
     const SDashboardStatus message = runCycle();
     EXPECT_FALSE(message.redLamp);
@@ -203,8 +206,8 @@ TEST_F(CDashboardManagerTest, SendsTheActiveFaultListOneEntryPerCycleInTurn) {
     SUnitFaults engine = faultsWith(0b110U, EFaultSeverity::kDegraded);  // Fault 2 has no DTC.
     engine.silenceFaultActive = true;
     engine.selfTestFaultActive = true;
-    engine_.publish(engine);
-    brakes_.publish(faultsWith(0b1U, EFaultSeverity::kCritical));
+    engineWriter_.publish(engine);
+    brakesWriter_.publish(faultsWith(0b1U, EFaultSeverity::kCritical));
 
     const std::vector<TDtcCode> sent = sentDtcs(8U);
 
@@ -215,11 +218,11 @@ TEST_F(CDashboardManagerTest, SendsTheActiveFaultListOneEntryPerCycleInTurn) {
 
 // SW_DSH_003
 TEST_F(CDashboardManagerTest, StartsTheListAgainWhenItShrinks) {
-    engine_.publish(faultsWith(0b11U, EFaultSeverity::kDegraded));
-    brakes_.publish(faultsWith(0b1U, EFaultSeverity::kWarning));
+    engineWriter_.publish(faultsWith(0b11U, EFaultSeverity::kDegraded));
+    brakesWriter_.publish(faultsWith(0b1U, EFaultSeverity::kWarning));
     static_cast<void>(sentDtcs(2U));  // The next entry to send is index 2.
 
-    brakes_.publish(SUnitFaults{});
+    brakesWriter_.publish(SUnitFaults{});
 
     const SDashboardStatus message = runCycle();
     EXPECT_EQ(message.faultCount, 2.0F);
@@ -239,9 +242,9 @@ TEST_F(CDashboardManagerTest, SendsAtMost32Entries) {
     SUnitFaults all = faultsWith(0xFFU, EFaultSeverity::kWarning);
     all.silenceFaultActive = true;
     all.selfTestFaultActive = true;
-    for (CStatusEntry<SUnitFaults>& faultsWriter : more) {
-        ASSERT_TRUE(manager_.addUnit(faultsWriter, dtcs));
-        faultsWriter.publish(all);  // 10 DTCs each: 60 in all.
+    for (CStatusEntry<SUnitFaults>& faults : more) {
+        ASSERT_TRUE(manager_.addUnit(faults.reader(), dtcs));
+        faults.writer().publish(all);  // 10 DTCs each: 60 in all.
     }
 
     const SDashboardStatus message = runCycle();
@@ -284,10 +287,10 @@ TEST_F(CDashboardManagerTest, MarksTheInterfaceLostWhenTheBusReportsIt) {
 TEST_F(CDashboardManagerTest, AcceptsAtMostEightUnits) {
     CStatusEntry<SUnitFaults> more;
     for (std::size_t unit = 2U; unit < CDashboardManager::kMaxUnits; ++unit) {
-        EXPECT_TRUE(manager_.addUnit(more, SUnitDtcs{})) << "unit " << unit;
+        EXPECT_TRUE(manager_.addUnit(more.reader(), SUnitDtcs{})) << "unit " << unit;
     }
 
-    EXPECT_FALSE(manager_.addUnit(more, SUnitDtcs{}));
+    EXPECT_FALSE(manager_.addUnit(more.reader(), SUnitDtcs{}));
 }
 
 // SW_DSH_005
@@ -295,12 +298,12 @@ TEST_F(CDashboardManagerTest, RefusesUnitsAfterTheFirstCycle) {
     manager_.step();
     CStatusEntry<SUnitFaults> late;
 
-    EXPECT_FALSE(manager_.addUnit(late, SUnitDtcs{}));
+    EXPECT_FALSE(manager_.addUnit(late.reader(), SUnitDtcs{}));
 }
 
 // SW_DSH_002 SW_DSH_003
 TEST_F(CDashboardManagerTest, InitAgainRestartsTheListAndTheAliveCounter) {
-    engine_.publish(faultsWith(0b11U, EFaultSeverity::kDegraded));
+    engineWriter_.publish(faultsWith(0b11U, EFaultSeverity::kDegraded));
     ASSERT_EQ(runCycle().faultIndex, 0.0F);
 
     ASSERT_TRUE(manager_.init());
@@ -311,7 +314,7 @@ TEST_F(CDashboardManagerTest, InitAgainRestartsTheListAndTheAliveCounter) {
 
 // SW_DSH_006
 TEST_F(CDashboardManagerTest, DoesNotAllocateWhileRunningACycle) {
-    engine_.publish(faultsWith(0b11U, EFaultSeverity::kCritical));
+    engineWriter_.publish(faultsWith(0b11U, EFaultSeverity::kCritical));
 
     const std::size_t before = allocationCount();
     manager_.step();

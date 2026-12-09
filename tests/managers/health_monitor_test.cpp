@@ -49,7 +49,7 @@ protected:
     CFakeClock clock_;
     CFakeHealthCounters counters_;
     CStatusEntry<SUnitFaults> faults_;
-    CHealthMonitor monitor_{clock_, counters_, faults_};
+    CHealthMonitor monitor_{clock_, counters_, faults_.writer()};
 };
 
 }  // namespace
@@ -58,9 +58,9 @@ protected:
 TEST_F(CHealthMonitorTest, PublishesNoFaultWhenHealthy) {
     runFor(2s);
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
-    EXPECT_FALSE(faults_.value().highestSeverity.has_value());
-    EXPECT_TRUE(faults_.value().powerOnBitPassed);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
+    EXPECT_FALSE(faults_.reader().value().highestSeverity.has_value());
+    EXPECT_TRUE(faults_.reader().value().powerOnBitPassed);
 }
 
 // SW_HLT_001
@@ -69,8 +69,8 @@ TEST_F(CHealthMonitorTest, ALostInterfaceIsACriticalFault) {
 
     runFor(60ms);
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CHealthMonitor::kInterfaceLost);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CHealthMonitor::kInterfaceLost);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kCritical);
 }
 
 // SW_HLT_002
@@ -79,8 +79,8 @@ TEST_F(CHealthMonitorTest, FiveOverrunsInASecondAreADegradedFault) {
 
     runFor(1100ms);  // The window ends at 1 s; the fault is confirmed 60 ms later.
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CHealthMonitor::kOverruns);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CHealthMonitor::kOverruns);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kDegraded);
 }
 
 // SW_HLT_002
@@ -89,7 +89,7 @@ TEST_F(CHealthMonitorTest, FourOverrunsInASecondAreNotAFault) {
 
     runFor(1100ms);
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }
 
 // SW_HLT_002
@@ -99,18 +99,18 @@ TEST_F(CHealthMonitorTest, OverrunsBeforeInitDoNotCount) {
 
     runFor(1100ms);
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }
 
 // SW_HLT_002
 TEST_F(CHealthMonitorTest, TheOverrunFaultClearsAfterAQuietSecond) {
     counters_.overrunCount = 5U;
     runFor(1100ms);
-    ASSERT_NE(faults_.value().activeFaults, 0U);
+    ASSERT_NE(faults_.reader().value().activeFaults, 0U);
 
     runFor(2s);  // The next window has no overruns; the fault clears 1 s after that.
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }
 
 // SW_HLT_003
@@ -119,9 +119,9 @@ TEST_F(CHealthMonitorTest, ALostReceivedFrameIsAWarning) {
 
     runFor(1100ms);
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CHealthMonitor::kReceiveLosses);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
-    EXPECT_TRUE(hasActiveSeverity(faults_.value(), EFaultSeverity::kWarning));
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CHealthMonitor::kReceiveLosses);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_TRUE(hasActiveSeverity(faults_.reader().value(), EFaultSeverity::kWarning));
 }
 
 // SW_HLT_005
@@ -139,13 +139,13 @@ TEST_F(CHealthMonitorTest, DoesNotAllocateWhileRunningACycle) {
 TEST_F(CHealthMonitorTest, ClearingFaultsMakesTheLatchedInterfaceFaultInactive) {
     counters_.lost = true;
     runFor(60ms);
-    ASSERT_NE(faults_.value().activeFaults, 0U);
+    ASSERT_NE(faults_.reader().value().activeFaults, 0U);
     counters_.lost = false;
     runFor(2s);
-    ASSERT_NE(faults_.value().activeFaults, 0U);  // Critical: latched.
+    ASSERT_NE(faults_.reader().value().activeFaults, 0U);  // Critical: latched.
 
     monitor_.clearFaults();
     runFor(20ms);
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }

@@ -1,5 +1,7 @@
 #include "managers/battery_manager.hpp"
 
+#include <utility>
+
 #include "managers/bit_status_from_message.hpp"
 
 namespace cvc::managers {
@@ -7,10 +9,11 @@ namespace cvc::managers {
 using shared_buffer::SBatteryUnitStatus;
 
 CBatteryManager::CBatteryManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                                 shared_buffer::CStatusEntry<SBatteryUnitStatus>& statusWriter,
-                                 shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
-    : CManagerBase(clock, dispatcher, comm::SBatteryStatus::kId, faultsWriter, kSilenceSeverity, kFaultSeverities),
-      statusWriter_(statusWriter) {}
+                                 shared_buffer::CStatusWriter<SBatteryUnitStatus> statusWriter,
+                                 shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
+    : CManagerBase(clock, dispatcher, comm::SBatteryStatus::kId, std::move(faultsWriter), kSilenceSeverity,
+                   kFaultSeverities),
+      statusWriter_(std::move(statusWriter)) {}
 
 bool CBatteryManager::onInit() noexcept {
     current_ = SBatteryUnitStatus{};

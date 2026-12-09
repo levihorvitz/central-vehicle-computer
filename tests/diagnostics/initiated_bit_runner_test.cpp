@@ -31,6 +31,7 @@ using cvc::diagnostics::EInitiatedBitResult;
 using cvc::diagnostics::EInitiatedBitStart;
 using cvc::faults::EBitStatus;
 using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::CStatusWriter;
 using cvc::shared_buffer::SUnitFaults;
 using cvc::test::allocationCount;
 using cvc::test::CFakeCanBus;
@@ -42,14 +43,14 @@ class CInitiatedBitRunnerTest : public ::testing::Test {
 protected:
     void SetUp() override {
         ASSERT_EQ(bus_.open(CFakeCanBus::kInterfaceName, EBusMode::kSimulation), EOpenResult::kOpened);
-        ASSERT_TRUE(runner_.addUnit(EBitTarget::kEngine, engine_));
-        ASSERT_TRUE(runner_.addUnit(EBitTarget::kDoors, doors_));
+        ASSERT_TRUE(runner_.addUnit(EBitTarget::kEngine, engine_.reader()));
+        ASSERT_TRUE(runner_.addUnit(EBitTarget::kDoors, doors_.reader()));
         ASSERT_TRUE(runner_.init());
-        report(engine_, EBitStatus::kPassed);
-        report(doors_, EBitStatus::kPassed);
+        report(engineWriter_, EBitStatus::kPassed);
+        report(doorsWriter_, EBitStatus::kPassed);
     }
 
-    static void report(CStatusEntry<SUnitFaults>& faultsWriter, EBitStatus status, bool silent = false) {
+    static void report(CStatusWriter<SUnitFaults>& faultsWriter, EBitStatus status, bool silent = false) {
         SUnitFaults faults;
         faults.powerOnBitPassed = true;
         faults.bitStatus = status;
@@ -75,6 +76,8 @@ protected:
     CInterfaceStatus interfaceStatus_;
     CStatusEntry<SUnitFaults> engine_;
     CStatusEntry<SUnitFaults> doors_;
+    CStatusWriter<SUnitFaults> engineWriter_ = engine_.writer();
+    CStatusWriter<SUnitFaults> doorsWriter_ = doors_.writer();
     CInitiatedBitRunner runner_{clock_, bus_, interfaceStatus_};
     CE2eReceiver receiver_{SBitRequest::kId};
 };
@@ -94,7 +97,7 @@ TEST_F(CInitiatedBitRunnerTest, NamesTheUnitUntilItReportsRunning) {
     EXPECT_EQ(runCycle(), EBitTarget::kDoors);
     EXPECT_EQ(runCycle(), EBitTarget::kDoors);
 
-    report(doors_, EBitStatus::kRunning);
+    report(doorsWriter_, EBitStatus::kRunning);
     EXPECT_EQ(runCycle(), EBitTarget::kNone);
 }
 
@@ -102,12 +105,12 @@ TEST_F(CInitiatedBitRunnerTest, NamesTheUnitUntilItReportsRunning) {
 TEST_F(CInitiatedBitRunnerTest, TheResultIsTheStatusAfterRunning) {
     ASSERT_EQ(runner_.start(EBitTarget::kEngine), EInitiatedBitStart::kStarted);
     static_cast<void>(runCycle());
-    report(engine_, EBitStatus::kRunning);
+    report(engineWriter_, EBitStatus::kRunning);
     static_cast<void>(runCycle());
     EInitiatedBitResult result = EInitiatedBitResult::kNoResponse;
     EXPECT_FALSE(runner_.takeResult(result));
 
-    report(engine_, EBitStatus::kFailed);
+    report(engineWriter_, EBitStatus::kFailed);
     static_cast<void>(runCycle());
 
     ASSERT_TRUE(runner_.takeResult(result));
@@ -118,9 +121,9 @@ TEST_F(CInitiatedBitRunnerTest, TheResultIsTheStatusAfterRunning) {
 // SW_IBIT_002
 TEST_F(CInitiatedBitRunnerTest, APassedSelfTestPasses) {
     ASSERT_EQ(runner_.start(EBitTarget::kEngine), EInitiatedBitStart::kStarted);
-    report(engine_, EBitStatus::kRunning);
+    report(engineWriter_, EBitStatus::kRunning);
     static_cast<void>(runCycle());
-    report(engine_, EBitStatus::kPassed);
+    report(engineWriter_, EBitStatus::kPassed);
     static_cast<void>(runCycle());
 
     EInitiatedBitResult result = EInitiatedBitResult::kNoResponse;
@@ -158,7 +161,7 @@ TEST_F(CInitiatedBitRunnerTest, NoRunningWithinTheTimeoutIsNoResponse) {
 // SW_IBIT_003
 TEST_F(CInitiatedBitRunnerTest, NoEndWithinTheTimeoutIsNoResponse) {
     ASSERT_EQ(runner_.start(EBitTarget::kEngine), EInitiatedBitStart::kStarted);
-    report(engine_, EBitStatus::kRunning);
+    report(engineWriter_, EBitStatus::kRunning);
     for (int cycle = 0; cycle < 45; ++cycle) {
         static_cast<void>(runCycle());
     }
@@ -171,7 +174,7 @@ TEST_F(CInitiatedBitRunnerTest, NoEndWithinTheTimeoutIsNoResponse) {
 // SW_IBIT_003
 TEST_F(CInitiatedBitRunnerTest, ASilentUnitIsNoResponse) {
     ASSERT_EQ(runner_.start(EBitTarget::kEngine), EInitiatedBitStart::kStarted);
-    report(engine_, EBitStatus::kRunning, true);  // Its last message said Running.
+    report(engineWriter_, EBitStatus::kRunning, true);  // Its last message said Running.
     for (int cycle = 0; cycle < 45; ++cycle) {
         static_cast<void>(runCycle());
     }
@@ -197,12 +200,12 @@ TEST_F(CInitiatedBitRunnerTest, AnUnknownUnitIsRefused) {
 // SW_IBIT_005
 TEST_F(CInitiatedBitRunnerTest, RefusesAUnitTwiceNoneAndUnitsAfterTheFirstCycle) {
     CStatusEntry<SUnitFaults> other;
-    EXPECT_FALSE(runner_.addUnit(EBitTarget::kEngine, other));
-    EXPECT_FALSE(runner_.addUnit(EBitTarget::kNone, other));
+    EXPECT_FALSE(runner_.addUnit(EBitTarget::kEngine, other.reader()));
+    EXPECT_FALSE(runner_.addUnit(EBitTarget::kNone, other.reader()));
 
     static_cast<void>(runCycle());
 
-    EXPECT_FALSE(runner_.addUnit(EBitTarget::kBattery, other));
+    EXPECT_FALSE(runner_.addUnit(EBitTarget::kBattery, other.reader()));
 }
 
 // SW_IBIT_004

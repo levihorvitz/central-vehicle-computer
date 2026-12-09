@@ -11,7 +11,7 @@
 #include "faults/fault_debouncer.hpp"
 #include "faults/fault_severity.hpp"
 #include "managers/health_counters.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::managers {
@@ -30,7 +30,7 @@ public:
     static constexpr core::TDuration kWindow = std::chrono::seconds(1);  // [SW_HLT_002] [SW_HLT_003]
 
     CHealthMonitor(core::IClock& clock, const IHealthCounters& counters,
-                   shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept;
+                   shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept;
 
     CHealthMonitor(const CHealthMonitor&) = delete;
     CHealthMonitor& operator=(const CHealthMonitor&) = delete;
@@ -54,7 +54,7 @@ private:
 
     core::IClock& clock_;
     const IHealthCounters& counters_;
-    shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter_;
+    shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter_;
     std::array<faults::CFaultDebouncer, kFaultSeverities.size()> debouncers_{};
     core::TTimePoint windowStart_{};
     std::uint64_t overrunsAtWindowStart_ = 0U;

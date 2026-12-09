@@ -5,12 +5,12 @@ namespace cvc::diagnostics {
 CDtcRecorder::CDtcRecorder(const IWallClock& wallClock, CDtcStore& store, IDtcSink& sink) noexcept
     : wallClock_(wallClock), store_(store), sink_(sink) {}
 
-bool CDtcRecorder::addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader,
+bool CDtcRecorder::addUnit(shared_buffer::CStatusReader<shared_buffer::SUnitFaults> faultsReader,
                            const SUnitDtcs& dtcs) noexcept {
     if (started_ || unitCount_ == kMaxUnits) {
         return false;
     }
-    units_[unitCount_].faultsReader = &faultsReader;
+    units_[unitCount_].faultsReader = faultsReader;
     units_[unitCount_].dtcs = dtcs;
     ++unitCount_;
     return true;
@@ -26,7 +26,7 @@ void CDtcRecorder::step() noexcept {
 
     for (std::size_t u = 0U; u < unitCount_; ++u) {
         SUnit& unit = units_[u];
-        const shared_buffer::SUnitFaults& current = unit.faultsReader->value();
+        const shared_buffer::SUnitFaults& current = unit.faultsReader.value();
         record(unit.dtcs.silence, unit.previous.silenceFaultActive, current.silenceFaultActive, nowUtcMs);
         record(unit.dtcs.selfTest, unit.previous.selfTestFaultActive, current.selfTestFaultActive, nowUtcMs);
         for (std::size_t i = 0U; i < SUnitDtcs::kMaxFaults; ++i) {

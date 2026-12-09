@@ -1,6 +1,7 @@
 #include "managers/doors_manager.hpp"
 
 #include <cstdint>
+#include <utility>
 
 #include "managers/bit_status_from_message.hpp"
 
@@ -18,12 +19,13 @@ std::uint8_t openDoors(const comm::SDoorStatus& message) noexcept {
 }  // namespace
 
 CDoorsManager::CDoorsManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                             const shared_buffer::CStatusEntry<shared_buffer::SBrakeUnitStatus>& brakeUnitReader,
-                             shared_buffer::CStatusEntry<SDoorUnitStatus>& statusWriter,
-                             shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsWriter) noexcept
-    : CManagerBase(clock, dispatcher, comm::SDoorStatus::kId, faultsWriter, kSilenceSeverity, kFaultSeverities),
+                             shared_buffer::CStatusReader<shared_buffer::SBrakeUnitStatus> brakeUnitReader,
+                             shared_buffer::CStatusWriter<SDoorUnitStatus> statusWriter,
+                             shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
+    : CManagerBase(clock, dispatcher, comm::SDoorStatus::kId, std::move(faultsWriter), kSilenceSeverity,
+                   kFaultSeverities),
       brakeUnitReader_(brakeUnitReader),
-      statusWriter_(statusWriter) {}
+      statusWriter_(std::move(statusWriter)) {}
 
 bool CDoorsManager::onInit() noexcept {
     current_ = SDoorUnitStatus{};

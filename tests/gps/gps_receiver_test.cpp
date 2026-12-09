@@ -49,7 +49,7 @@ protected:
     CFakeClock clock_;
     CFakeSerialPort port_;
     CStatusEntry<SGpsStatus> status_;
-    CGpsReceiver receiver_{clock_, &port_, status_};
+    CGpsReceiver receiver_{clock_, &port_, status_.writer()};
 };
 
 }  // namespace
@@ -60,9 +60,9 @@ TEST_F(CGpsReceiverTest, PublishesTheLatestFix) {
 
     receiver_.step();
 
-    ASSERT_TRUE(status_.value().fix.has_value());
-    EXPECT_EQ(status_.value().fix->utcMs, kFixUtcMs);
-    EXPECT_EQ(status_.value().receivedAt, clock_.now());
+    ASSERT_TRUE(status_.reader().value().fix.has_value());
+    EXPECT_EQ(status_.reader().value().fix->utcMs, kFixUtcMs);
+    EXPECT_EQ(status_.reader().value().receivedAt, clock_.now());
     EXPECT_EQ(receiver_.validFixes(), 1U);
 }
 
@@ -71,12 +71,12 @@ TEST_F(CGpsReceiverTest, TakesASentenceSplitAcrossReads) {
     const std::string fix = kFix;
     port_.pending = fix.substr(0U, 20U);
     receiver_.step();
-    EXPECT_FALSE(status_.value().fix.has_value());
+    EXPECT_FALSE(status_.reader().value().fix.has_value());
 
     port_.pending = fix.substr(20U);
     receiver_.step();
 
-    EXPECT_TRUE(status_.value().fix.has_value());
+    EXPECT_TRUE(status_.reader().value().fix.has_value());
 }
 
 // SW_GPS_001
@@ -85,7 +85,7 @@ TEST_F(CGpsReceiverTest, CountsABadChecksum) {
 
     receiver_.step();
 
-    EXPECT_FALSE(status_.value().fix.has_value());
+    EXPECT_FALSE(status_.reader().value().fix.has_value());
     EXPECT_EQ(receiver_.badSentences(), 1U);
 }
 
@@ -96,11 +96,11 @@ TEST_F(CGpsReceiverTest, NoFixAfterTwoSecondsWithout) {
 
     clock_.advance(1999ms);
     receiver_.step();
-    EXPECT_TRUE(status_.value().fix.has_value());
+    EXPECT_TRUE(status_.reader().value().fix.has_value());
 
     clock_.advance(1ms);
     receiver_.step();
-    EXPECT_FALSE(status_.value().fix.has_value());
+    EXPECT_FALSE(status_.reader().value().fix.has_value());
 }
 
 // SW_GPS_003
@@ -109,7 +109,7 @@ TEST_F(CGpsReceiverTest, AVoidFixKeepsNoFix) {
 
     receiver_.step();
 
-    EXPECT_FALSE(status_.value().fix.has_value());
+    EXPECT_FALSE(status_.reader().value().fix.has_value());
 }
 
 // SW_GPS_004
@@ -119,20 +119,20 @@ TEST_F(CGpsReceiverTest, StopsReadingAFailedPort) {
     receiver_.step();
 
     EXPECT_TRUE(receiver_.portFailed());
-    EXPECT_TRUE(status_.hasValue());
-    EXPECT_FALSE(status_.value().fix.has_value());
+    EXPECT_TRUE(status_.reader().hasValue());
+    EXPECT_FALSE(status_.reader().value().fix.has_value());
 }
 
 // SW_GPS_004
 TEST(CGpsReceiverWithoutPortTest, PublishesNoFix) {
     CFakeClock clock;
     CStatusEntry<SGpsStatus> status;
-    CGpsReceiver receiver(clock, nullptr, status);
+    CGpsReceiver receiver(clock, nullptr, status.writer());
 
     receiver.step();
 
-    EXPECT_TRUE(status.hasValue());
-    EXPECT_FALSE(status.value().fix.has_value());
+    EXPECT_TRUE(status.reader().hasValue());
+    EXPECT_FALSE(status.reader().value().fix.has_value());
 }
 
 // SW_GPS_005
@@ -141,7 +141,7 @@ TEST_F(CGpsReceiverTest, TimestampsFromGpsTimeWhileThereIsAFix) {
     receiver_.step();
     clock_.advance(340ms);
 
-    const STimestamp timestamp = cvc::gps::timestampNow(status_.value(), clock_.now(), CFakeWallClock{});
+    const STimestamp timestamp = cvc::gps::timestampNow(status_.reader().value(), clock_.now(), CFakeWallClock{});
 
     EXPECT_TRUE(timestamp.synchronised);
     EXPECT_EQ(timestamp.utcMs, kFixUtcMs + 340);
@@ -151,7 +151,7 @@ TEST_F(CGpsReceiverTest, TimestampsFromGpsTimeWhileThereIsAFix) {
 TEST_F(CGpsReceiverTest, TimestampsFromTheSystemClockWithoutAFix) {
     receiver_.step();
 
-    const STimestamp timestamp = cvc::gps::timestampNow(status_.value(), clock_.now(), CFakeWallClock{});
+    const STimestamp timestamp = cvc::gps::timestampNow(status_.reader().value(), clock_.now(), CFakeWallClock{});
 
     EXPECT_FALSE(timestamp.synchronised);
     EXPECT_EQ(timestamp.utcMs, 1000);

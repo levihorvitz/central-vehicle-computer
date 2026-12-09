@@ -20,6 +20,7 @@ using cvc::diagnostics::makeDtc;
 using cvc::diagnostics::SDtcSnapshot;
 using cvc::diagnostics::SUnitDtcs;
 using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::CStatusWriter;
 using cvc::shared_buffer::SUnitFaults;
 using cvc::test::allocationCount;
 
@@ -61,20 +62,21 @@ SUnitDtcs engineDtcs() {
 
 class CDtcRecorderTest : public ::testing::Test {
 protected:
-    void SetUp() override { ASSERT_TRUE(recorder_.addUnit(engine_, engineDtcs())); }
+    void SetUp() override { ASSERT_TRUE(recorder_.addUnit(engine_.reader(), engineDtcs())); }
 
     void publish(bool silent, bool selfTest, std::uint32_t faults) {
         SUnitFaults published;
         published.silenceFaultActive = silent;
         published.selfTestFaultActive = selfTest;
         published.activeFaults = faults;
-        engine_.publish(published);
+        engineWriter_.publish(published);
     }
 
     CFakeWallClock wallClock_;
     CDtcStore store_;
     CFakeSink sink_;
     CStatusEntry<SUnitFaults> engine_;
+    CStatusWriter<SUnitFaults> engineWriter_ = engine_.writer();
     CDtcRecorder recorder_{wallClock_, store_, sink_};
 };
 
@@ -182,7 +184,7 @@ TEST_F(CDtcRecorderTest, RefusesUnitsAfterTheFirstStep) {
     recorder_.step();
     CStatusEntry<SUnitFaults> late;
 
-    EXPECT_FALSE(recorder_.addUnit(late, SUnitDtcs{}));
+    EXPECT_FALSE(recorder_.addUnit(late.reader(), SUnitDtcs{}));
 }
 
 // SW_DIAG_010

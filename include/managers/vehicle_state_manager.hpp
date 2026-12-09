@@ -10,7 +10,8 @@
 #include "comm/message_sender.hpp"
 #include "core/clock.hpp"
 #include "core/task.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_reader.hpp"
+#include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "shared_buffer/vehicle_state.hpp"
 
@@ -23,7 +24,7 @@ class CVehicleStateManager final : public core::ITask {
 public:
     static constexpr std::size_t kMaxUnits = 8U;  // [SW_VSM_006]
 
-    CVehicleStateManager(core::IClock& clock, shared_buffer::CStatusEntry<shared_buffer::EVehicleState>& stateWriter,
+    CVehicleStateManager(core::IClock& clock, shared_buffer::CStatusWriter<shared_buffer::EVehicleState> stateWriter,
                          comm::ICanBus& bus, comm::CInterfaceStatus& interfaceStatus) noexcept;
 
     CVehicleStateManager(const CVehicleStateManager&) = delete;
@@ -36,7 +37,7 @@ public:
     // effects when kMaxUnits units are already added or a step has run.
     // [SW_VSM_006]
     [[nodiscard]]
-    bool addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader) noexcept;
+    bool addUnit(shared_buffer::CStatusReader<shared_buffer::SUnitFaults> faultsReader) noexcept;
 
     // Call before the first step(), and again to restart (ADR 0020); starts the start-up time.
     // [SW_VSM_002]
@@ -55,9 +56,9 @@ private:
     shared_buffer::EVehicleState decide() const noexcept;
 
     core::IClock& clock_;
-    shared_buffer::CStatusEntry<shared_buffer::EVehicleState>& stateWriter_;
+    shared_buffer::CStatusWriter<shared_buffer::EVehicleState> stateWriter_;
     comm::CMessageSender<comm::SVehicleState> sender_;
-    std::array<const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>*, kMaxUnits> unitFaultsReaders_{};
+    std::array<shared_buffer::CStatusReader<shared_buffer::SUnitFaults>, kMaxUnits> unitFaultsReaders_{};
     std::size_t unitCount_ = 0U;
     core::TTimePoint initTime_{};
     bool initialized_ = false;

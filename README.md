@@ -33,8 +33,8 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 
 | Done | Next |
 | --- | --- |
-| 40 system requirements and 195 software requirements across 25 components, managed in StrictDoc with traceability | The first drive in the car: measure the gear ratios, check the bit rate and the timestamps |
-| Software architecture and ADRs 0001–0018 | GPS PPS for 1 ms timestamps; a dashboard in the car |
+| 40 system requirements and 196 software requirements across 25 components, managed in StrictDoc with traceability | The first drive in the car: measure the gear ratios, check the bit rate and the timestamps |
+| Software architecture and ADRs 0001–0021 | GPS PPS for 1 ms timestamps; a dashboard in the car |
 | Cyclic scheduler at 50 Hz with timing statistics and overrun handling | Event entries of the shared buffer |
 | Communication layer: SocketCAN bus, receive thread with a lock-free queue, receive dispatcher, E2E protection, message codec generated from the DBC | |
 | Shared buffer (status entries); manager base with E2E checks and silent-unit detection | |
@@ -47,7 +47,7 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 | Simulated engine, brake, lighting, battery, door and A/C units, with keys to inject faults | |
 | Communication matrix (ICD) v1.3.0 for six units and the dashboard | |
 | Car stage, tested against fakes: drive logger reading OBD-II read-only within 20 requests per second, GPS (NMEA), gear estimation, a CSV log per drive with the GPS against speedometer comparison, systemd watchdog; a simulated OBD-II ECU and the car's fault codes from the diagnostic tool | |
-| 571 unit tests, and a software-in-the-loop test of the whole central computer with the six simulated units against the system requirements' reaction times, in virtual time; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, runs the smoke test on `vcan0`, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
+| 578 unit tests, and a software-in-the-loop test of the whole central computer with the six simulated units against the system requirements' reaction times, in virtual time; CI builds with AddressSanitizer, UBSan and ThreadSanitizer, runs the smoke test on `vcan0`, and checks requirements, ICD, generated code, formatting (clang-format), static analysis (clang-tidy) and ADR status; coverage report on every change | |
 
 Next phase: the first drives in the Peugeot 208, then release `v1.0.0`. Work is tracked on the project board.
 

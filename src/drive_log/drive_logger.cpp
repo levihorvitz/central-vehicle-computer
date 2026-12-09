@@ -12,8 +12,8 @@ bool engineRunning(const vehicle::SVehicleValues& values) noexcept {
 }  // namespace
 
 CDriveLogger::CDriveLogger(core::IClock& clock, const diagnostics::IWallClock& systemClock,
-                           const shared_buffer::CStatusEntry<vehicle::SVehicleValues>& valuesReader,
-                           const shared_buffer::CStatusEntry<gps::SGpsStatus>& gpsReader,
+                           shared_buffer::CStatusReader<vehicle::SVehicleValues> valuesReader,
+                           shared_buffer::CStatusReader<gps::SGpsStatus> gpsReader,
                            const vehicle::CGearEstimator& gearEstimator, IDriveRecordSink& sink) noexcept
     : clock_(clock),
       systemClock_(systemClock),

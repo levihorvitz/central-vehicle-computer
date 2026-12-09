@@ -1,12 +1,18 @@
 #pragma once
 
+#include <cassert>
 #include <cstdint>
 #include <type_traits>
 
+#include "shared_buffer/status_reader.hpp"
+#include "shared_buffer/status_writer.hpp"
+
 namespace cvc::shared_buffer {
 
-// Holds the latest value of one signal, published by one manager and read by any manager.
-// Used only on the logic thread, so it has no locks (SW_BUF_006).
+// Holds the latest value of one signal. The owner creates the entry and hands out the access to it: one writer,
+// to the component that publishes the signal, and readers, to any number of components (ADR 0003, ADR 0021).
+// The entry itself has no read or publish functions. Used only on the logic thread, so it has no locks
+// (SW_BUF_006).
 template <typename T>
 class CStatusEntry final {
     static_assert(std::is_nothrow_copy_constructible_v<T>, "T must be nothrow copy constructible");
@@ -22,34 +28,25 @@ public:
     CStatusEntry& operator=(CStatusEntry&&) = delete;
     ~CStatusEntry() = default;
 
-    // [SW_BUF_001] [SW_BUF_002] [SW_BUF_005] [SW_BUF_007]
-    void publish(const T& value) noexcept {
-        value_ = value;
-        ++publishCount_;
+    // The one writer of the entry. Asking for a second one is a programming error, caught by an assert.
+    // [SW_BUF_008]
+    [[nodiscard]]
+    CStatusWriter<T> writer() noexcept {
+        assert(!writerGiven_ && "a status entry has one writer (ADR 0021)");
+        writerGiven_ = true;
+        return CStatusWriter<T>(value_, publishCount_);
     }
 
-    // The latest published value, or the initial value before the first publish.
-    // [SW_BUF_001] [SW_BUF_003] [SW_BUF_004] [SW_BUF_007]
+    // A reader of the entry; there may be any number. [SW_BUF_001] [SW_BUF_008]
     [[nodiscard]]
-    const T& value() const noexcept {
-        return value_;
-    }
-
-    // [SW_BUF_004]
-    [[nodiscard]]
-    bool hasValue() const noexcept {
-        return publishCount_ != 0U;
-    }
-
-    // [SW_BUF_005]
-    [[nodiscard]]
-    std::uint64_t publishCount() const noexcept {
-        return publishCount_;
+    CStatusReader<T> reader() const noexcept {
+        return CStatusReader<T>(value_, publishCount_);
     }
 
 private:
     T value_;
     std::uint64_t publishCount_ = 0U;
+    bool writerGiven_ = false;
 };
 
 }  // namespace cvc::shared_buffer

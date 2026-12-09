@@ -2,6 +2,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 #include <gtest/gtest.h>
 
@@ -32,6 +33,7 @@ using cvc::faults::EBitStatus;
 using cvc::faults::EFaultSeverity;
 using cvc::managers::CManagerBase;
 using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::CStatusWriter;
 using cvc::shared_buffer::SUnitFaults;
 using cvc::test::allocationCount;
 using cvc::test::CFakeClock;
@@ -51,8 +53,9 @@ public:
                                                                      EFaultSeverity::kDegraded};
 
     CFakeManager(cvc::core::IClock& clock, CCanRxDispatcher& dispatcher, TMessageId statusId,
-                 CStatusEntry<SUnitFaults>& faultsWriter)
-        : CManagerBase(clock, dispatcher, statusId, faultsWriter, EFaultSeverity::kCritical, kFaultSeverities) {}
+                 CStatusWriter<SUnitFaults> faultsWriter)
+        : CManagerBase(clock, dispatcher, statusId, std::move(faultsWriter), EFaultSeverity::kCritical,
+                       kFaultSeverities) {}
 
     std::array<bool, 2U> faultConditions{};
     EBitStatus bitToReport = EBitStatus::kPassed;  // Reported with every message.
@@ -130,7 +133,7 @@ protected:
     TCanRxQueue rxQueue_;
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SUnitFaults> faults_;
-    CFakeManager manager_{clock_, dispatcher_, kStatusId, faults_};
+    CFakeManager manager_{clock_, dispatcher_, kStatusId, faults_.writer()};
     CE2eSender sender_{kStatusId};
 };
 
@@ -415,15 +418,15 @@ TEST_F(CManagerBaseTest, AFaultBecomesActiveWhenItsConditionLasts60ms) {
     for (int cycle = 0; cycle < 3; ++cycle) {
         deliver(nextFrame(1U));
         runCycle();
-        EXPECT_EQ(faults_.value().activeFaults, 0U) << "cycle " << cycle;
+        EXPECT_EQ(faults_.reader().value().activeFaults, 0U) << "cycle " << cycle;
         clock_.advance(20ms);
     }
     deliver(nextFrame(1U));
     runCycle();  // 60 ms after the first check.
 
-    EXPECT_EQ(faults_.value().activeFaults, 0b10U);
-    EXPECT_FALSE(faults_.value().silenceFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0b10U);
+    EXPECT_FALSE(faults_.reader().value().silenceFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kDegraded);
 }
 
 // SW_MGR_010
@@ -437,11 +440,11 @@ TEST_F(CManagerBaseTest, PublishesTheHighestSeverityOfTheActiveFaults) {
         clock_.advance(20ms);
     }
 
-    EXPECT_EQ(faults_.value().activeFaults, 0b11U);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kDegraded);
-    EXPECT_TRUE(hasActiveSeverity(faults_.value(), EFaultSeverity::kWarning));
-    EXPECT_TRUE(hasActiveSeverity(faults_.value(), EFaultSeverity::kDegraded));
-    EXPECT_FALSE(hasActiveSeverity(faults_.value(), EFaultSeverity::kCritical));
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0b11U);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kDegraded);
+    EXPECT_TRUE(hasActiveSeverity(faults_.reader().value(), EFaultSeverity::kWarning));
+    EXPECT_TRUE(hasActiveSeverity(faults_.reader().value(), EFaultSeverity::kDegraded));
+    EXPECT_FALSE(hasActiveSeverity(faults_.reader().value(), EFaultSeverity::kCritical));
 }
 
 // SW_MGR_010
@@ -451,11 +454,11 @@ TEST_F(CManagerBaseTest, PublishesNoSeverityWithoutActiveFaults) {
 
     runCycle();
 
-    ASSERT_TRUE(faults_.hasValue());
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
-    EXPECT_FALSE(faults_.value().highestSeverity.has_value());
-    EXPECT_EQ(faults_.value().activeSeverities, 0U);
-    EXPECT_EQ(faults_.publishCount(), 1U);
+    ASSERT_TRUE(faults_.reader().hasValue());
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
+    EXPECT_FALSE(faults_.reader().value().highestSeverity.has_value());
+    EXPECT_EQ(faults_.reader().value().activeSeverities, 0U);
+    EXPECT_EQ(faults_.reader().publishCount(), 1U);
 }
 
 // SW_MGR_009
@@ -465,13 +468,13 @@ TEST_F(CManagerBaseTest, ASilentUnitBecomesASilenceFault60msLater) {
     clock_.advance(1s);  // Start-up time: nothing received since init (SW_MGR_005).
     runCycle();
     ASSERT_TRUE(manager_.isUnitSilent());
-    EXPECT_FALSE(faults_.value().silenceFaultActive);
+    EXPECT_FALSE(faults_.reader().value().silenceFaultActive);
 
     clock_.advance(60ms);
     runCycle();
 
-    EXPECT_TRUE(faults_.value().silenceFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+    EXPECT_TRUE(faults_.reader().value().silenceFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kCritical);
 }
 
 // SW_MGR_009 SW_FLT_004
@@ -481,7 +484,7 @@ TEST_F(CManagerBaseTest, ACriticalFaultStaysActiveAfterTheUnitReportsAgain) {
     runCycle();
     clock_.advance(60ms);
     runCycle();
-    ASSERT_TRUE(faults_.value().silenceFaultActive);
+    ASSERT_TRUE(faults_.reader().value().silenceFaultActive);
 
     for (int cycle = 0; cycle < 100; ++cycle) {
         clock_.advance(20ms);
@@ -490,7 +493,7 @@ TEST_F(CManagerBaseTest, ACriticalFaultStaysActiveAfterTheUnitReportsAgain) {
     }
 
     EXPECT_FALSE(manager_.isUnitSilent());
-    EXPECT_TRUE(faults_.value().silenceFaultActive);
+    EXPECT_TRUE(faults_.reader().value().silenceFaultActive);
 }
 
 // SW_MGR_009 SW_FLT_003
@@ -502,7 +505,7 @@ TEST_F(CManagerBaseTest, ANonCriticalFaultClears1sAfterItsCondition) {
         runCycle();
         clock_.advance(20ms);
     }
-    ASSERT_EQ(faults_.value().activeFaults, 0b01U);
+    ASSERT_EQ(faults_.reader().value().activeFaults, 0b01U);
 
     manager_.faultConditions[0] = false;
     for (int cycle = 0; cycle < 50; ++cycle) {  // 0 to 980 ms after the first absent check.
@@ -510,11 +513,11 @@ TEST_F(CManagerBaseTest, ANonCriticalFaultClears1sAfterItsCondition) {
         runCycle();
         clock_.advance(20ms);
     }
-    EXPECT_EQ(faults_.value().activeFaults, 0b01U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0b01U);
     deliver(nextFrame(1U));
     runCycle();  // 1 s after the first absent check.
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }
 
 // SW_MGR_007
@@ -524,14 +527,14 @@ TEST_F(CManagerBaseTest, InitAgainMakesEveryFaultInactive) {
     runCycle();
     clock_.advance(60ms);
     runCycle();
-    ASSERT_TRUE(faults_.value().silenceFaultActive);
+    ASSERT_TRUE(faults_.reader().value().silenceFaultActive);
 
     ASSERT_TRUE(manager_.init());
     deliver(nextFrame(1U));
     runCycle();
 
-    EXPECT_FALSE(faults_.value().silenceFaultActive);
-    EXPECT_FALSE(faults_.value().highestSeverity.has_value());
+    EXPECT_FALSE(faults_.reader().value().silenceFaultActive);
+    EXPECT_FALSE(faults_.reader().value().highestSeverity.has_value());
 }
 
 // SW_MGR_011
@@ -540,32 +543,32 @@ TEST_F(CManagerBaseTest, PublishesThatThePowerOnBitPassed) {
     manager_.bitToReport = EBitStatus::kRunning;
     deliver(nextFrame(1U));
     runCycle();
-    EXPECT_FALSE(faults_.value().powerOnBitPassed);
+    EXPECT_FALSE(faults_.reader().value().powerOnBitPassed);
 
     manager_.bitToReport = EBitStatus::kPassed;
     deliver(nextFrame(1U));
     runCycle();
 
-    EXPECT_TRUE(faults_.value().powerOnBitPassed);
-    EXPECT_FALSE(faults_.value().selfTestFaultActive);
+    EXPECT_TRUE(faults_.reader().value().powerOnBitPassed);
+    EXPECT_FALSE(faults_.reader().value().selfTestFaultActive);
 }
 
 // SW_MGR_013
 TEST_F(CManagerBaseTest, PublishesTheSelfTestStatusOfTheLastMessage) {
     ASSERT_TRUE(manager_.init());
     runCycle();
-    EXPECT_FALSE(faults_.value().bitStatus.has_value());  // No message yet.
+    EXPECT_FALSE(faults_.reader().value().bitStatus.has_value());  // No message yet.
 
     manager_.bitToReport = EBitStatus::kPassed;
     deliver(nextFrame(1U));
     runCycle();
-    EXPECT_EQ(faults_.value().bitStatus, EBitStatus::kPassed);
+    EXPECT_EQ(faults_.reader().value().bitStatus, EBitStatus::kPassed);
 
     manager_.bitToReport = EBitStatus::kRunning;  // An initiated self-test.
     deliver(nextFrame(2U));
     runCycle();
-    EXPECT_EQ(faults_.value().bitStatus, EBitStatus::kRunning);
-    EXPECT_TRUE(faults_.value().powerOnBitPassed);  // The power-on result is kept.
+    EXPECT_EQ(faults_.reader().value().bitStatus, EBitStatus::kRunning);
+    EXPECT_TRUE(faults_.reader().value().powerOnBitPassed);  // The power-on result is kept.
 }
 
 // SW_MGR_011
@@ -579,8 +582,8 @@ TEST_F(CManagerBaseTest, AFailedPowerOnBitIsAFaultWithTheSeverityOfTheSilenceFau
         clock_.advance(20ms);
     }
 
-    EXPECT_TRUE(faults_.value().selfTestFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kCritical);
+    EXPECT_TRUE(faults_.reader().value().selfTestFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kCritical);
 }
 
 // SW_MGR_011
@@ -594,7 +597,7 @@ TEST_F(CManagerBaseTest, RunningDuringTheStartupTimeIsNotAFault) {
         clock_.advance(20ms);
     }
 
-    EXPECT_FALSE(faults_.value().selfTestFaultActive);
+    EXPECT_FALSE(faults_.reader().value().selfTestFaultActive);
 }
 
 // SW_MGR_011
@@ -610,7 +613,7 @@ TEST_F(CManagerBaseTest, NotPassedByTheEndOfTheStartupTimeIsAFault) {
         }
     }
 
-    EXPECT_TRUE(faults_.value().selfTestFaultActive);
+    EXPECT_TRUE(faults_.reader().value().selfTestFaultActive);
 }
 
 // SW_MGR_011
@@ -622,8 +625,8 @@ TEST_F(CManagerBaseTest, ASilentUnitIsNotAPowerOnBitFault) {
     clock_.advance(60ms);
     runCycle();
 
-    EXPECT_TRUE(faults_.value().silenceFaultActive);
-    EXPECT_FALSE(faults_.value().selfTestFaultActive);
+    EXPECT_TRUE(faults_.reader().value().silenceFaultActive);
+    EXPECT_FALSE(faults_.reader().value().selfTestFaultActive);
 }
 
 // SW_MGR_007 SW_MGR_011
@@ -631,12 +634,12 @@ TEST_F(CManagerBaseTest, InitAgainForgetsThePowerOnBit) {
     ASSERT_TRUE(manager_.init());
     deliver(nextFrame(1U));
     runCycle();
-    ASSERT_TRUE(faults_.value().powerOnBitPassed);
+    ASSERT_TRUE(faults_.reader().value().powerOnBitPassed);
 
     ASSERT_TRUE(manager_.init());
     runCycle();
 
-    EXPECT_FALSE(faults_.value().powerOnBitPassed);
+    EXPECT_FALSE(faults_.reader().value().powerOnBitPassed);
 }
 
 // SW_MGR_012
@@ -646,18 +649,18 @@ TEST_F(CManagerBaseTest, ClearingFaultsMakesALatchedCriticalFaultInactive) {
     runCycle();
     clock_.advance(60ms);
     runCycle();
-    ASSERT_TRUE(faults_.value().silenceFaultActive);
+    ASSERT_TRUE(faults_.reader().value().silenceFaultActive);
     deliver(nextFrame(1U));  // The unit reports again; the latched fault stays.
     runCycle();
-    ASSERT_TRUE(faults_.value().silenceFaultActive);
+    ASSERT_TRUE(faults_.reader().value().silenceFaultActive);
 
     manager_.clearFaults();
     deliver(nextFrame(1U));
     runCycle();
 
-    EXPECT_FALSE(faults_.value().silenceFaultActive);
-    EXPECT_FALSE(faults_.value().highestSeverity.has_value());
-    EXPECT_TRUE(faults_.value().powerOnBitPassed);  // The power-on BIT result is kept.
+    EXPECT_FALSE(faults_.reader().value().silenceFaultActive);
+    EXPECT_FALSE(faults_.reader().value().highestSeverity.has_value());
+    EXPECT_TRUE(faults_.reader().value().powerOnBitPassed);  // The power-on BIT result is kept.
 }
 
 // SW_MGR_012
@@ -669,17 +672,17 @@ TEST_F(CManagerBaseTest, AFaultWhoseConditionRemainsIsConfirmedAgainAfterAClear)
         runCycle();
         clock_.advance(20ms);
     }
-    ASSERT_EQ(faults_.value().activeFaults, 0b10U);
+    ASSERT_EQ(faults_.reader().value().activeFaults, 0b10U);
 
     manager_.clearFaults();
     deliver(nextFrame(1U));
     runCycle();
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 
     for (int cycle = 0; cycle < 3; ++cycle) {
         clock_.advance(20ms);
         deliver(nextFrame(1U));
         runCycle();
     }
-    EXPECT_EQ(faults_.value().activeFaults, 0b10U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0b10U);
 }

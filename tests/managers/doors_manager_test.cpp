@@ -29,6 +29,7 @@ using cvc::comm::TCanRxQueue;
 using cvc::faults::EFaultSeverity;
 using cvc::managers::CDoorsManager;
 using cvc::shared_buffer::CStatusEntry;
+using cvc::shared_buffer::CStatusWriter;
 using cvc::shared_buffer::SBrakeUnitStatus;
 using cvc::shared_buffer::SDoorUnitStatus;
 using cvc::shared_buffer::SUnitFaults;
@@ -46,7 +47,7 @@ protected:
     void setSpeed(std::optional<float> speedKmh) {
         SBrakeUnitStatus brakes;
         brakes.vehicleSpeedKmh = speedKmh;
-        brakeUnit_.publish(brakes);
+        brakeUnitWriter_.publish(brakes);
     }
 
     void deliver(bool driverOpen, bool rearRightOpen = false, EDoorBitStatus bitStatus = EDoorBitStatus::kPassed) {
@@ -82,9 +83,10 @@ protected:
     TCanRxQueue rxQueue_;
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SBrakeUnitStatus> brakeUnit_;
+    CStatusWriter<SBrakeUnitStatus> brakeUnitWriter_ = brakeUnit_.writer();
     CStatusEntry<SDoorUnitStatus> status_;
     CStatusEntry<SUnitFaults> faults_;
-    CDoorsManager manager_{clock_, dispatcher_, brakeUnit_, status_, faults_};
+    CDoorsManager manager_{clock_, dispatcher_, brakeUnit_.reader(), status_.writer(), faults_.writer()};
     CE2eSender sender_{SDoorStatus::kId};
 };
 
@@ -96,14 +98,14 @@ TEST_F(CDoorsManagerTest, PublishesTheOpenDoors) {
 
     runCycle();
 
-    EXPECT_EQ(status_.value().openDoors, std::uint8_t{0b1001U});
+    EXPECT_EQ(status_.reader().value().openDoors, std::uint8_t{0b1001U});
 }
 
 // SW_DOR_001
 TEST_F(CDoorsManagerTest, TheDoorsAreUnknownBeforeTheFirstMessage) {
     runCycle();
 
-    EXPECT_FALSE(status_.value().openDoors.has_value());
+    EXPECT_FALSE(status_.reader().value().openDoors.has_value());
 }
 
 // SW_DOR_001 SW_DOR_002
@@ -115,9 +117,9 @@ TEST_F(CDoorsManagerTest, ASilentUnitIsAWarningAndItsDoorsUnknown) {
     clock_.advance(60ms);
     runCycle();
 
-    EXPECT_FALSE(status_.value().openDoors.has_value());
-    EXPECT_TRUE(faults_.value().silenceFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_FALSE(status_.reader().value().openDoors.has_value());
+    EXPECT_TRUE(faults_.reader().value().silenceFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
 }
 
 // SW_DOR_003
@@ -126,8 +128,8 @@ TEST_F(CDoorsManagerTest, ADoorOpenWhileMovingIsAWarning) {
 
     runCyclesFor60ms(true);
 
-    EXPECT_EQ(faults_.value().activeFaults, 1U << CDoorsManager::kDoorOpenWhileMoving);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CDoorsManager::kDoorOpenWhileMoving);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
 }
 
 // SW_DOR_003
@@ -136,7 +138,7 @@ TEST_F(CDoorsManagerTest, ADoorOpenAt5KmhIsNotAFault) {
 
     runCyclesFor60ms(true);
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }
 
 // SW_DOR_003
@@ -145,7 +147,7 @@ TEST_F(CDoorsManagerTest, ClosedDoorsWhileMovingAreNotAFault) {
 
     runCyclesFor60ms(false);
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }
 
 // SW_DOR_003
@@ -154,13 +156,13 @@ TEST_F(CDoorsManagerTest, AnUnknownSpeedIsNotAFault) {
 
     runCyclesFor60ms(true);
 
-    EXPECT_EQ(faults_.value().activeFaults, 0U);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }
 
 // SW_DOR_004
 TEST_F(CDoorsManagerTest, AFailedSelfTestIsAWarning) {
     runCyclesFor60ms(false, EDoorBitStatus::kFailed);
 
-    EXPECT_TRUE(faults_.value().selfTestFaultActive);
-    EXPECT_EQ(faults_.value().highestSeverity, EFaultSeverity::kWarning);
+    EXPECT_TRUE(faults_.reader().value().selfTestFaultActive);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
 }

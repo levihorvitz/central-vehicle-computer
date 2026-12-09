@@ -74,7 +74,7 @@ protected:
     TCanRxQueue rxQueue_;
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SVehicleValues> values_;
-    CObdPoller poller_{clock_, dispatcher_, bus_, values_};
+    CObdPoller poller_{clock_, dispatcher_, bus_, values_.writer()};
 };
 
 }  // namespace
@@ -113,9 +113,9 @@ TEST_F(CObdPollerTest, PublishesTheValueOfTheAnswer) {
 
     runCycle();
 
-    ASSERT_TRUE(values_.value().vehicleSpeedKmh.has_value());
-    EXPECT_FLOAT_EQ(*values_.value().vehicleSpeedKmh, 88.0F);
-    EXPECT_FALSE(values_.value().engineSpeedRpm.has_value());
+    ASSERT_TRUE(values_.reader().value().vehicleSpeedKmh.has_value());
+    EXPECT_FLOAT_EQ(*values_.reader().value().vehicleSpeedKmh, 88.0F);
+    EXPECT_FALSE(values_.reader().value().engineSpeedRpm.has_value());
 }
 
 // SW_OBD_004
@@ -127,7 +127,7 @@ TEST_F(CObdPollerTest, TakesTheFirstAnswerFromAnyEngineControlUnit) {
 
     runCycle();
 
-    EXPECT_FLOAT_EQ(values_.value().vehicleSpeedKmh.value_or(0.0F), 88.0F);  // 0x7E8 is taken first.
+    EXPECT_FLOAT_EQ(values_.reader().value().vehicleSpeedKmh.value_or(0.0F), 88.0F);  // 0x7E8 is taken first.
 }
 
 // SW_OBD_004
@@ -138,8 +138,8 @@ TEST_F(CObdPollerTest, IgnoresAnAnswerForAnotherPid) {
 
     runCycle();
 
-    EXPECT_FALSE(values_.value().engineSpeedRpm.has_value());
-    EXPECT_FALSE(values_.value().vehicleSpeedKmh.has_value());
+    EXPECT_FALSE(values_.reader().value().engineSpeedRpm.has_value());
+    EXPECT_FALSE(values_.reader().value().vehicleSpeedKmh.has_value());
 }
 
 // SW_OBD_004
@@ -176,15 +176,15 @@ TEST_F(CObdPollerTest, AValueNotReadAgainFor1sIsUnknown) {
     static_cast<void>(takeRequest());
     answer(0x7E8U, {0x03, 0x41, 0x0D, 0x58});
     runCycle();
-    ASSERT_TRUE(values_.value().vehicleSpeedKmh.has_value());
+    ASSERT_TRUE(values_.reader().value().vehicleSpeedKmh.has_value());
 
     for (int i = 0; i < 48; ++i) {
         runCycle();  // No more answers; 980 ms after the answer was read.
     }
-    EXPECT_TRUE(values_.value().vehicleSpeedKmh.has_value());
+    EXPECT_TRUE(values_.reader().value().vehicleSpeedKmh.has_value());
 
     runCycle();
-    EXPECT_FALSE(values_.value().vehicleSpeedKmh.has_value());
+    EXPECT_FALSE(values_.reader().value().vehicleSpeedKmh.has_value());
 }
 
 // SW_OBD_002
@@ -238,7 +238,7 @@ TEST(CObdPollerChainTest, ReadsTheFourValuesFromTheSimulatedEcu) {
     TCanRxQueue rxQueue;
     CCanRxDispatcher dispatcher{rxQueue};
     CStatusEntry<SVehicleValues> values;
-    CObdPoller poller{clock, dispatcher, loggerBus, values};
+    CObdPoller poller{clock, dispatcher, loggerBus, values.writer()};
     ASSERT_TRUE(poller.init());
     const cvc::vehicle::SGearRatios ratios{{130.0F, 70.0F, 47.0F, 36.0F, 29.0F, 0.0F}, 5U};
     CSimulatedObdEcu ecu{ecuBus, ratios};
@@ -262,9 +262,9 @@ TEST(CObdPollerChainTest, ReadsTheFourValuesFromTheSimulatedEcu) {
         poller.step();
     }
 
-    EXPECT_FLOAT_EQ(values.value().vehicleSpeedKmh.value_or(0.0F), 50.0F);
-    EXPECT_FLOAT_EQ(values.value().engineSpeedRpm.value_or(0.0F), 50.0F * 47.0F);
-    ASSERT_TRUE(values.value().coolantTempDegC.has_value());
-    EXPECT_NEAR(values.value().moduleVoltageV.value_or(0.0F), 14.2F, 0.001F);
+    EXPECT_FLOAT_EQ(values.reader().value().vehicleSpeedKmh.value_or(0.0F), 50.0F);
+    EXPECT_FLOAT_EQ(values.reader().value().engineSpeedRpm.value_or(0.0F), 50.0F * 47.0F);
+    ASSERT_TRUE(values.reader().value().coolantTempDegC.has_value());
+    EXPECT_NEAR(values.reader().value().moduleVoltageV.value_or(0.0F), 14.2F, 0.001F);
     EXPECT_EQ(poller.timeouts(), 0U);
 }

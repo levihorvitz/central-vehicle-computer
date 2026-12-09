@@ -11,7 +11,7 @@
 #include "core/task.hpp"
 #include "diagnostics/dtc.hpp"
 #include "diagnostics/unit_dtcs.hpp"
-#include "shared_buffer/status_entry.hpp"
+#include "shared_buffer/status_reader.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
 namespace cvc::managers {
@@ -37,7 +37,7 @@ public:
     // without side effects when kMaxUnits units are already added or a step has run.
     // [SW_DSH_005]
     [[nodiscard]]
-    bool addUnit(const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader,
+    bool addUnit(shared_buffer::CStatusReader<shared_buffer::SUnitFaults> faultsReader,
                  const diagnostics::SUnitDtcs& dtcs) noexcept;
 
     // Call before the first step(), and again to restart (ADR 0020).
@@ -53,7 +53,7 @@ public:
 
 private:
     struct SUnit {
-        const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>* faultsReader = nullptr;
+        shared_buffer::CStatusReader<shared_buffer::SUnitFaults> faultsReader{};
         diagnostics::SUnitDtcs dtcs{};
     };
 
