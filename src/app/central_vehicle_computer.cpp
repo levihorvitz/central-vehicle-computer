@@ -257,24 +257,23 @@ bool CCentralVehicleComputer::initTasks() {
         std::fprintf(stderr, "failed to connect the initiated self-test to the diagnostic server\n");
         return false;
     }
-    const auto* const failed = std::find_if_not(tasks_.begin(), tasks_.end(), [](const STask& entry) {
-        return entry.task->init();
-    });
-    if (failed != tasks_.end()) {
-        std::fprintf(stderr, "%s: failed to initialise\n", failed->name);
-        return false;
+    for (const STask& entry : tasks_) {
+        if (!entry.task->init()) {
+            std::fprintf(stderr, "%s: failed to initialise\n", entry.name);
+            return false;
+        }
     }
     return true;
 }
 
 // 3. Register every task with the scheduler, in the same order.
 bool CCentralVehicleComputer::registerTasks() {
-    const auto* const failed = std::find_if_not(tasks_.begin(), tasks_.end(), [this](const STask& entry) {
-        return scheduler_.registerTask(*entry.task);
-    });
-    if (failed != tasks_.end()) {
-        std::fprintf(stderr, "%s: failed to register with the scheduler\n", failed->name);
-        return false;
+    // NOLINTNEXTLINE(readability-use-anyofallof): std::all_of() cannot tell which task failed.
+    for (const STask& entry : tasks_) {
+        if (!scheduler_.registerTask(*entry.task)) {
+            std::fprintf(stderr, "%s: failed to register with the scheduler\n", entry.name);
+            return false;
+        }
     }
     return true;
 }
