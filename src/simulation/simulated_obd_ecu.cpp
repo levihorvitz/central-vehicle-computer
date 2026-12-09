@@ -74,6 +74,10 @@ std::uint64_t CSimulatedObdEcu::requestsAnswered() const noexcept {
     return requestsAnswered_;
 }
 
+bool CSimulatedObdEcu::init() noexcept {
+    return true;
+}
+
 void CSimulatedObdEcu::step() noexcept {
     if (engineRunning_) {
         coolantTempDegC_ = std::min(kWarmCoolantDegC, coolantTempDegC_ + kCoolantStepDegC);

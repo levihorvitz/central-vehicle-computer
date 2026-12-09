@@ -8,6 +8,10 @@ CGpsReceiver::CGpsReceiver(core::IClock& clock, platform::ISerialPort* port,
                            shared_buffer::CStatusEntry<SGpsStatus>& statusWriter) noexcept
     : clock_(clock), port_(port), statusWriter_(statusWriter) {}
 
+bool CGpsReceiver::init() noexcept {
+    return true;
+}
+
 void CGpsReceiver::step() noexcept {
     const core::TTimePoint now = clock_.now();
     if (port_ != nullptr && !portFailed_) {

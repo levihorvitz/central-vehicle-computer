@@ -30,6 +30,10 @@ std::uint64_t CSimulatedDoorsUnit::failedSends() const noexcept {
     return sender_.failedSends();
 }
 
+bool CSimulatedDoorsUnit::init() noexcept {
+    return true;
+}
+
 void CSimulatedDoorsUnit::step() noexcept {
     selfTest_.advance();
     readFrames(bus_, bitListener_, selfTest_, [](const comm::SCanFrame& /*frame*/) noexcept {});

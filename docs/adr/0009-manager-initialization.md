@@ -1,6 +1,6 @@
 # 0009. Manager initialization with init(), power-on BIT inside the cycle
 
-- **Status:** Accepted
+- **Status:** Superseded by 0020
 - **Date:** 2026-11-15
 
 ## Context

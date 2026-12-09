@@ -41,9 +41,9 @@ public:
     CObdPoller& operator=(CObdPoller&&) = delete;
     ~CObdPoller() override = default;
 
-    // Registers the response identifiers with the dispatcher (the first time) and resets the poller (ADR 0009).
+    // Registers the response identifiers with the dispatcher (the first time) and resets the poller (ADR 0020).
     [[nodiscard]]
-    bool init() noexcept;
+    bool init() noexcept override;
 
     // [SW_OBD_001] [SW_OBD_002] [SW_OBD_003] [SW_OBD_004] [SW_OBD_005] [SW_OBD_006]
     void step() noexcept override;

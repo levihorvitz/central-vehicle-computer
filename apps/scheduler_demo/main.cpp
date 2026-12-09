@@ -34,6 +34,11 @@ class CSimulatedWork final : public ITask {
 public:
     CSimulatedWork(const IClock& clock, TDuration work) : clock_(clock), work_(work) {}
 
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
+
     void step() override {
         const auto end = clock_.now() + work_;
         while (clock_.now() < end) {
@@ -48,6 +53,11 @@ private:
 class CStatsPrinter final : public ITask {
 public:
     explicit CStatsPrinter(const CCyclicScheduler& scheduler) : scheduler_(scheduler) {}
+
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
 
     void step() override {
         if (++cycles_ % kCyclesPerSecond != 0) {
@@ -72,6 +82,11 @@ private:
 class CStopAfter final : public ITask {
 public:
     CStopAfter(CCyclicScheduler& scheduler, std::uint64_t cycles) : scheduler_(scheduler), remaining_(cycles) {}
+
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
 
     void step() override {
         if (remaining_ == 0) {
@@ -111,8 +126,9 @@ int main(int argc, char** argv) {
     CStatsPrinter printer(scheduler);
     CStopAfter stop(scheduler, static_cast<std::uint64_t>(seconds) * kCyclesPerSecond);
 
-    if (!scheduler.registerTask(work) || !scheduler.registerTask(printer) || !scheduler.registerTask(stop)) {
-        std::fprintf(stderr, "failed to register tasks\n");
+    if (!work.init() || !printer.init() || !stop.init() || !scheduler.registerTask(work) ||
+        !scheduler.registerTask(printer) || !scheduler.registerTask(stop)) {
+        std::fprintf(stderr, "failed to initialise or register the tasks\n");
         return EXIT_FAILURE;
     }
 

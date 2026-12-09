@@ -36,6 +36,10 @@ public:
     CDriveLogger& operator=(CDriveLogger&&) = delete;
     ~CDriveLogger() override = default;
 
+    // Nothing to prepare; returns true (ADR 0020).
+    [[nodiscard]]
+    bool init() noexcept override;
+
     // [SW_LOG_001] [SW_LOG_002] [SW_LOG_004]
     void step() noexcept override;
 

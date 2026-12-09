@@ -43,6 +43,10 @@ std::uint64_t CSimulatedBrakesUnit::failedSends() const noexcept {
     return failedSends_;
 }
 
+bool CSimulatedBrakesUnit::init() noexcept {
+    return true;
+}
+
 void CSimulatedBrakesUnit::step() noexcept {
     selfTest_.advance();
     readFrames(bus_, bitListener_, selfTest_, [](const comm::SCanFrame& /*frame*/) noexcept {});

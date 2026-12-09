@@ -43,9 +43,9 @@ public:
     bool addUnit(comm::EBitTarget unit,
                  const shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>& faultsReader) noexcept;
 
-    // Call before the first step(), and again to restart (ADR 0009): a running self-test is dropped.
+    // Call before the first step(), and again to restart (ADR 0020): a running self-test is dropped.
     [[nodiscard]]
-    bool init() noexcept;
+    bool init() noexcept override;
 
     // [SW_IBIT_001]
     [[nodiscard]]

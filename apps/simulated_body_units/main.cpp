@@ -59,6 +59,11 @@ public:
                   CSimulatedAirConditioningUnit& airConditioning, CCyclicScheduler& scheduler)
         : battery_(battery), doors_(doors), airConditioning_(airConditioning), scheduler_(scheduler) {}
 
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
+
     void step() override {
         char key = 0;
         while (::read(STDIN_FILENO, &key, 1) == 1) {
@@ -145,9 +150,10 @@ int main(int argc, char** argv) {
     if (!terminal.isActive()) {
         std::fprintf(stderr, "warning: stdin is not a terminal; keys are not read\n");
     }
-    if ((terminal.isActive() && !scheduler.registerTask(keyboard)) || !scheduler.registerTask(battery) ||
+    if ((terminal.isActive() && (!keyboard.init() || !scheduler.registerTask(keyboard))) || !battery.init() ||
+        !doors.init() || !airConditioning.init() || !scheduler.registerTask(battery) ||
         !scheduler.registerTask(doors) || !scheduler.registerTask(airConditioning)) {
-        std::fprintf(stderr, "failed to register the tasks\n");
+        std::fprintf(stderr, "failed to initialise or register the tasks\n");
         return EXIT_FAILURE;
     }
     for (CSocketCanBus* bus : {&batteryBus, &doorsBus, &airConditioningBus}) {

@@ -26,6 +26,10 @@ std::uint64_t CSimulatedBatteryUnit::failedSends() const noexcept {
     return sender_.failedSends();
 }
 
+bool CSimulatedBatteryUnit::init() noexcept {
+    return true;
+}
+
 void CSimulatedBatteryUnit::step() noexcept {
     selfTest_.advance();
     readFrames(bus_, bitListener_, selfTest_, [](const comm::SCanFrame& /*frame*/) noexcept {});

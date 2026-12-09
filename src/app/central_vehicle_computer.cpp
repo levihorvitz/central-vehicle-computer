@@ -133,7 +133,7 @@ SUnitDtcs airConditioningDtcs() noexcept {
 
 }  // namespace
 
-// 1. Construct: constructors only store their dependencies (ADR 0009).
+// 1. Construct: constructors only store their dependencies (ADR 0020).
 CCentralVehicleComputer::CCentralVehicleComputer(core::IClock& clock, comm::ICanBus& bus,
                                                  std::string_view interfaceName, const char* dtcFilePath,
                                                  core::ILivenessListener* liveness) noexcept
@@ -169,6 +169,25 @@ CCentralVehicleComputer::CCentralVehicleComputer(core::IClock& clock, comm::ICan
           {"Lighting", &lightingFaults_, lightingDtcs(), &lighting_, comm::EBitTarget::kLighting},
           {"Air conditioning", &airConditioningFaults_, airConditioningDtcs(), &airConditioning_,
            comm::EBitTarget::kAirConditioning},
+      }},
+      // Execution order. The dispatcher runs first in every cycle (SW_CANRX_014), then the diagnostic server,
+      // so a clear takes effect in the same cycle; then the health monitor and the reporting managers (the
+      // doors after the brakes, for the speed), the vehicle state manager, the reacting managers (ADR 0002),
+      // and last the tasks that read every fault of the cycle: dashboard, initiated self-test and DTC recorder.
+      tasks_{{
+          {"CAN receive dispatcher", &dispatcher_},
+          {"Diagnostic server", &diagnostics_},
+          {"Health monitor", &health_},
+          {"Engine manager", &engine_},
+          {"Brakes manager", &brakes_},
+          {"Battery manager", &battery_},
+          {"Doors manager", &doors_},
+          {"Vehicle state manager", &vehicle_},
+          {"Lighting manager", &lighting_},
+          {"Air conditioning manager", &airConditioning_},
+          {"Dashboard manager", &dashboard_},
+          {"Initiated self-test runner", &initiatedBit_},
+          {"DTC recorder", &dtcRecorder_},
       }} {}
 
 bool CCentralVehicleComputer::run() {
@@ -231,29 +250,30 @@ bool CCentralVehicleComputer::addFaultSource(const SFaultSource& source) {
            (source.bitTarget == comm::EBitTarget::kNone || initiatedBit_.addUnit(source.bitTarget, *source.faults));
 }
 
-//    Initialise every task in execution order; each registers its identifiers with the dispatcher.
+//    Connect the initiated self-test to the diagnostic server, then initialise every task in execution order
+//    (ADR 0020); each manager registers its identifiers with the dispatcher.
 bool CCentralVehicleComputer::initTasks() {
-    if (!diagnostics_.setInitiatedBit(initiatedBit_) || !diagnostics_.init() || !health_.init() || !engine_.init() ||
-        !brakes_.init() || !battery_.init() || !doors_.init() || !vehicle_.init() || !lighting_.init() ||
-        !airConditioning_.init() || !dashboard_.init() || !initiatedBit_.init()) {
-        std::fprintf(stderr, "a task failed to initialise\n");
+    if (!diagnostics_.setInitiatedBit(initiatedBit_)) {
+        std::fprintf(stderr, "failed to connect the initiated self-test to the diagnostic server\n");
+        return false;
+    }
+    const auto* const failed = std::find_if_not(tasks_.begin(), tasks_.end(), [](const STask& entry) {
+        return entry.task->init();
+    });
+    if (failed != tasks_.end()) {
+        std::fprintf(stderr, "%s: failed to initialise\n", failed->name);
         return false;
     }
     return true;
 }
 
-// 3. The dispatcher runs first in every cycle (SW_CANRX_014), then the diagnostic server, so a clear takes
-//    effect in the same cycle; then the health monitor and the reporting managers (the doors after the
-//    brakes, for the speed), the vehicle state manager, the reacting managers (ADR 0002), and last the
-//    tasks that read every fault of the cycle: dashboard, initiated self-test and DTC recorder.
+// 3. Register every task with the scheduler, in the same order.
 bool CCentralVehicleComputer::registerTasks() {
-    if (!scheduler_.registerTask(dispatcher_) || !scheduler_.registerTask(diagnostics_) ||
-        !scheduler_.registerTask(health_) || !scheduler_.registerTask(engine_) || !scheduler_.registerTask(brakes_) ||
-        !scheduler_.registerTask(battery_) || !scheduler_.registerTask(doors_) || !scheduler_.registerTask(vehicle_) ||
-        !scheduler_.registerTask(lighting_) || !scheduler_.registerTask(airConditioning_) ||
-        !scheduler_.registerTask(dashboard_) || !scheduler_.registerTask(initiatedBit_) ||
-        !scheduler_.registerTask(dtcRecorder_)) {
-        std::fprintf(stderr, "failed to register the tasks\n");
+    const auto* const failed = std::find_if_not(tasks_.begin(), tasks_.end(), [this](const STask& entry) {
+        return scheduler_.registerTask(*entry.task);
+    });
+    if (failed != tasks_.end()) {
+        std::fprintf(stderr, "%s: failed to register with the scheduler\n", failed->name);
         return false;
     }
     return true;

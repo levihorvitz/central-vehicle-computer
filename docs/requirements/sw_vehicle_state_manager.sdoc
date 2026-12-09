@@ -79,7 +79,7 @@ STATUS: Approved
 TAGS: vehicle_state_manager
 TITLE: Start-up
 STATEMENT: Until every unit has reported its power-on BIT passed (SW_MGR_011), and at most until 1080 ms have passed since the vehicle state manager was initialised, it shall report the state Starting instead of Normal. Limited and Safe shall be reported during that time as well.
-RATIONALE: The system enters normal operation when every unit has passed its power-on self-test (SYS_BOOT_001, ADR 0009). A unit has 1 s after start-up to report and pass (SW_MGR_005, SW_MGR_011); a unit that has not, becomes a fault 60 ms later (SW_FLT_002), seen by the vehicle state manager at most one cycle after that, and that fault decides the state from then on. Starting is the value 0 of VehicleState in the ICD; SYS_STATE_001 names the operating states. A fault that is already active decides the state at once, so SYS_STATE_002 and SYS_STATE_003 hold during start-up too.
+RATIONALE: The system enters normal operation when every unit has passed its power-on self-test (SYS_BOOT_001, ADR 0020). A unit has 1 s after start-up to report and pass (SW_MGR_005, SW_MGR_011); a unit that has not, becomes a fault 60 ms later (SW_FLT_002), seen by the vehicle state manager at most one cycle after that, and that fault decides the state from then on. Starting is the value 0 of VehicleState in the ICD; SYS_STATE_001 names the operating states. A fault that is already active decides the state at once, so SYS_STATE_002 and SYS_STATE_003 hold during start-up too.
 VERIFICATION: Test
 RELATIONS:
 - TYPE: Parent

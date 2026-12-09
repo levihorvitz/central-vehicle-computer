@@ -8,7 +8,7 @@ Requirements: `docs/requirements/sw_scheduler.sdoc`. Architecture: [ADR 0001](..
 | --- | --- |
 | `include/core/clock.hpp` | `IClock` (time source interface) |
 | `include/core/system_clock.hpp` | `CSystemClock`, the real clock |
-| `include/core/task.hpp` | `ITask`, implemented by every manager |
+| `include/core/task.hpp` | `ITask` (`init()`, `step()`), implemented by every task (ADR 0020) |
 | `include/core/liveness.hpp` | `ILivenessListener`, implemented by the watchdog feeder |
 | `include/core/scheduler.hpp` | `CCyclicScheduler` and `SSchedulerStats` |
 | `tests/fakes/fake_clock.hpp` | `CFakeClock`, for tests only |

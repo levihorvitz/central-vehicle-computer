@@ -1,6 +1,6 @@
 # Detailed design — Vehicle state manager
 
-Requirements: `docs/requirements/sw_vehicle_state_manager.sdoc`. Architecture: [ADR 0002](../adr/0002-template-method-managers.md), [ADR 0009](../adr/0009-manager-initialization.md). Input: the unit faults of the [fault handling](fault_handling.md).
+Requirements: `docs/requirements/sw_vehicle_state_manager.sdoc`. Architecture: [ADR 0002](../adr/0002-template-method-managers.md), [ADR 0020](../adr/0020-task-initialization.md). Input: the unit faults of the [fault handling](fault_handling.md).
 
 ## Files
 
@@ -20,7 +20,7 @@ vehicle.addUnit(healthFaults);    // up to kMaxUnits (8), before the first step(
 vehicle.addUnit(engineFaults);
 vehicle.addUnit(brakeFaults);
 vehicle.addUnit(lightingFaults);
-vehicle.init();                   // starts the start-up time (ADR 0009)
+vehicle.init();                   // starts the start-up time (ADR 0020)
 scheduler.registerTask(vehicle);  // after the reporting managers, before the reacting ones
 ```
 
@@ -43,7 +43,7 @@ The state is decided again from the faults in every cycle; there is no transitio
 
 ## Start-up
 
-The state is Starting until every unit has reported its power-on BIT passed (`SW_MGR_011`, ADR 0009, ADR 0012); the health monitor always reports passed. An initiated self-test later does not bring Starting back: `powerOnBitPassed` stays set while the unit reports Running (ADR 0016). A unit has `kUnitStartupTime` (1 s) after `init()` to report and pass (`SW_MGR_005`, `SW_MGR_011`). A unit that has not is a silence or self-test fault condition at 1 s, an active fault at 1060 ms, and, for the lighting and air conditioning managers, which run after the vehicle state manager, seen one cycle later. So Starting lasts at most `kVehicleStartupTime` = 1000 + 60 + 20 ms; from then on the faults decide the state. A Degraded or Critical fault that is active earlier decides the state at once.
+The state is Starting until every unit has reported its power-on BIT passed (`SW_MGR_011`, ADR 0020, ADR 0012); the health monitor always reports passed. An initiated self-test later does not bring Starting back: `powerOnBitPassed` stays set while the unit reports Running (ADR 0016). A unit has `kUnitStartupTime` (1 s) after `init()` to report and pass (`SW_MGR_005`, `SW_MGR_011`). A unit that has not is a silence or self-test fault condition at 1 s, an active fault at 1060 ms, and, for the lighting and air conditioning managers, which run after the vehicle state manager, seen one cycle later. So Starting lasts at most `kVehicleStartupTime` = 1000 + 60 + 20 ms; from then on the faults decide the state. A Degraded or Critical fault that is active earlier decides the state at once.
 
 ## Timing
 

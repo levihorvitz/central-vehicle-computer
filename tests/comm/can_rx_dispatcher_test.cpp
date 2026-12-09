@@ -61,6 +61,11 @@ public:
     CTakeRecorder(CCanRxDispatcher& dispatcher, CCyclicScheduler& scheduler, TMessageId id)
         : dispatcher_(dispatcher), scheduler_(scheduler), id_(id) {}
 
+    [[nodiscard]]
+    bool init() noexcept override {
+        return true;
+    }
+
     void step() override {
         took_ = dispatcher_.tryTake(id_, frame_);
         scheduler_.requestStop();

@@ -22,7 +22,7 @@ public:
     // Without an interface status, for a sender outside the central computer (a simulated unit).
     explicit CMessageSender(ICanBus& bus) noexcept : bus_(bus), e2e_(TMessage::kId) {}
 
-    // Restarts the alive counter and the count of failed sends (ADR 0009).
+    // Restarts the alive counter and the count of failed sends (ADR 0020).
     void reset() noexcept {
         e2e_ = CE2eSender(TMessage::kId);
         failedSends_ = 0U;

@@ -56,7 +56,7 @@ bool CInitiatedBitRunner::takeResult(EInitiatedBitResult& result) noexcept {
 }
 
 void CInitiatedBitRunner::step() noexcept {
-    assert(initialized_ && "step() called before init() (ADR 0009)");
+    assert(initialized_ && "step() called before init() (ADR 0020)");
     started_ = true;
 
     if (phase_ == EPhase::kRequested || phase_ == EPhase::kRunning) {

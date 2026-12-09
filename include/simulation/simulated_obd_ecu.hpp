@@ -52,6 +52,10 @@ public:
     [[nodiscard]]
     std::uint64_t requestsAnswered() const noexcept;
 
+    // Nothing to prepare; returns true (ADR 0020).
+    [[nodiscard]]
+    bool init() noexcept override;
+
     // Warms the coolant, then answers every request waiting on the bus.
     void step() noexcept override;
 

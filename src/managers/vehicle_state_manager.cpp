@@ -53,7 +53,7 @@ bool CVehicleStateManager::init() noexcept {
 }
 
 void CVehicleStateManager::step() noexcept {
-    assert(initialized_ && "step() called before init() (ADR 0009)");
+    assert(initialized_ && "step() called before init() (ADR 0020)");
     started_ = true;
 
     const EVehicleState state = decide();
@@ -87,7 +87,7 @@ EVehicleState CVehicleStateManager::decide() const noexcept {
     if (highest == EFaultSeverity::kDegraded) {
         return EVehicleState::kLimited;
     }
-    // Starting ends when every unit has passed its power-on BIT (ADR 0009). A unit that has not passed by the
+    // Starting ends when every unit has passed its power-on BIT (ADR 0020). A unit that has not passed by the
     // end of the start-up time is a fault by then (SW_MGR_011), which decides the state.
     const bool starting = !allPassed && clock_.now() - initTime_ < app::kVehicleStartupTime;
     return starting ? EVehicleState::kStarting : EVehicleState::kNormal;

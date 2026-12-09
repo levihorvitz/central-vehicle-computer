@@ -85,7 +85,7 @@ With this order, a reaction happens in the same cycle as its cause. Each manager
 | Interface | Between | Defined in |
 | --- | --- | --- |
 | CAN messages (ICD) | Vehicle units, central computer, dashboard | `icd/central_vehicle_computer.dbc`, [ICD rules](icd/README.md) |
-| `ITask` | Scheduler and every manager | scheduler detailed design |
+| `ITask` | Scheduler and every task (`init()`, `step()`, ADR 0020) | scheduler detailed design |
 | `IClock` | Scheduler and the system or fake clock | scheduler detailed design |
 | Bus interface | I/O threads and `vcan0` / `can0` / in-memory bus | [communication design](design/communication.md) |
 | Shared buffer | All managers | shared buffer detailed design |

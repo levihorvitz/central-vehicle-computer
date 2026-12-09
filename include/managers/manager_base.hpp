@@ -44,10 +44,10 @@ public:
     CManagerBase& operator=(CManagerBase&&) = delete;
     ~CManagerBase() override = default;
 
-    // Call before the first step(), and again to reset a stopped manager (ADR 0009).
+    // Call before the first step(), and again to reset a stopped manager (ADR 0020).
     // [SW_MGR_002] [SW_MGR_007]
     [[nodiscard]]
-    bool init() noexcept;
+    bool init() noexcept final;
 
     // [SW_MGR_001] [SW_MGR_003] [SW_MGR_004] [SW_MGR_005] [SW_MGR_006] [SW_MGR_008] [SW_MGR_009] [SW_MGR_010]
     // [SW_MGR_011]

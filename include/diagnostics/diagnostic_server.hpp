@@ -67,9 +67,9 @@ public:
     [[nodiscard]]
     bool setInitiatedBit(IInitiatedBit& initiatedBit) noexcept;
 
-    // Registers kRequestId with the dispatcher (the first time) and resets the server (ADR 0009).
+    // Registers kRequestId with the dispatcher (the first time) and resets the server (ADR 0020).
     [[nodiscard]]
-    bool init() noexcept;
+    bool init() noexcept override;
 
     // [SW_DIAG_006] [SW_DIAG_007] [SW_DIAG_008] [SW_DIAG_009] [SW_DIAG_010] [SW_DIAG_011] [SW_DIAG_012]
     void step() noexcept override;

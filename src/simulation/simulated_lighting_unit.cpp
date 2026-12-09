@@ -28,6 +28,10 @@ std::uint64_t CSimulatedLightingUnit::failedSends() const noexcept {
     return failedSends_;
 }
 
+bool CSimulatedLightingUnit::init() noexcept {
+    return true;
+}
+
 void CSimulatedLightingUnit::step() noexcept {
     selfTest_.advance();
     readFrames(bus_, bitListener_, selfTest_, [this](const comm::SCanFrame& frame) noexcept {

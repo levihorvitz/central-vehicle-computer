@@ -20,7 +20,7 @@ Each file in this folder records one significant design decision: the context, t
 | [0006](0006-cpp17.md) | C++17 | Accepted |
 | [0007](0007-e2e-profile.md) | E2E profile: 4-bit alive counter and CRC-8 SAE J1850 | Accepted |
 | [0008](0008-cycle-period.md) | Cycle period of 20 ms | Accepted |
-| [0009](0009-manager-initialization.md) | Manager initialization with init(), power-on BIT inside the cycle | Accepted |
+| [0009](0009-manager-initialization.md) | Manager initialization with init(), power-on BIT inside the cycle | Superseded by 0020 |
 | [0010](0010-fault-timing.md) | Fault timing measured in elapsed clock time | Accepted |
 | [0011](0011-generated-message-codec.md) | Message codec generated from the DBC by our own generator | Accepted |
 | [0012](0012-power-on-bit-in-status-messages.md) | Power-on BIT result reported in each unit's status message | Accepted |
@@ -31,6 +31,7 @@ Each file in this folder records one significant design decision: the context, t
 | [0017](0017-car-stage-drive-logger.md) | Car stage: a drive logger on the Raspberry Pi, read-only OBD-II | Accepted |
 | [0018](0018-systemd-watchdog.md) | Watchdog: the systemd service watchdog, fed by the scheduler's liveness signal | Accepted |
 | [0019](0019-versioning-and-releases.md) | Versioning and releases: one version in CMake, released by CI from a tag | Accepted |
+| [0020](0020-task-initialization.md) | Every task has init(), called by its owner from one table of tasks; power-on BIT inside the cycle | Accepted |
 
 ## Template
 
