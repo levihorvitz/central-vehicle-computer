@@ -1,6 +1,6 @@
 # 0022. Event entries with a fixed number of readers; a fault clear is an event
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 
 ## Context
