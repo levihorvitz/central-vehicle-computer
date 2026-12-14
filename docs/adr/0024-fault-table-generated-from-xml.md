@@ -1,6 +1,6 @@
 # 0024. The fault table, the DTCs and the default fault configuration are generated from one XML file
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 
 ## Context
