@@ -133,3 +133,17 @@ RELATIONS:
   VALUE: SYS_FAULT_005
 - TYPE: Parent
   VALUE: SYS_DIAG_002
+
+[REQUIREMENT]
+UID: SW_HLT_007
+STATUS: Approved
+TAGS: health_monitor
+TITLE: Rejected fault configuration
+STATEMENT: The health monitor shall have a fault of severity Warning, with the DTC P0602, whose condition is that the fault configuration file was rejected at start-up (SW_CFG_002). Its severity shall not be configurable.
+RATIONALE: A rejected file leaves the defaults, so the vehicle keeps working; the amber lamp and the stored DTC tell that the severities in use are not the configured ones. P0602 is the SAE code for a control module programming error. The fault of a rejected file cannot depend on that file.
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_FAULT_004

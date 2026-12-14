@@ -48,7 +48,7 @@ stateDiagram-v2
 
 ## Faults of a manager
 
-The derived manager gives the base its fault table in the constructor: the severity of the unit-silent fault, and a `std::array<EFaultSeverity, N>` with the severity of each unit-specific fault (N at most `kMaxUnitFaults` = 8, checked at compile time). It implements one more private hook:
+The derived manager gives the base the number of its unit-specific faults in the constructor (`kFaultCount`, at most `kMaxUnitFaults` = 8). The severities come from the fault configuration: the owner calls `setFaultSeverities()` with the severity of the silence fault, of the self-test fault and of each unit-specific fault before `init()`, which fails without them ([fault configuration](fault_configuration.md), ADR 0023). The derived manager implements one more private hook:
 
 | Hook | Called | Returns |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ Each cycle, after `onCycle()`, the base (`SW_MGR_009`, `SW_MGR_010`):
 
 1. Updates the silence fault with `isUnitSilent()`.
 2. Updates fault i with `isFaultConditionPresent(i)`, for every fault of the table.
-3. Updates the self-test fault (`SW_MGR_011`), for the power-on or an initiated self-test: the unit is not silent and its last result is Failed, or it has not reported Passed and 1 s has passed since `init()`. The derived manager passes the result from each accepted message with `reportPowerOnBit()`. Same severity as the silence fault.
+3. Updates the self-test fault (`SW_MGR_011`), for the power-on or an initiated self-test: the unit is not silent and its last result is Failed, or it has not reported Passed and 1 s has passed since `init()`. The derived manager passes the result from each accepted message with `reportBitStatus()`. It has its own configured severity; by default the same as the silence fault.
 4. Publishes `SUnitFaults`: `powerOnBitPassed`, `selfTestFaultActive`, `bitStatus` (the status in the last accepted message, `SW_MGR_013`), `silenceFaultActive`, `activeFaults` (bit i for fault i), `highestSeverity`, empty when no fault is active, and `activeSeverities` (bit s when a fault of severity s is active, for the dashboard lamps). Both severities are set with `addActiveSeverity()`, which the health monitor uses too.
 
 `init()` resets every fault, and so does a clear request taken at the start of `step()`, published when a diagnostic tool clears the DTCs (ADR 0022); a latched Critical fault clears only then (`SW_MGR_007`, `SW_MGR_012`, `SW_FLT_004`).
@@ -67,7 +67,9 @@ A condition that depends on a message is checked only while the unit is reportin
 
 ## The fault tables
 
-| Manager | Fault | Condition | Severity | Requirement |
+The severities are the defaults (`app::kFaultDefinitions`); a fault configuration file can change them, never below the minimum ([fault configuration](fault_configuration.md)).
+
+| Manager | Fault | Condition | Default severity | Requirement |
 | --- | --- | --- | --- | --- |
 | Engine | silence | unit silent | Critical | `SW_ENG_003` |
 | Engine | self-test | EngineBitStatus Failed, or not Passed within 1 s | Critical | `SW_ENG_006`, `SW_MGR_011` |
@@ -101,7 +103,7 @@ A unit that stops sending is silent 70 to 91 ms after its last message (`SW_MGR_
 
 | Requirement | Where |
 | --- | --- |
-| `SW_FLT_001` Fault severity | `EFaultSeverity`, the fault tables |
+| `SW_FLT_001` Fault severity | `EFaultSeverity`, `app::kFaultDefinitions`, `CFaultConfiguration` |
 | `SW_FLT_002` Fault confirmation | `CFaultDebouncer::update()`, `kFaultConfirmTime` |
 | `SW_FLT_003` Fault clearing | `CFaultDebouncer::update()`, `kFaultClearTime` |
 | `SW_FLT_004` Critical fault latching | `CFaultDebouncer::reset()`, `CManagerBase::init()` |

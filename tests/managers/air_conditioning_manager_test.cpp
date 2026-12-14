@@ -21,6 +21,7 @@
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "shared_buffer/vehicle_state.hpp"
+#include "support/fault_severities.hpp"
 
 using namespace std::chrono_literals;
 using cvc::comm::CCanRxDispatcher;
@@ -122,6 +123,9 @@ protected:
     CAirConditioningManager manager_{
         clock_, dispatcher_,      vehicleState_.reader(), engineUnit_.reader(),   batteryUnit_.reader(),
         bus_,   interfaceStatus_, faults_.writer(),       clearRequests_.reader()};
+    const bool severitiesSet_ = manager_.setFaultSeverities(
+        cvc::test::unitSeverities(cvc::faults::EFaultSeverity::kWarning, cvc::faults::EFaultSeverity::kWarning,
+                                  {cvc::faults::EFaultSeverity::kWarning}));
     CE2eSender unit_{SAcStatus::kId};
     CE2eReceiver commandReceiver_{SAcCommand::kId};
 };

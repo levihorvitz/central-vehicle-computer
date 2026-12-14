@@ -18,6 +18,7 @@
 #include "shared_buffer/door_unit_status.hpp"
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
+#include "support/fault_severities.hpp"
 
 using namespace std::chrono_literals;
 using cvc::comm::CCanRxDispatcher;
@@ -90,6 +91,9 @@ protected:
     cvc::shared_buffer::TClearFaultsRequests clearRequests_;
     CDoorsManager manager_{clock_,           dispatcher_,      brakeUnit_.reader(),
                            status_.writer(), faults_.writer(), clearRequests_.reader()};
+    const bool severitiesSet_ = manager_.setFaultSeverities(
+        cvc::test::unitSeverities(cvc::faults::EFaultSeverity::kWarning, cvc::faults::EFaultSeverity::kWarning,
+                                  {cvc::faults::EFaultSeverity::kWarning}));
     CE2eSender sender_{SDoorStatus::kId};
 };
 

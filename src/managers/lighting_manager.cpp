@@ -18,7 +18,7 @@ CLightingManager::CLightingManager(
     comm::CInterfaceStatus& interfaceStatus, shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
     shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept
     : CManagerBase(clock, dispatcher, comm::SLightStatus::kId, std::move(faultsWriter), std::move(clearRequestsReader),
-                   kSilenceSeverity, kFaultSeverities),
+                   kFaultCount),
       brakeUnitReader_(brakeUnitReader),
       commandSender_(bus, interfaceStatus) {}
 

@@ -138,6 +138,7 @@ If you use Claude Code, read `CLAUDE.md` first: it never commits, pushes or open
 | Build and test all CI configurations (before a pull request) | `scripts/build_and_test.sh` |
 | Run the programs together on vcan0 (before a pull request) | `scripts/smoke_test.sh` |
 | Check formatting, ADR status and clang-tidy (before a pull request) | `scripts/lint.sh` |
+| Change a fault's severity in `config/faults.cfg`, then rewrite its END line | `scripts/update_checksum.py config/faults.cfg` |
 | Coverage report (needs `vcan0`) | `scripts/coverage.sh`, then open `build-coverage/report/index.html` |
 | Browse the requirements | `strictdoc server .`, then open http://127.0.0.1:5111 |
 | Show the communication matrix | `cantools dump icd/central_vehicle_computer.dbc` |

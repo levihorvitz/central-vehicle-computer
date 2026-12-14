@@ -16,7 +16,7 @@ CBrakesManager::CBrakesManager(
     shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
     shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept
     : CManagerBase(clock, dispatcher, comm::SBrakeStatus::kId, std::move(faultsWriter), std::move(clearRequestsReader),
-                   kSilenceSeverity, kFaultSeverities),
+                   kFaultCount),
       statusWriter_(std::move(statusWriter)) {}
 
 bool CBrakesManager::onInit() noexcept {

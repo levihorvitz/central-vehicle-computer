@@ -13,6 +13,7 @@
 #include "faults/bit_status.hpp"
 #include "faults/fault_debouncer.hpp"
 #include "faults/fault_severity.hpp"
+#include "faults/unit_fault_severities.hpp"
 #include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/event_reader.hpp"
 #include "shared_buffer/status_writer.hpp"
@@ -26,21 +27,15 @@ class CManagerBase : public core::ITask {
 public:
     // [SW_MGR_009]
     static constexpr std::size_t kMaxUnitFaults = 8U;
+    static_assert(kMaxUnitFaults == faults::SUnitFaultSeverities::kMaxFaults, "one severity for each fault");
 
-    // clearRequestsReader: the clear requests of a diagnostic tool (SW_MGR_012). silenceSeverity: severity of
-    // the unit-silent fault. unitFaultSeverities: the manager's fault table; fault i has severity
-    // unitFaultSeverities[i], and its condition comes from isFaultConditionPresent(i).
+    // clearRequestsReader: the clear requests of a diagnostic tool (SW_MGR_012). unitFaultCount: the number of
+    // faults in the manager's fault table; the condition of fault i comes from isFaultConditionPresent(i).
     // [SW_MGR_009] [SW_MGR_010] [SW_MGR_012]
-    template <std::size_t kUnitFaultCount>
     CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
                  shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
                  shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader,
-                 faults::EFaultSeverity silenceSeverity,
-                 const std::array<faults::EFaultSeverity, kUnitFaultCount>& unitFaultSeverities) noexcept
-        : CManagerBase(clock, dispatcher, statusId, std::move(faultsWriter), std::move(clearRequestsReader),
-                       silenceSeverity, unitFaultSeverities.data(), kUnitFaultCount) {
-        static_assert(kUnitFaultCount <= kMaxUnitFaults, "a manager has at most kMaxUnitFaults unit-specific faults");
-    }
+                 std::size_t unitFaultCount) noexcept;
 
     CManagerBase(const CManagerBase&) = delete;
     CManagerBase& operator=(const CManagerBase&) = delete;
@@ -48,8 +43,14 @@ public:
     CManagerBase& operator=(CManagerBase&&) = delete;
     ~CManagerBase() override = default;
 
-    // Call before the first step(), and again to reset a stopped manager (ADR 0020). Fails if the manager was
-    // given a clear requests reader that is not connected (ADR 0022).
+    // Sets the severity of the silence fault, of the self-test fault and of each fault of the fault table,
+    // from the fault configuration (ADR 0023). Call before init(); fails once the manager is initialised.
+    // [SW_MGR_009] [SW_MGR_010] [SW_MGR_011]
+    [[nodiscard]]
+    bool setFaultSeverities(const faults::SUnitFaultSeverities& severities) noexcept;
+
+    // Call before the first step(), and again to reset a stopped manager (ADR 0020). Fails if the fault
+    // severities were not set, or the clear requests reader is not connected (ADR 0022, ADR 0023).
     // [SW_MGR_002] [SW_MGR_007]
     [[nodiscard]]
     bool init() noexcept final;
@@ -86,12 +87,6 @@ protected:
     void reportBitStatus(faults::EBitStatus status) noexcept;
 
 private:
-    CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
-                 shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
-                 shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader,
-                 faults::EFaultSeverity silenceSeverity, const faults::EFaultSeverity* unitFaultSeverities,
-                 std::size_t unitFaultCount) noexcept;
-
     // Brings the unit-specific part to its initial state; returns false if it cannot.
     [[nodiscard]]
     virtual bool onInit() noexcept = 0;
@@ -119,9 +114,9 @@ private:
     comm::CE2eReceiver e2e_;
     shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter_;
     shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader_;
-    const faults::EFaultSeverity silenceSeverity_;
-    std::array<faults::EFaultSeverity, kMaxUnitFaults> unitFaultSeverities_{};
     const std::size_t unitFaultCount_;
+    faults::SUnitFaultSeverities severities_{};
+    bool severitiesSet_ = false;
     faults::CFaultDebouncer silenceFault_;
     faults::CFaultDebouncer selfTestFault_;
     faults::EBitStatus bitStatus_ = faults::EBitStatus::kRunning;

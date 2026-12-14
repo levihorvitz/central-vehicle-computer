@@ -23,6 +23,9 @@ Requirements: `docs/requirements/sw_health_monitor.sdoc`. The continuous BIT of 
 | 0 `kInterfaceLost` | interface status Lost | Critical (latched) | `SW_HLT_001` |
 | 1 `kOverruns` | 5 or more overruns in the last window | Degraded | `SW_HLT_002` |
 | 2 `kReceiveLosses` | a frame lost by the bus or the receive thread in the last window | Warning | `SW_HLT_003` |
+| 3 `kInvalidConfiguration` | the fault configuration file was rejected at start-up (`reportInvalidConfiguration()`) | Warning, not configurable | `SW_HLT_007` |
+
+The severities above are the defaults; they come from the fault configuration through `setFaultSeverities()`, called by the owner before `init()` ([fault configuration](fault_configuration.md), ADR 0023). `init()` fails without them.
 
 `init()` takes the current counters as the start of the first window, so counts from before do not become faults.
 
@@ -37,3 +40,5 @@ Requirements: `docs/requirements/sw_health_monitor.sdoc`. The continuous BIT of 
 | `SW_HLT_003` Received frames lost | `updateWindow()`, `CSystemHealthCounters::receiveLosses()` |
 | `SW_HLT_004` Health faults published | `step()` |
 | `SW_HLT_005` No allocation while running | `CHealthMonitor` |
+| `SW_HLT_006` Clearing faults | `step()`, `resetFaults()` |
+| `SW_HLT_007` Rejected fault configuration | `reportInvalidConfiguration()`, `kInvalidConfiguration`; `app::kInvalidConfigurationSeverity` |

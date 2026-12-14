@@ -51,7 +51,8 @@ SUnitDtcs healthDtcs() noexcept {
     return unitDtcs(kNoDtc, kNoDtc,
                     {{CHealthMonitor::kInterfaceLost, dtc::kCanBusLost},
                      {CHealthMonitor::kOverruns, dtc::kRepeatedOverruns},
-                     {CHealthMonitor::kReceiveLosses, dtc::kReceivedFramesLost}});
+                     {CHealthMonitor::kReceiveLosses, dtc::kReceivedFramesLost},
+                     {CHealthMonitor::kInvalidConfiguration, dtc::kInvalidConfiguration}});
 }
 
 SUnitDtcs engineDtcs() noexcept {

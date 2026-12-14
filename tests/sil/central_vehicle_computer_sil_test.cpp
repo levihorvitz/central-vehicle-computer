@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 #include <unistd.h>
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -14,11 +15,16 @@
 
 #include "app/central_vehicle_computer.hpp"
 #include "app/dtc_assignments.hpp"
+#include "app/fault_table.hpp"
 #include "app/system_config.hpp"
 #include "comm/message_codec.hpp"
+#include "diagnostics/checksummed_text.hpp"
+#include "diagnostics/dtc.hpp"
 #include "diagnostics/dtc_file.hpp"
 #include "diagnostics/dtc_store.hpp"
+#include "diagnostics/fault_configuration.hpp"
 #include "fakes/fake_clock.hpp"
+#include "faults/fault_severity.hpp"
 #include "sil/sil_can_bus.hpp"
 #include "sil/sil_vehicle.hpp"
 
@@ -44,10 +50,52 @@ class CCentralVehicleComputerSilTest : public ::testing::Test {
 protected:
     void SetUp() override {
         std::remove(dtcFilePath_.c_str());
+        std::remove(faultConfigurationPath_.c_str());  // No file: the default severities.
         ASSERT_TRUE(vehicle_.open());
     }
 
-    void TearDown() override { std::remove(dtcFilePath_.c_str()); }
+    void TearDown() override {
+        std::remove(dtcFilePath_.c_str());
+        std::remove(faultConfigurationPath_.c_str());
+    }
+
+    // Writes a fault configuration file with every default severity, except those given, and with its
+    // checksum; corrupt makes the checksum wrong.
+    void writeFaultConfiguration(diagnostics::TDtcCode changed, faults::EFaultSeverity severity,
+                                 bool corrupt = false) const {
+        std::string text = "CVC-FAULTS 1\n";
+        for (const diagnostics::SFaultDefinition& fault : app::kFaultDefinitions) {
+            diagnostics::TDtcText code{};
+            diagnostics::formatDtc(fault.dtc, code);
+            const faults::EFaultSeverity value = fault.dtc == changed ? severity : fault.defaultSeverity;
+            text += std::string(code.data()) + " " + severityName(value) + "\n";
+        }
+        std::array<char, diagnostics::CFaultConfiguration::kMaxFileSize> buffer{};
+        text.copy(buffer.data(), text.size());
+        const std::size_t length = diagnostics::appendEndLine(buffer.data(), text.size(), buffer.size());
+        ASSERT_NE(length, 0U);
+        if (corrupt) {
+            buffer[length - 2U] = buffer[length - 2U] == '0' ? '1' : '0';
+        }
+        std::FILE* const file = std::fopen(faultConfigurationPath_.c_str(), "wb");
+        ASSERT_NE(file, nullptr);
+        ASSERT_EQ(std::fwrite(buffer.data(), 1U, length, file), length);
+        ASSERT_EQ(std::fclose(file), 0);
+    }
+
+    static const char* severityName(faults::EFaultSeverity severity) {
+        switch (severity) {
+            case faults::EFaultSeverity::kInfo:
+                return "Info";
+            case faults::EFaultSeverity::kWarning:
+                return "Warning";
+            case faults::EFaultSeverity::kDegraded:
+                return "Degraded";
+            case faults::EFaultSeverity::kCritical:
+                return "Critical";
+        }
+        return "?";
+    }
 
     // Runs the computer for the given number of cycles with the scenario.
     void run(std::size_t cycles, CSilVehicle::TScenario scenario = {}) {
@@ -83,7 +131,10 @@ protected:
     CSilVehicle vehicle_{clock_, bus_};
     // One file per test process, so tests running in parallel do not share it.
     const std::string dtcFilePath_ = ::testing::TempDir() + "cvc_sil_dtcs_" + std::to_string(::getpid()) + ".txt";
-    app::CCentralVehicleComputer computer_{clock_, bus_, "sil0", dtcFilePath_.c_str(), &vehicle_};
+    const std::string faultConfigurationPath_ =
+        ::testing::TempDir() + "cvc_sil_faults_" + std::to_string(::getpid()) + ".cfg";
+    app::CCentralVehicleComputer computer_{
+        clock_, bus_, "sil0", dtcFilePath_.c_str(), faultConfigurationPath_.c_str(), &vehicle_};
 };
 
 // SYS_STATE_001 SYS_BOOT_001 SYS_BOOT_002
@@ -162,6 +213,42 @@ TEST_F(CCentralVehicleComputerSilTest, AnOverheatedEnginePutsTheVehicleInLimited
     ASSERT_TRUE(vehicle_.dashboard().has_value());
     EXPECT_FALSE(vehicle_.dashboard()->redLamp);
     EXPECT_TRUE(contains(storedDtcs(), app::dtc::kCoolantTempHigh));
+}
+
+// The configured severity is used: with the coolant fault configured Critical instead of Degraded, an
+// overheated engine puts the vehicle in Safe and lights the red lamp.
+// SYS_FAULT_001 SYS_STATE_003 SYS_DISP_003
+TEST_F(CCentralVehicleComputerSilTest, AConfiguredSeverityDecidesTheVehicleState) {
+    writeFaultConfiguration(app::dtc::kCoolantTempHigh, faults::EFaultSeverity::kCritical);
+
+    run(kNormalByCycle + 15U, [&](std::size_t cycle) {
+        if (cycle == kNormalByCycle) {
+            vehicle_.engine().setCoolantTempDegC(115.0F);
+        }
+    });
+
+    EXPECT_EQ(vehicle_.vehicleState(), EVehicleState::kSafe);
+    ASSERT_TRUE(vehicle_.dashboard().has_value());
+    EXPECT_TRUE(vehicle_.dashboard()->redLamp);
+    EXPECT_FALSE(contains(storedDtcs(), app::dtc::kInvalidConfiguration));
+}
+
+// A rejected configuration file leaves the default severities and is a Warning fault of the central
+// computer: the amber lamp shows, the vehicle stays Normal, and the DTC is stored.
+// SYS_FAULT_001 SYS_DISP_002 SYS_FAULT_004
+TEST_F(CCentralVehicleComputerSilTest, ARejectedConfigurationKeepsTheDefaultsAndIsReported) {
+    writeFaultConfiguration(app::dtc::kCoolantTempHigh, faults::EFaultSeverity::kCritical, true);
+
+    run(kNormalByCycle + 15U, [&](std::size_t cycle) {
+        if (cycle == kNormalByCycle) {
+            vehicle_.engine().setCoolantTempDegC(115.0F);
+        }
+    });
+
+    EXPECT_EQ(vehicle_.vehicleState(), EVehicleState::kLimited);  // The default: Degraded.
+    ASSERT_TRUE(vehicle_.dashboard().has_value());
+    EXPECT_TRUE(vehicle_.dashboard()->amberLamp);
+    EXPECT_TRUE(contains(storedDtcs(), app::dtc::kInvalidConfiguration));
 }
 
 }  // namespace

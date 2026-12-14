@@ -62,6 +62,7 @@ target_link_libraries(fault_tests PRIVATE cvc_faults GTest::gtest_main)
 gtest_discover_tests(fault_tests)
 
 add_executable(diagnostics_tests
+    diagnostics/checksummed_text_test.cpp
     diagnostics/diagnostic_client_test.cpp
     diagnostics/diagnostic_server_self_test_test.cpp
     diagnostics/diagnostic_server_test.cpp
@@ -69,6 +70,7 @@ add_executable(diagnostics_tests
     diagnostics/dtc_recorder_test.cpp
     diagnostics/dtc_store_test.cpp
     diagnostics/dtc_writer_test.cpp
+    diagnostics/fault_configuration_test.cpp
     diagnostics/initiated_bit_chain_test.cpp
     diagnostics/initiated_bit_runner_test.cpp
     fakes/fake_can_bus.cpp
@@ -139,6 +141,14 @@ gtest_discover_tests(simulation_tests NO_PRETTY_VALUES)
 
 # Software-in-the-loop: the whole central computer with the simulated units, in the fake clock's time
 # (docs/design/sil_test.md).
+add_executable(app_tests
+    app/fault_table_test.cpp
+)
+target_include_directories(app_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(app_tests PRIVATE CVC_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_link_libraries(app_tests PRIVATE cvc_app GTest::gtest_main)
+gtest_discover_tests(app_tests)
+
 add_executable(sil_tests
     fakes/fake_can_bus.cpp
     sil/central_vehicle_computer_sil_test.cpp
