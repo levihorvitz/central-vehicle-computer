@@ -1,6 +1,6 @@
 # Detailed design — Fault configuration
 
-Requirements: `docs/requirements/sw_fault_configuration.sdoc`, `SW_HLT_007`. Architecture: [ADR 0023](../adr/0023-fault-configuration-file.md).
+Requirements: `docs/requirements/sw_fault_configuration.sdoc`, `SW_HLT_007`, `tool_fault_table_generator.sdoc`. Architecture: [ADR 0023](../adr/0023-fault-configuration-file.md), [ADR 0024](../adr/0024-fault-table-generated-from-xml.md).
 
 The managers and the health monitor decide when the condition of a fault is present. How serious the fault is comes from the fault configuration: a table of defaults in the code, which a file read at start-up can change.
 
@@ -8,11 +8,14 @@ The managers and the health monitor decide when the condition of a fault is pres
 
 | File | Contents |
 | --- | --- |
-| `include/app/fault_table.hpp` | `kFaultDefinitions`: every configurable fault by DTC, with its default and minimum severity; `kInvalidConfigurationSeverity` |
+| `config/faults.xml` | The one source of every fault: DTC, description, default and minimum severity, requirement |
+| `tools/fault_table_generator/` | Generates the next three files from `config/faults.xml` (ADR 0024) |
+| `include/app/dtc_assignments.hpp` | Generated: the DTC constant and description of every fault |
+| `include/app/fault_table.hpp` | Generated: `kFaultDefinitions`, every configurable fault by DTC, with its default and minimum severity; `kInvalidConfigurationSeverity` |
 | `include/diagnostics/fault_configuration.hpp`, `src/diagnostics/fault_configuration.cpp` | `CFaultConfiguration`: loads and checks a file, holds the severity of every configurable fault |
 | `include/diagnostics/checksummed_text.hpp`, `src/diagnostics/checksummed_text.cpp` | CRC-32, the END line and reading a small file; shared with the DTC file (`CDtcFile`) |
 | `include/faults/unit_fault_severities.hpp` | `SUnitFaultSeverities`: the silence, self-test and fault severities of one source |
-| `config/faults.cfg` | The configuration of the repository: every default (`SW_CFG_005`) |
+| `config/faults.cfg` | Generated: the configuration of the repository, every default (`SW_CFG_005`) |
 | `scripts/update_checksum.py` | Writes the END line of a file edited by hand |
 
 ## File format
@@ -70,11 +73,18 @@ A manager or the health monitor whose severities were not set fails `init()`, an
 
 The minimum is in `kFaultDefinitions`, in the code, so a file changed in the field cannot lower it.
 
-## Changing a severity
+## Changing a default, or adding a fault
 
-1. Edit the line in `config/faults.cfg`, or in a copy given as the third argument.
-2. `scripts/update_checksum.py config/faults.cfg` writes the new END line.
-3. Start the central computer: it prints `Loaded the fault configuration from config/faults.cfg`, or why the file was rejected.
+1. Edit `config/faults.xml`: a fault is one `<fault>` element, in its unit.
+2. Run `PYTHONPATH=tools python3 -m fault_table_generator`. It checks the XML and writes `dtc_assignments.hpp`, `fault_table.hpp` and `faults.cfg`; on an error it names the fault and writes nothing.
+3. For a new fault, give it its place in the manager (`app/detail/unit_fault_dtcs.cpp`) and the code that detects it.
+4. Commit the XML with the three generated files; CI fails if they differ from the generator's output.
+
+## Changing a severity on a delivered system
+
+1. Edit the line in the installed `faults.cfg`, the file given as the third argument.
+2. `scripts/update_checksum.py <file>` writes the new END line.
+3. Start the central computer: it prints `Loaded the fault configuration from <file>`, or why the file was rejected.
 
 ## Requirement coverage
 

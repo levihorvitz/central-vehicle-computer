@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The faults of the central vehicle computer: the one source of the DTCs, their descriptions, and the
+     default and minimum severities (ADR 0023, ADR 0024). After a change, run:
+     PYTHONPATH=tools python3 -m fault_table_generator
+     It writes include/app/dtc_assignments.hpp, include/app/fault_table.hpp and config/faults.cfg.
+
+     Attributes of a fault: id, the C++ constant of its DTC; dtc, the code (SAE J2012); severity, the default
+     (Info, Warning, Degraded, Critical); minimum, the lowest severity the configuration file may give it
+     (Info if left out); configurable="false" for a fault the configuration file cannot change; requirement,
+     the software requirement that states it. The text is the description shown with the DTC. -->
+<faults version="1">
+  <unit name="Central computer">
+    <fault id="kCanBusLost" dtc="U0001" severity="Critical" requirement="SW_HLT_001">High speed CAN communication bus (interface lost)</fault>
+    <fault id="kRepeatedOverruns" dtc="P0606" severity="Degraded" requirement="SW_HLT_002">Control module processor (repeated cycle overruns)</fault>
+    <fault id="kReceivedFramesLost" dtc="U1001" severity="Warning" requirement="SW_HLT_003">Received CAN frames lost</fault>
+    <fault id="kInvalidConfiguration" dtc="P0602" severity="Warning" configurable="false" requirement="SW_HLT_007">Control module programming error (fault configuration rejected)</fault>
+  </unit>
+  <unit name="Engine">
+    <fault id="kEngineSilent" dtc="U0100" severity="Critical" minimum="Critical" requirement="SW_ENG_003">Lost communication with engine control module</fault>
+    <fault id="kEngineSelfTestFailed" dtc="P1002" severity="Critical" minimum="Critical" requirement="SW_MGR_011">Engine unit self-test failed</fault>
+    <fault id="kEngineFaultReported" dtc="P1001" severity="Critical" requirement="SW_ENG_004">Engine unit reports a fault</fault>
+    <fault id="kCoolantTempHigh" dtc="P0217" severity="Degraded" requirement="SW_ENG_005">Engine coolant over temperature condition</fault>
+    <fault id="kImplausibleEngineSpeed" dtc="P1003" severity="Warning" requirement="SW_ENG_007">Engine speed implausible for the engine state</fault>
+  </unit>
+  <unit name="Brakes">
+    <fault id="kBrakesSilent" dtc="U0121" severity="Critical" minimum="Critical" requirement="SW_BRK_003">Lost communication with ABS control module</fault>
+    <fault id="kBrakesSelfTestFailed" dtc="C1002" severity="Critical" minimum="Critical" requirement="SW_MGR_011">Brake unit self-test failed</fault>
+    <fault id="kAbsFault" dtc="C1001" severity="Degraded" requirement="SW_BRK_004">ABS fault reported</fault>
+    <fault id="kImplausibleBrakePressure" dtc="C1003" severity="Warning" requirement="SW_BRK_006">Brake pressure implausible for the pedal</fault>
+  </unit>
+  <unit name="Lighting">
+    <fault id="kLightingSilent" dtc="U0140" severity="Degraded" requirement="SW_LGT_006">Lost communication with body control module</fault>
+    <fault id="kLightingSelfTestFailed" dtc="B1002" severity="Degraded" requirement="SW_MGR_011">Lighting unit self-test failed</fault>
+    <fault id="kBrakeLightBulbFault" dtc="B1001" severity="Degraded" requirement="SW_LGT_007">Brake light bulb fault</fault>
+    <fault id="kBrakeLightsNotFollowing" dtc="B1003" severity="Degraded" requirement="SW_LGT_009">Brake lights do not follow the command</fault>
+  </unit>
+  <unit name="Battery">
+    <fault id="kBatterySilent" dtc="U1101" severity="Warning" requirement="SW_BAT_002">Lost communication with battery monitor</fault>
+    <fault id="kBatterySelfTestFailed" dtc="P1101" severity="Warning" requirement="SW_MGR_011">Battery unit self-test failed</fault>
+    <fault id="kBatteryVoltageLow" dtc="P0562" severity="Warning" requirement="SW_BAT_003">System voltage low</fault>
+    <fault id="kBatteryVoltageHigh" dtc="P0563" severity="Degraded" requirement="SW_BAT_004">System voltage high</fault>
+  </unit>
+  <unit name="Doors">
+    <fault id="kDoorsSilent" dtc="U1102" severity="Warning" requirement="SW_DOR_002">Lost communication with door module</fault>
+    <fault id="kDoorsSelfTestFailed" dtc="B1101" severity="Warning" requirement="SW_MGR_011">Door unit self-test failed</fault>
+    <fault id="kDoorOpenWhileMoving" dtc="B1102" severity="Warning" requirement="SW_DOR_003">Door open while the vehicle is moving</fault>
+  </unit>
+  <unit name="Air conditioning">
+    <fault id="kAirConditioningSilent" dtc="U0164" severity="Warning" requirement="SW_AC_003">Lost communication with HVAC control module</fault>
+    <fault id="kAirConditioningSelfTestFailed" dtc="B1201" severity="Warning" requirement="SW_MGR_011">Air conditioning unit self-test failed</fault>
+    <fault id="kCompressorNotAllowed" dtc="B1202" severity="Warning" requirement="SW_AC_004">A/C compressor runs while not allowed</fault>
+  </unit>
+</faults>

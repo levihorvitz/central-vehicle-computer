@@ -35,6 +35,7 @@ Each file in this folder records one significant design decision: the context, t
 | [0021](0021-status-entry-reader-writer.md) | Status entries are accessed through a writer and readers | Accepted |
 | [0022](0022-event-entries-and-clear-requests.md) | Event entries with a fixed number of readers; a fault clear is an event | Accepted |
 | [0023](0023-fault-configuration-file.md) | Fault severities come from a configuration file loaded at start-up | Accepted |
+| [0024](0024-fault-table-generated-from-xml.md) | The fault table, the DTCs and the default fault configuration are generated from one XML file | Accepted |
 
 ## Template
 

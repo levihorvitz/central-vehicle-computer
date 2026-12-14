@@ -34,13 +34,13 @@ All logic runs in one thread, in a fixed order, at a fixed rate: no locks, the s
 | Done | Next |
 | --- | --- |
 | 40 system requirements and 206 software requirements across 26 components, managed in StrictDoc with traceability | The first drive in the car: measure the gear ratios, check the bit rate and the timestamps |
-| Software architecture and ADRs 0001–0023 | GPS PPS for 1 ms timestamps; a dashboard in the car |
+| Software architecture and ADRs 0001–0024 | GPS PPS for 1 ms timestamps; a dashboard in the car |
 | Cyclic scheduler at 50 Hz with timing statistics and overrun handling | |
 | Communication layer: SocketCAN bus, receive thread with a lock-free queue, receive dispatcher, E2E protection, message codec generated from the DBC | |
 | Shared buffer: status entries, and event entries with a fixed number of readers (fault clear requests); manager base with E2E checks and silent-unit detection | |
 | Engine, brakes, battery, doors, lighting and air conditioning managers: brake lights follow the pedal and turn on when the brake unit falls silent; the A/C compressor is shed in Limited and Safe, with the engine off or a low battery | |
 | Fault handling: severity, time-based confirmation and clearing, latching of Critical faults; faults of all six units | |
-| Fault configuration: the severity of every fault, by DTC, from a file read at start-up (`config/faults.cfg`), checked whole with a CRC; safety faults never below Critical | A generator of the fault table and the file from one XML source |
+| Fault configuration: the severity of every fault, by DTC, from a file read at start-up (`config/faults.cfg`), checked whole with a CRC; safety faults never below Critical; the fault table, the DTCs and the default file generated from one XML source (`config/faults.xml`) | |
 | Vehicle state manager: Normal, Limited and Safe from the active faults, sent to the units in VEHICLE_STATE | |
 | Built-in test: power-on BIT of every unit, continuous BIT of the units (plausibility, actuator feedback) and of the central computer (interface, overruns, lost frames), and initiated BIT of any unit from the diagnostic tool (UDS RoutineControl) | |
 | Diagnostics: every confirmed fault stored as an OBD-II DTC, kept across restarts and power loss; read and cleared with OBD-II services 03 and 04 over ISO-TP | |
@@ -110,6 +110,7 @@ mkdir -p drives && ./build/apps/drive_logger vcan0 none drives   # a CSV file pe
 
 ```
 cmake/           Version header template (the version is set in CMakeLists.txt)
+config/          Faults (faults.xml, the source) and the default fault configuration (faults.cfg)
 apps/            Executables: central vehicle computer, drive logger, simulated units and ECU, terminal and web dashboards,
                  diagnostic tool, scheduler demo
 docs/            Architecture, ADRs, requirements, design notes, ICD rules, guidelines
@@ -118,7 +119,7 @@ include/         Public headers, by area (core, comm, faults, shared_buffer, man
                  vehicle, gps, drive_log, platform, simulation, app)
 src/             Implementation, by area
 tests/           Unit tests, fakes and test support
-tools/           Code generator: message codec from the DBC
+tools/           Code generators: message codec from the DBC, fault table from config/faults.xml
 deploy/          systemd unit for the drive logger in the car
 .github/         CI workflows and issue templates
 ```

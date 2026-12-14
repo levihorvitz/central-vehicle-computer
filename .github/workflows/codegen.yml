@@ -1,4 +1,4 @@
-name: Codec generator
+name: Generated code
 
 on:
   push:
@@ -27,3 +27,13 @@ jobs:
         run: |
           PYTHONPATH=tools python -m codec_generator
           git diff --exit-code -- include/comm/message_codec.hpp src/comm/message_codec.cpp
+
+      - name: Test the fault table generator
+        working-directory: tools
+        run: python -m unittest discover -s fault_table_generator/tests -t .
+
+      # Fails if the committed fault table differs from what the generator produces (TOOL_FAULTGEN_006).
+      - name: Check that the committed fault table is up to date
+        run: |
+          PYTHONPATH=tools python -m fault_table_generator
+          git diff --exit-code -- include/app/dtc_assignments.hpp include/app/fault_table.hpp config/faults.cfg
