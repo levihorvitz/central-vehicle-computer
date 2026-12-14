@@ -11,9 +11,10 @@
 #include "core/clock.hpp"
 #include "core/task.hpp"
 #include "faults/bit_status.hpp"
-#include "faults/fault_clearable.hpp"
 #include "faults/fault_debouncer.hpp"
 #include "faults/fault_severity.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
+#include "shared_buffer/event_reader.hpp"
 #include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
@@ -21,21 +22,23 @@ namespace cvc::managers {
 
 // The part every manager shares (ADR 0002). step() runs a fixed sequence each cycle and calls the
 // unit-specific hooks; a derived manager implements only the hooks.
-class CManagerBase : public core::ITask, public faults::IFaultClearable {
+class CManagerBase : public core::ITask {
 public:
     // [SW_MGR_009]
     static constexpr std::size_t kMaxUnitFaults = 8U;
 
-    // silenceSeverity: severity of the unit-silent fault. unitFaultSeverities: the manager's fault table; fault i
-    // has severity unitFaultSeverities[i], and its condition comes from isFaultConditionPresent(i).
-    // [SW_MGR_009] [SW_MGR_010]
+    // clearRequestsReader: the clear requests of a diagnostic tool (SW_MGR_012). silenceSeverity: severity of
+    // the unit-silent fault. unitFaultSeverities: the manager's fault table; fault i has severity
+    // unitFaultSeverities[i], and its condition comes from isFaultConditionPresent(i).
+    // [SW_MGR_009] [SW_MGR_010] [SW_MGR_012]
     template <std::size_t kUnitFaultCount>
     CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
                  shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+                 shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader,
                  faults::EFaultSeverity silenceSeverity,
                  const std::array<faults::EFaultSeverity, kUnitFaultCount>& unitFaultSeverities) noexcept
-        : CManagerBase(clock, dispatcher, statusId, std::move(faultsWriter), silenceSeverity,
-                       unitFaultSeverities.data(), kUnitFaultCount) {
+        : CManagerBase(clock, dispatcher, statusId, std::move(faultsWriter), std::move(clearRequestsReader),
+                       silenceSeverity, unitFaultSeverities.data(), kUnitFaultCount) {
         static_assert(kUnitFaultCount <= kMaxUnitFaults, "a manager has at most kMaxUnitFaults unit-specific faults");
     }
 
@@ -45,17 +48,15 @@ public:
     CManagerBase& operator=(CManagerBase&&) = delete;
     ~CManagerBase() override = default;
 
-    // Call before the first step(), and again to reset a stopped manager (ADR 0020).
+    // Call before the first step(), and again to reset a stopped manager (ADR 0020). Fails if the manager was
+    // given a clear requests reader that is not connected (ADR 0022).
     // [SW_MGR_002] [SW_MGR_007]
     [[nodiscard]]
     bool init() noexcept final;
 
     // [SW_MGR_001] [SW_MGR_003] [SW_MGR_004] [SW_MGR_005] [SW_MGR_006] [SW_MGR_008] [SW_MGR_009] [SW_MGR_010]
-    // [SW_MGR_011]
+    // [SW_MGR_011] [SW_MGR_012]
     void step() noexcept final;
-
-    // [SW_MGR_012]
-    void clearFaults() noexcept final;
 
     // [SW_MGR_005] [SW_MGR_006]
     [[nodiscard]]
@@ -87,6 +88,7 @@ protected:
 private:
     CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
                  shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+                 shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader,
                  faults::EFaultSeverity silenceSeverity, const faults::EFaultSeverity* unitFaultSeverities,
                  std::size_t unitFaultCount) noexcept;
 
@@ -116,6 +118,7 @@ private:
     const comm::TMessageId statusId_;
     comm::CE2eReceiver e2e_;
     shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter_;
+    shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader_;
     const faults::EFaultSeverity silenceSeverity_;
     std::array<faults::EFaultSeverity, kMaxUnitFaults> unitFaultSeverities_{};
     const std::size_t unitFaultCount_;

@@ -28,6 +28,7 @@ A component reaches a status entry only through a `shared_buffer::CStatusWriter<
 - `CStatusReader<T>`: the component only reads the entry. The name ends in `Reader`: `brakeUnitReader_`, `faultsReader`.
 - `CStatusWriter<T>`: the component publishes through it; an entry has one. The name ends in `Writer`: `statusWriter_`, `faultsWriter`.
 - An array of readers gets a plural name: `unitFaultsReaders_`.
+- The same holds for event entries (ADR 0022): `CEventWriter<T>` ends in `Writer` (`clearRequestsWriter_`), `CEventReader<T>` in `Reader` (`clearRequestsReader_`).
 
 The entries themselves (`CStatusEntry<T>`), where they are created (`app::CCentralVehicleComputer`, test fixtures), have neither suffix: their owner is neither the reader nor the writer. A value read through a temporary reader is copied, not bound to a reference: `const auto status = entry.reader().value();`.
 

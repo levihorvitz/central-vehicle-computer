@@ -7,10 +7,11 @@
 
 #include "core/clock.hpp"
 #include "core/task.hpp"
-#include "faults/fault_clearable.hpp"
 #include "faults/fault_debouncer.hpp"
 #include "faults/fault_severity.hpp"
 #include "managers/health_counters.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
+#include "shared_buffer/event_reader.hpp"
 #include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
@@ -18,7 +19,7 @@ namespace cvc::managers {
 
 // The continuous BIT of the central computer itself: turns its health counters into faults, checked with the
 // fault handling and published like a unit's faults, so the vehicle state manager treats them the same way.
-class CHealthMonitor final : public core::ITask, public faults::IFaultClearable {
+class CHealthMonitor final : public core::ITask {
 public:
     // The fault table: fault i is bit i of SUnitFaults::activeFaults, with severity kFaultSeverities[i].
     static constexpr std::size_t kInterfaceLost = 0U;  // [SW_HLT_001]
@@ -29,8 +30,10 @@ public:
     static constexpr std::uint64_t kMaxOverrunsPerWindow = 4U;           // [SW_HLT_002] 5 or more overruns are a fault.
     static constexpr core::TDuration kWindow = std::chrono::seconds(1);  // [SW_HLT_002] [SW_HLT_003]
 
+    // clearRequestsReader: the clear requests of a diagnostic tool (SW_HLT_006).
     CHealthMonitor(core::IClock& clock, const IHealthCounters& counters,
-                   shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept;
+                   shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+                   shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept;
 
     CHealthMonitor(const CHealthMonitor&) = delete;
     CHealthMonitor& operator=(const CHealthMonitor&) = delete;
@@ -38,23 +41,25 @@ public:
     CHealthMonitor& operator=(CHealthMonitor&&) = delete;
     ~CHealthMonitor() override = default;
 
-    // Call before the first step(), and again to restart (ADR 0020); every fault becomes inactive.
+    // Call before the first step(), and again to restart (ADR 0020); every fault becomes inactive. Fails if the
+    // clear requests reader is not connected (ADR 0022).
     [[nodiscard]]
     bool init() noexcept override;
 
-    // [SW_HLT_001] [SW_HLT_002] [SW_HLT_003] [SW_HLT_004] [SW_HLT_005]
+    // [SW_HLT_001] [SW_HLT_002] [SW_HLT_003] [SW_HLT_004] [SW_HLT_005] [SW_HLT_006]
     void step() noexcept override;
 
-    // [SW_HLT_006]
-    void clearFaults() noexcept override;
-
 private:
+    // Makes every fault inactive, the latched Critical one included.
+    void resetFaults() noexcept;
+
     // At the end of each window, decides whether the counters grew too much during it.
     void updateWindow(core::TTimePoint now) noexcept;
 
     core::IClock& clock_;
     const IHealthCounters& counters_;
     shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter_;
+    shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader_;
     std::array<faults::CFaultDebouncer, kFaultSeverities.size()> debouncers_{};
     core::TTimePoint windowStart_{};
     std::uint64_t overrunsAtWindowStart_ = 0U;

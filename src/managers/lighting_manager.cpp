@@ -12,12 +12,13 @@ namespace cvc::managers {
 using shared_buffer::EBrakePedal;
 using shared_buffer::SBrakeUnitStatus;
 
-CLightingManager::CLightingManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                                   shared_buffer::CStatusReader<SBrakeUnitStatus> brakeUnitReader, comm::ICanBus& bus,
-                                   comm::CInterfaceStatus& interfaceStatus,
-                                   shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
-    : CManagerBase(clock, dispatcher, comm::SLightStatus::kId, std::move(faultsWriter), kSilenceSeverity,
-                   kFaultSeverities),
+CLightingManager::CLightingManager(
+    core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
+    shared_buffer::CStatusReader<SBrakeUnitStatus> brakeUnitReader, comm::ICanBus& bus,
+    comm::CInterfaceStatus& interfaceStatus, shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+    shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept
+    : CManagerBase(clock, dispatcher, comm::SLightStatus::kId, std::move(faultsWriter), std::move(clearRequestsReader),
+                   kSilenceSeverity, kFaultSeverities),
       brakeUnitReader_(brakeUnitReader),
       commandSender_(bus, interfaceStatus) {}
 

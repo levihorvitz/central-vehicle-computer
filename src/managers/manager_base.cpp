@@ -17,6 +17,7 @@ constexpr std::uint8_t kProtectedFrameDlc = static_cast<std::uint8_t>(comm::kCrc
 
 CManagerBase::CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
                            shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+                           shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader,
                            faults::EFaultSeverity silenceSeverity, const faults::EFaultSeverity* unitFaultSeverities,
                            std::size_t unitFaultCount) noexcept
     : clock_(clock),
@@ -24,6 +25,7 @@ CManagerBase::CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatch
       statusId_(statusId),
       e2e_(statusId),
       faultsWriter_(std::move(faultsWriter)),
+      clearRequestsReader_(std::move(clearRequestsReader)),
       silenceSeverity_(silenceSeverity),
       unitFaultCount_(unitFaultCount) {
     for (std::size_t i = 0U; i < unitFaultCount; ++i) {
@@ -33,6 +35,9 @@ CManagerBase::CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatch
 
 bool CManagerBase::init() noexcept {
     initialized_ = false;
+    if (!clearRequestsReader_.isConnected()) {
+        return false;
+    }
     if (!registered_) {
         if (!dispatcher_.registerId(statusId_)) {
             return false;
@@ -43,6 +48,10 @@ bool CManagerBase::init() noexcept {
     comm::SReceivedFrame discarded{};
     while (dispatcher_.tryTake(statusId_, discarded)) {
         // Frames received before this init() belong to the previous run.
+    }
+    shared_buffer::SClearFaultsRequest request{};
+    while (clearRequestsReader_.tryTake(request)) {
+        // So are clear requests: init() makes every fault inactive anyway.
     }
     e2e_ = comm::CE2eReceiver(statusId_);
     hasAcceptedMessage_ = false;
@@ -65,6 +74,12 @@ bool CManagerBase::init() noexcept {
 
 void CManagerBase::step() noexcept {
     assert(initialized_ && "step() called before a successful init() (ADR 0020)");
+
+    // A clear requested by a diagnostic tool takes effect before this cycle's faults are updated (SW_MGR_012).
+    shared_buffer::SClearFaultsRequest request{};
+    while (clearRequestsReader_.tryTake(request)) {
+        resetFaults();
+    }
 
     comm::SReceivedFrame received{};
     while (dispatcher_.tryTake(statusId_, received)) {
@@ -93,10 +108,6 @@ std::uint64_t CManagerBase::repeatedMessages() const noexcept {
 
 std::uint64_t CManagerBase::lostMessages() const noexcept {
     return lost_;
-}
-
-void CManagerBase::clearFaults() noexcept {
-    resetFaults();
 }
 
 // A Critical fault latches until the manager is initialised again or its faults are cleared

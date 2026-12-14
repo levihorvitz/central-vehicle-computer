@@ -43,8 +43,7 @@ STATEMENT: >>>
 This document states the software requirements of the shared buffer, through which managers exchange
 data inside the logic thread (ADR 0003). The buffer has two kinds of entries: status entries, which
 hold the latest value of a signal, and event entries, which carry occurrences that must not be missed.
-This version states the status entries only. The event entries are needed by the fault handling and
-will be stated with it.
+The first event entry carries the fault clear requests of a diagnostic tool (ADR 0022).
 
 Each requirement links to the system requirements it serves with a Parent relation.
 Requirements tagged "derived" have no system-level parent: they come from design decisions
@@ -116,7 +115,7 @@ UID: SW_BUF_006
 STATUS: Approved
 TAGS: shared_buffer, derived
 TITLE: Logic thread only
-STATEMENT: Status entries shall be published and read only by the logic thread, and publishing and reading shall never wait.
+STATEMENT: Status and event entries shall be published and read only by the logic thread, and publishing and reading shall never wait.
 RATIONALE: Derived from the single logic thread (ADR 0001). All managers run in that thread, so the entries need no lock, and a manager is never held past its cycle deadline by another.
 VERIFICATION: Inspection
 
@@ -125,7 +124,7 @@ UID: SW_BUF_007
 STATUS: Approved
 TAGS: shared_buffer, derived
 TITLE: No allocation
-STATEMENT: Publishing to and reading from a status entry shall not allocate memory.
+STATEMENT: Publishing to and reading from a status or an event entry shall not allocate memory.
 RATIONALE: Derived from the architecture decision on no dynamic allocation after initialisation (ADR 0005). Publishing and reading happen inside the cycle.
 VERIFICATION: Test
 
@@ -136,4 +135,45 @@ TAGS: shared_buffer, derived
 TITLE: One writer, any number of readers
 STATEMENT: Each status entry shall give publish access to one component only, and read-only access to any number of components. A component given read access shall not be able to publish. Asking an entry for a second publish access shall be detected as a programming error before the cycle runs.
 RATIONALE: Derived from the shared buffer decision, where each signal has one publisher (ADR 0003), made checkable by the separate writer and reader types (ADR 0021). Two publishers of one signal would overwrite each other within a cycle, and a reader that could publish would bypass the unit's manager.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_BUF_009
+STATUS: Approved
+TAGS: shared_buffer
+TITLE: Event entry
+STATEMENT: The shared buffer shall provide event entries, each holding the last events published to it, up to a capacity fixed when the entry is declared. A reader shall take each event once, in the order published.
+RATIONALE: Some occurrences must reach every reader once, such as the clear request of a diagnostic tool (SW_DIAG_007). A status entry would merge two requests published before a reader runs into one value (ADR 0003, ADR 0022).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_DIAG_002
+- TYPE: Parent
+  VALUE: SYS_FAULT_005
+
+[REQUIREMENT]
+UID: SW_BUF_010
+STATUS: Approved
+TAGS: shared_buffer, derived
+TITLE: Fixed number of event readers
+STATEMENT: Each event entry shall give read access to at most a number of readers fixed when the entry is declared. Each reader shall take the events published after it was given, at its own pace, unaffected by the other readers. Read access asked beyond that number shall not be connected, and the component given it shall fail its initialisation.
+RATIONALE: Derived from the shared buffer decision (ADR 0022). The entry keeps the position of each reader, so their number fixes its memory (ADR 0005), and a wrong number is found at start-up rather than in the cycle (ADR 0020).
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_BUF_011
+STATUS: Approved
+TAGS: shared_buffer, derived
+TITLE: The writer never waits
+STATEMENT: Publishing an event shall never wait for a reader. A reader that fell behind by more than the capacity shall count the events overwritten before it took them, and shall go on with the oldest event the entry still holds.
+RATIONALE: Derived from the cyclic logic thread (ADR 0001): a writer held by a stuck reader would miss its cycle deadline. Counting the missed events keeps the loss visible (ADR 0022).
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: SW_BUF_012
+STATUS: Approved
+TAGS: shared_buffer, derived
+TITLE: One event writer
+STATEMENT: Each event entry shall give publish access to one component only. Asking an entry for a second publish access shall be detected as a programming error before the cycle runs. Neither the publish access nor a read access shall be copyable.
+RATIONALE: Derived from the shared buffer decision, as for status entries (SW_BUF_008, ADR 0022). A reader's access holds its own position, so a copy would share or split it.
 VERIFICATION: Test

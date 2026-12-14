@@ -125,7 +125,7 @@ UID: SW_HLT_006
 STATUS: Approved
 TAGS: health_monitor
 TITLE: Clearing faults
-STATEMENT: When asked to clear its faults, the health monitor shall make every fault inactive, the latched CAN interface fault included.
+STATEMENT: For every clear request it takes, at the start of its cycle, the health monitor shall make every fault inactive, the latched CAN interface fault included.
 RATIONALE: As for the unit managers (SW_MGR_012, SW_DIAG_007).
 VERIFICATION: Test
 RELATIONS:

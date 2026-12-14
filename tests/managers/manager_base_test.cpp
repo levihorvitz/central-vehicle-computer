@@ -16,6 +16,7 @@
 #include "faults/bit_status.hpp"
 #include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
@@ -53,9 +54,10 @@ public:
                                                                      EFaultSeverity::kDegraded};
 
     CFakeManager(cvc::core::IClock& clock, CCanRxDispatcher& dispatcher, TMessageId statusId,
-                 CStatusWriter<SUnitFaults> faultsWriter)
-        : CManagerBase(clock, dispatcher, statusId, std::move(faultsWriter), EFaultSeverity::kCritical,
-                       kFaultSeverities) {}
+                 CStatusWriter<SUnitFaults> faultsWriter,
+                 cvc::shared_buffer::CEventReader<cvc::shared_buffer::SClearFaultsRequest> clearRequestsReader)
+        : CManagerBase(clock, dispatcher, statusId, std::move(faultsWriter), std::move(clearRequestsReader),
+                       EFaultSeverity::kCritical, kFaultSeverities) {}
 
     std::array<bool, 2U> faultConditions{};
     EBitStatus bitToReport = EBitStatus::kPassed;  // Reported with every message.
@@ -133,7 +135,10 @@ protected:
     TCanRxQueue rxQueue_;
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SUnitFaults> faults_;
-    CFakeManager manager_{clock_, dispatcher_, kStatusId, faults_.writer()};
+    cvc::shared_buffer::TClearFaultsRequests clearRequests_;
+    cvc::shared_buffer::CEventWriter<cvc::shared_buffer::SClearFaultsRequest> clearRequestsWriter_ =
+        clearRequests_.writer();
+    CFakeManager manager_{clock_, dispatcher_, kStatusId, faults_.writer(), clearRequests_.reader()};
     CE2eSender sender_{kStatusId};
 };
 
@@ -157,6 +162,16 @@ TEST_F(CManagerBaseTest, InitFailsWhenTheIdentifierCannotBeRegistered) {
 
     EXPECT_FALSE(manager_.init());
     EXPECT_EQ(manager_.initCalls, 0U);
+}
+
+// SW_MGR_002 SW_BUF_010: a manager given a reader beyond the entry's reader places fails at start-up.
+TEST_F(CManagerBaseTest, InitFailsWithoutAConnectedClearRequestsReader) {
+    CStatusEntry<SUnitFaults> faults;
+    CFakeManager manager{clock_, dispatcher_, kStatusId, faults.writer(),
+                         cvc::shared_buffer::CEventReader<cvc::shared_buffer::SClearFaultsRequest>{}};
+
+    EXPECT_FALSE(manager.init());
+    EXPECT_EQ(manager.initCalls, 0U);
 }
 
 // SW_MGR_002
@@ -654,7 +669,7 @@ TEST_F(CManagerBaseTest, ClearingFaultsMakesALatchedCriticalFaultInactive) {
     runCycle();
     ASSERT_TRUE(faults_.reader().value().silenceFaultActive);
 
-    manager_.clearFaults();
+    clearRequestsWriter_.publish(cvc::shared_buffer::SClearFaultsRequest{});
     deliver(nextFrame(1U));
     runCycle();
 
@@ -674,7 +689,7 @@ TEST_F(CManagerBaseTest, AFaultWhoseConditionRemainsIsConfirmedAgainAfterAClear)
     }
     ASSERT_EQ(faults_.reader().value().activeFaults, 0b10U);
 
-    manager_.clearFaults();
+    clearRequestsWriter_.publish(cvc::shared_buffer::SClearFaultsRequest{});
     deliver(nextFrame(1U));
     runCycle();
     EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
@@ -685,4 +700,27 @@ TEST_F(CManagerBaseTest, AFaultWhoseConditionRemainsIsConfirmedAgainAfterAClear)
         runCycle();
     }
     EXPECT_EQ(faults_.reader().value().activeFaults, 0b10U);
+}
+
+// SW_MGR_012: two clear requests before one cycle clear once; neither is lost or kept for a later cycle.
+TEST_F(CManagerBaseTest, SeveralClearRequestsInOneCycleClearTheFaults) {
+    ASSERT_TRUE(manager_.init());
+    clock_.advance(1s);
+    runCycle();
+    clock_.advance(60ms);
+    runCycle();
+    ASSERT_TRUE(faults_.reader().value().silenceFaultActive);
+
+    clearRequestsWriter_.publish(cvc::shared_buffer::SClearFaultsRequest{});
+    clearRequestsWriter_.publish(cvc::shared_buffer::SClearFaultsRequest{});
+    deliver(nextFrame(1U));
+    runCycle();
+    EXPECT_FALSE(faults_.reader().value().silenceFaultActive);
+
+    // The unit falls silent again: the fault is confirmed again, not cleared by an old request.
+    clock_.advance(70ms);
+    runCycle();
+    clock_.advance(60ms);
+    runCycle();
+    EXPECT_TRUE(faults_.reader().value().silenceFaultActive);
 }

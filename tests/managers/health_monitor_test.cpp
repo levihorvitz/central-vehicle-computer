@@ -8,6 +8,7 @@
 #include "faults/fault_severity.hpp"
 #include "managers/health_counters.hpp"
 #include "managers/health_monitor.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
@@ -49,7 +50,10 @@ protected:
     CFakeClock clock_;
     CFakeHealthCounters counters_;
     CStatusEntry<SUnitFaults> faults_;
-    CHealthMonitor monitor_{clock_, counters_, faults_.writer()};
+    cvc::shared_buffer::TClearFaultsRequests clearRequests_;
+    cvc::shared_buffer::CEventWriter<cvc::shared_buffer::SClearFaultsRequest> clearRequestsWriter_ =
+        clearRequests_.writer();
+    CHealthMonitor monitor_{clock_, counters_, faults_.writer(), clearRequests_.reader()};
 };
 
 }  // namespace
@@ -135,6 +139,17 @@ TEST_F(CHealthMonitorTest, DoesNotAllocateWhileRunningACycle) {
     EXPECT_EQ(after - before, 0U);
 }
 
+// ADR 0020, ADR 0022: a monitor given a reader beyond the entry's reader places fails at start-up.
+TEST(CHealthMonitorStartUpTest, InitFailsWithoutAConnectedClearRequestsReader) {
+    CFakeClock clock;
+    CFakeHealthCounters counters;
+    CStatusEntry<SUnitFaults> faults;
+    CHealthMonitor monitor{clock, counters, faults.writer(),
+                           cvc::shared_buffer::CEventReader<cvc::shared_buffer::SClearFaultsRequest>{}};
+
+    EXPECT_FALSE(monitor.init());
+}
+
 // SW_HLT_006
 TEST_F(CHealthMonitorTest, ClearingFaultsMakesTheLatchedInterfaceFaultInactive) {
     counters_.lost = true;
@@ -144,7 +159,7 @@ TEST_F(CHealthMonitorTest, ClearingFaultsMakesTheLatchedInterfaceFaultInactive) 
     runFor(2s);
     ASSERT_NE(faults_.reader().value().activeFaults, 0U);  // Critical: latched.
 
-    monitor_.clearFaults();
+    clearRequestsWriter_.publish(cvc::shared_buffer::SClearFaultsRequest{});
     runFor(20ms);
 
     EXPECT_EQ(faults_.reader().value().activeFaults, 0U);

@@ -18,6 +18,7 @@
 #include "managers/brakes_manager.hpp"
 #include "managers/lighting_manager.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
@@ -110,7 +111,9 @@ protected:
     CStatusEntry<SBrakeUnitStatus> brakeUnit_;
     CStatusWriter<SBrakeUnitStatus> brakeUnitWriter_ = brakeUnit_.writer();
     CStatusEntry<SUnitFaults> faults_;
-    CLightingManager manager_{clock_, dispatcher_, brakeUnit_.reader(), bus_, interfaceStatus_, faults_.writer()};
+    cvc::shared_buffer::TClearFaultsRequests clearRequests_;
+    CLightingManager manager_{clock_,           dispatcher_,      brakeUnit_.reader(),    bus_,
+                              interfaceStatus_, faults_.writer(), clearRequests_.reader()};
     CE2eSender lightingUnit_{SLightStatus::kId};
 };
 
@@ -210,9 +213,11 @@ TEST(CBrakeLightsChainTest, BrakeStatusReachesTheCommandInTheSameCycle) {
     CCanRxDispatcher dispatcher(rxQueue);
     CStatusEntry<SBrakeUnitStatus> brakeUnit;
     CStatusEntry<SUnitFaults> brakeFaults;
-    CBrakesManager brakes(clock, dispatcher, brakeUnit.writer(), brakeFaults.writer());
+    cvc::shared_buffer::TClearFaultsRequests clearRequests;
+    CBrakesManager brakes(clock, dispatcher, brakeUnit.writer(), brakeFaults.writer(), clearRequests.reader());
     CStatusEntry<SUnitFaults> lightingFaults;
-    CLightingManager lighting(clock, dispatcher, brakeUnit.reader(), bus, interfaceStatus, lightingFaults.writer());
+    CLightingManager lighting(clock, dispatcher, brakeUnit.reader(), bus, interfaceStatus, lightingFaults.writer(),
+                              clearRequests.reader());
     ASSERT_TRUE(brakes.init());
     ASSERT_TRUE(lighting.init());
 

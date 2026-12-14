@@ -145,7 +145,7 @@ UID: SW_DIAG_007
 STATUS: Approved
 TAGS: diagnostics
 TITLE: Clearing DTCs
-STATEMENT: On an OBD-II service 04 request on identifier 0x7E5, the system shall remove every stored DTC, make every fault inactive, latched Critical faults included (SW_MGR_012, SW_HLT_006), and answer with a positive response.
+STATEMENT: On an OBD-II service 04 request on identifier 0x7E5, the system shall remove every stored DTC, publish a clear request that makes every fault inactive in the same cycle, latched Critical faults included (SW_BUF_009, SW_MGR_012, SW_HLT_006), and answer with a positive response.
 RATIONALE: SYS_DIAG_002 and SYS_FAULT_005: after a repair, the mechanic clears the codes and the faults they stand for. A fault whose condition is still present is confirmed again, and its DTC stored again.
 VERIFICATION: Test
 RELATIONS:

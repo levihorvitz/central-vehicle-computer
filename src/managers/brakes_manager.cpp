@@ -10,11 +10,13 @@ namespace cvc::managers {
 using shared_buffer::EBrakePedal;
 using shared_buffer::SBrakeUnitStatus;
 
-CBrakesManager::CBrakesManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                               shared_buffer::CStatusWriter<SBrakeUnitStatus> statusWriter,
-                               shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
-    : CManagerBase(clock, dispatcher, comm::SBrakeStatus::kId, std::move(faultsWriter), kSilenceSeverity,
-                   kFaultSeverities),
+CBrakesManager::CBrakesManager(
+    core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
+    shared_buffer::CStatusWriter<SBrakeUnitStatus> statusWriter,
+    shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+    shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept
+    : CManagerBase(clock, dispatcher, comm::SBrakeStatus::kId, std::move(faultsWriter), std::move(clearRequestsReader),
+                   kSilenceSeverity, kFaultSeverities),
       statusWriter_(std::move(statusWriter)) {}
 
 bool CBrakesManager::onInit() noexcept {

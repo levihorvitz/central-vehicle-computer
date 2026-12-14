@@ -19,6 +19,7 @@
 #include "fakes/fake_clock.hpp"
 #include "managers/brakes_manager.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "simulation/simulated_brakes_unit.hpp"
@@ -112,10 +113,11 @@ protected:
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SBrakeUnitStatus> brakeUnit_;
     CStatusEntry<SUnitFaults> brakeFaults_;
-    CBrakesManager brakes_{clock_, dispatcher_, brakeUnit_.writer(), brakeFaults_.writer()};
+    cvc::shared_buffer::TClearFaultsRequests clearRequests_;
+    CBrakesManager brakes_{clock_, dispatcher_, brakeUnit_.writer(), brakeFaults_.writer(), clearRequests_.reader()};
     CInitiatedBitRunner runner_{clock_, centralBus_, interfaceStatus_};
     CDtcStore store_;
-    CDiagnosticServer server_{clock_, dispatcher_, centralBus_, interfaceStatus_, store_};
+    CDiagnosticServer server_{clock_, dispatcher_, centralBus_, interfaceStatus_, store_, clearRequests_.writer()};
     CSimulatedBrakesUnit unit_{unitBus_};
 };
 

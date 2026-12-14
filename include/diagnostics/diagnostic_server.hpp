@@ -14,13 +14,15 @@
 #include "diagnostics/dtc_store.hpp"
 #include "diagnostics/initiated_bit.hpp"
 #include "diagnostics/iso_tp.hpp"
-#include "faults/fault_clearable.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
+#include "shared_buffer/event_writer.hpp"
 
 namespace cvc::diagnostics {
 
 // Answers a diagnostic tool on the CAN bus: OBD-II services 03 (read stored DTCs) and 04 (clear them, and
-// every fault), over ISO-TP, without waiting in the cycle (ADR 0014), and UDS service 31 (RoutineControl) to
-// run the self-test of a unit (ADR 0016). Runs right after the receive dispatcher.
+// publish a clear request for every component that owns faults, ADR 0022), over ISO-TP, without waiting in the cycle
+// (ADR 0014), and UDS service 31 (RoutineControl) to run the self-test of a unit (ADR 0016). Runs right after the
+// receive dispatcher.
 class CDiagnosticServer final : public core::ITask {
 public:
     static constexpr comm::TMessageId kRequestId = 0x7E5U;    // [SW_DIAG_006]
@@ -45,21 +47,17 @@ public:
     static constexpr std::uint8_t kSelfTestNoResponse = 0x02U;                       // [SW_DIAG_011]
     static constexpr core::TDuration kFlowControlTimeout = std::chrono::seconds(1);  // [SW_DIAG_008] N_Bs
     static constexpr std::size_t kMaxConsecutiveFramesPerCycle = 8U;                 // [SW_DIAG_008]
-    static constexpr std::size_t kMaxClearables = 16U;                               // [SW_DIAG_007]
 
+    // clearRequestsWriter: where service 04 publishes the request to clear every fault (SW_DIAG_007).
     CDiagnosticServer(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::ICanBus& bus,
-                      comm::CInterfaceStatus& interfaceStatus, CDtcStore& store) noexcept;
+                      comm::CInterfaceStatus& interfaceStatus, CDtcStore& store,
+                      shared_buffer::CEventWriter<shared_buffer::SClearFaultsRequest> clearRequestsWriter) noexcept;
 
     CDiagnosticServer(const CDiagnosticServer&) = delete;
     CDiagnosticServer& operator=(const CDiagnosticServer&) = delete;
     CDiagnosticServer(CDiagnosticServer&&) = delete;
     CDiagnosticServer& operator=(CDiagnosticServer&&) = delete;
     ~CDiagnosticServer() override = default;
-
-    // Adds a component whose faults service 04 clears; call before the first step().
-    // [SW_DIAG_007]
-    [[nodiscard]]
-    bool addClearable(faults::IFaultClearable& clearable) noexcept;
 
     // Sets what runs the self-tests of service 31; call before the first step(). Without it, service 31 is
     // not supported.
@@ -102,8 +100,7 @@ private:
     comm::ICanBus& bus_;
     comm::CInterfaceStatus& interfaceStatus_;
     CDtcStore& store_;
-    std::array<faults::IFaultClearable*, kMaxClearables> clearables_{};
-    std::size_t clearableCount_ = 0U;
+    shared_buffer::CEventWriter<shared_buffer::SClearFaultsRequest> clearRequestsWriter_;
     IInitiatedBit* initiatedBit_ = nullptr;
     bool selfTestPending_ = false;  // A self-test was started and its final response is not sent yet.
     std::uint16_t pendingRoutine_ = 0U;

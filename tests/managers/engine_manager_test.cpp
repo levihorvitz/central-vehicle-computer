@@ -12,6 +12,7 @@
 #include "fakes/fake_clock.hpp"
 #include "faults/fault_severity.hpp"
 #include "managers/engine_manager.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/engine_unit_status.hpp"
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
@@ -93,7 +94,8 @@ protected:
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SEngineUnitStatus> status_;
     CStatusEntry<SUnitFaults> faults_;
-    CEngineManager manager_{clock_, dispatcher_, status_.writer(), faults_.writer()};
+    cvc::shared_buffer::TClearFaultsRequests clearRequests_;
+    CEngineManager manager_{clock_, dispatcher_, status_.writer(), faults_.writer(), clearRequests_.reader()};
     CE2eSender sender_{SEngineStatus::kId};
 };
 

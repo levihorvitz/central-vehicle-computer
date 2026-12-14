@@ -45,6 +45,7 @@ target_link_libraries(comm_tests PRIVATE cvc_comm cvc_core GTest::gtest_main)
 gtest_discover_tests(comm_tests NO_PRETTY_VALUES)
 
 add_executable(shared_buffer_tests
+    shared_buffer/event_entry_test.cpp
     shared_buffer/status_entry_test.cpp
     support/allocation_counter.cpp
 )

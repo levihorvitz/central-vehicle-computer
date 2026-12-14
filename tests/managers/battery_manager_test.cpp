@@ -13,6 +13,7 @@
 #include "faults/fault_severity.hpp"
 #include "managers/battery_manager.hpp"
 #include "shared_buffer/battery_unit_status.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
@@ -74,7 +75,8 @@ protected:
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SBatteryUnitStatus> status_;
     CStatusEntry<SUnitFaults> faults_;
-    CBatteryManager manager_{clock_, dispatcher_, status_.writer(), faults_.writer()};
+    cvc::shared_buffer::TClearFaultsRequests clearRequests_;
+    CBatteryManager manager_{clock_, dispatcher_, status_.writer(), faults_.writer(), clearRequests_.reader()};
     CE2eSender sender_{SBatteryStatus::kId};
 };
 
