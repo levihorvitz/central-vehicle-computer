@@ -32,11 +32,13 @@ EEngineState toEngineState(const std::optional<comm::EEngineState>& state) noexc
 
 }  // namespace
 
-CEngineManager::CEngineManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                               shared_buffer::CStatusWriter<SEngineUnitStatus> statusWriter,
-                               shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
-    : CManagerBase(clock, dispatcher, comm::SEngineStatus::kId, std::move(faultsWriter), kSilenceSeverity,
-                   kFaultSeverities),
+CEngineManager::CEngineManager(
+    core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
+    shared_buffer::CStatusWriter<SEngineUnitStatus> statusWriter,
+    shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+    shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept
+    : CManagerBase(clock, dispatcher, comm::SEngineStatus::kId, std::move(faultsWriter), std::move(clearRequestsReader),
+                   kSilenceSeverity, kFaultSeverities),
       statusWriter_(std::move(statusWriter)) {}
 
 bool CEngineManager::onInit() noexcept {

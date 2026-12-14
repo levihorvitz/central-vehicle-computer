@@ -55,7 +55,7 @@ flowchart TB
 | Bus interface | Abstracts the CAN bus: `vcan0`, `can0`, or an in-memory bus in unit tests | `docs/requirements/sw_can_bus.sdoc`, [design](design/communication.md) |
 | I/O threads and queues | Read frames from the bus and hand them to the logic thread without blocking it | `docs/requirements/sw_can_rx.sdoc`, [design](design/communication.md) |
 | Message codec and E2E | Encodes and decodes messages as defined in the DBC file; adds and checks E2E protection | `docs/requirements/sw_codec.sdoc`, `docs/requirements/sw_e2e.sdoc`, [design](design/communication.md) |
-| Shared buffer | Holds the latest status of every unit, and the events and commands between managers | `docs/requirements/sw_shared_buffer.sdoc` (status entries; event entries planned) |
+| Shared buffer | Holds the latest status of every unit, and the events and commands between managers | `docs/requirements/sw_shared_buffer.sdoc` |
 | Manager base | Common logic every manager runs each cycle: read messages, liveness, E2E, change detection, fault handling, write status | `docs/requirements/sw_manager_base.sdoc`, [design](design/manager_base.md) |
 | Unit managers | One per vehicle unit; implement only what is unique to that unit | `docs/requirements/sw_engine_manager.sdoc`, `sw_brakes_manager.sdoc`, `sw_battery_manager.sdoc`, `sw_doors_manager.sdoc`, `sw_lighting_manager.sdoc`, `sw_air_conditioning_manager.sdoc`; [design](design/body_units.md) for battery, doors and A/C |
 | Vehicle manager | Reads all unit faults and decides the vehicle state | `docs/requirements/sw_vehicle_state_manager.sdoc`, [design](design/vehicle_state_manager.md) |

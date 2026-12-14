@@ -15,10 +15,10 @@ CAirConditioningManager::CAirConditioningManager(
     shared_buffer::CStatusReader<EVehicleState> vehicleStateReader,
     shared_buffer::CStatusReader<shared_buffer::SEngineUnitStatus> engineUnitReader,
     shared_buffer::CStatusReader<shared_buffer::SBatteryUnitStatus> batteryUnitReader, comm::ICanBus& bus,
-    comm::CInterfaceStatus& interfaceStatus,
-    shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
-    : CManagerBase(clock, dispatcher, comm::SAcStatus::kId, std::move(faultsWriter), kSilenceSeverity,
-                   kFaultSeverities),
+    comm::CInterfaceStatus& interfaceStatus, shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+    shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept
+    : CManagerBase(clock, dispatcher, comm::SAcStatus::kId, std::move(faultsWriter), std::move(clearRequestsReader),
+                   kSilenceSeverity, kFaultSeverities),
       vehicleStateReader_(vehicleStateReader),
       engineUnitReader_(engineUnitReader),
       batteryUnitReader_(batteryUnitReader),

@@ -21,6 +21,4 @@ public:
     virtual void sleepUntil(TTimePoint deadline) = 0;
 };
 
-// Production clock backed by std::chrono::steady_clock.
-
 }  // namespace cvc::core

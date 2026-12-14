@@ -14,7 +14,9 @@
 #include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/battery_unit_status.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/engine_unit_status.hpp"
+#include "shared_buffer/event_reader.hpp"
 #include "shared_buffer/status_reader.hpp"
 #include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
@@ -33,12 +35,13 @@ public:
     static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kWarning;  // [SW_AC_003]
     static constexpr float kMinBatteryVoltageV = 12.0F;                                           // [SW_AC_001]
 
-    CAirConditioningManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                            shared_buffer::CStatusReader<shared_buffer::EVehicleState> vehicleStateReader,
-                            shared_buffer::CStatusReader<shared_buffer::SEngineUnitStatus> engineUnitReader,
-                            shared_buffer::CStatusReader<shared_buffer::SBatteryUnitStatus> batteryUnitReader,
-                            comm::ICanBus& bus, comm::CInterfaceStatus& interfaceStatus,
-                            shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept;
+    CAirConditioningManager(
+        core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
+        shared_buffer::CStatusReader<shared_buffer::EVehicleState> vehicleStateReader,
+        shared_buffer::CStatusReader<shared_buffer::SEngineUnitStatus> engineUnitReader,
+        shared_buffer::CStatusReader<shared_buffer::SBatteryUnitStatus> batteryUnitReader, comm::ICanBus& bus,
+        comm::CInterfaceStatus& interfaceStatus, shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+        shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept;
 
     CAirConditioningManager(const CAirConditioningManager&) = delete;
     CAirConditioningManager& operator=(const CAirConditioningManager&) = delete;

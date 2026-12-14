@@ -61,7 +61,7 @@ Each cycle, after `onCycle()`, the base (`SW_MGR_009`, `SW_MGR_010`):
 3. Updates the self-test fault (`SW_MGR_011`), for the power-on or an initiated self-test: the unit is not silent and its last result is Failed, or it has not reported Passed and 1 s has passed since `init()`. The derived manager passes the result from each accepted message with `reportPowerOnBit()`. Same severity as the silence fault.
 4. Publishes `SUnitFaults`: `powerOnBitPassed`, `selfTestFaultActive`, `bitStatus` (the status in the last accepted message, `SW_MGR_013`), `silenceFaultActive`, `activeFaults` (bit i for fault i), `highestSeverity`, empty when no fault is active, and `activeSeverities` (bit s when a fault of severity s is active, for the dashboard lamps). Both severities are set with `addActiveSeverity()`, which the health monitor uses too.
 
-`init()` resets every fault, and so does `clearFaults()`, called when a diagnostic tool clears the DTCs; a latched Critical fault clears only then (`SW_MGR_007`, `SW_MGR_012`, `SW_FLT_004`).
+`init()` resets every fault, and so does a clear request taken at the start of `step()`, published when a diagnostic tool clears the DTCs (ADR 0022); a latched Critical fault clears only then (`SW_MGR_007`, `SW_MGR_012`, `SW_FLT_004`).
 
 A condition that depends on a message is checked only while the unit is reporting: while it is silent, the silence fault stands for every fault of the unit, and a value from its last message is not used.
 

@@ -74,32 +74,34 @@ CCentralVehicleComputer::CCentralVehicleComputer(core::IClock& clock, comm::ICan
       dtcFilePath_(dtcFilePath),
       rxThread_(bus_, rxQueue_, interfaceStatus_),
       dispatcher_(rxQueue_),
-      engine_(clock_, dispatcher_, engineUnit_.writer(), engineFaults_.writer()),
-      brakes_(clock_, dispatcher_, brakeUnit_.writer(), brakeFaults_.writer()),
-      battery_(clock_, dispatcher_, batteryUnit_.writer(), batteryFaults_.writer()),
-      doors_(clock_, dispatcher_, brakeUnit_.reader(), doorUnit_.writer(), doorFaults_.writer()),
-      lighting_(clock_, dispatcher_, brakeUnit_.reader(), bus_, interfaceStatus_, lightingFaults_.writer()),
+      engine_(clock_, dispatcher_, engineUnit_.writer(), engineFaults_.writer(), clearFaultsRequests_.reader()),
+      brakes_(clock_, dispatcher_, brakeUnit_.writer(), brakeFaults_.writer(), clearFaultsRequests_.reader()),
+      battery_(clock_, dispatcher_, batteryUnit_.writer(), batteryFaults_.writer(), clearFaultsRequests_.reader()),
+      doors_(clock_, dispatcher_, brakeUnit_.reader(), doorUnit_.writer(), doorFaults_.writer(),
+             clearFaultsRequests_.reader()),
+      lighting_(clock_, dispatcher_, brakeUnit_.reader(), bus_, interfaceStatus_, lightingFaults_.writer(),
+                clearFaultsRequests_.reader()),
       vehicle_(clock_, vehicleState_.writer(), bus_, interfaceStatus_),
       airConditioning_(clock_, dispatcher_, vehicleState_.reader(), engineUnit_.reader(), batteryUnit_.reader(), bus_,
-                       interfaceStatus_, airConditioningFaults_.writer()),
+                       interfaceStatus_, airConditioningFaults_.writer(), clearFaultsRequests_.reader()),
       dashboard_(bus_, interfaceStatus_),
       initiatedBit_(clock_, bus_, interfaceStatus_),
       scheduler_(clock_, kCyclePeriod, liveness),
       healthCounters_(scheduler_, bus_, rxThread_, interfaceStatus_),
-      health_(clock_, healthCounters_, healthFaults_.writer()),
+      health_(clock_, healthCounters_, healthFaults_.writer(), clearFaultsRequests_.reader()),
       dtcFile_(dtcFilePath_),
       dtcWriter_(dtcFile_),
       dtcRecorder_(wallClock_, dtcStore_, dtcWriter_),
-      diagnostics_(clock_, dispatcher_, bus_, interfaceStatus_, dtcStore_),
+      diagnostics_(clock_, dispatcher_, bus_, interfaceStatus_, dtcStore_, clearFaultsRequests_.writer()),
       faultSources_{{
-          {"Central computer", &healthFaults_, detail::healthDtcs(), &health_, nullptr, comm::EBitTarget::kNone},
-          {"Engine", &engineFaults_, detail::engineDtcs(), &engine_, &engine_, comm::EBitTarget::kEngine},
-          {"Brakes", &brakeFaults_, detail::brakesDtcs(), &brakes_, &brakes_, comm::EBitTarget::kBrakes},
-          {"Battery", &batteryFaults_, detail::batteryDtcs(), &battery_, &battery_, comm::EBitTarget::kBattery},
-          {"Doors", &doorFaults_, detail::doorsDtcs(), &doors_, &doors_, comm::EBitTarget::kDoors},
-          {"Lighting", &lightingFaults_, detail::lightingDtcs(), &lighting_, &lighting_, comm::EBitTarget::kLighting},
+          {"Central computer", &healthFaults_, detail::healthDtcs(), nullptr, comm::EBitTarget::kNone},
+          {"Engine", &engineFaults_, detail::engineDtcs(), &engine_, comm::EBitTarget::kEngine},
+          {"Brakes", &brakeFaults_, detail::brakesDtcs(), &brakes_, comm::EBitTarget::kBrakes},
+          {"Battery", &batteryFaults_, detail::batteryDtcs(), &battery_, comm::EBitTarget::kBattery},
+          {"Doors", &doorFaults_, detail::doorsDtcs(), &doors_, comm::EBitTarget::kDoors},
+          {"Lighting", &lightingFaults_, detail::lightingDtcs(), &lighting_, comm::EBitTarget::kLighting},
           {"Air conditioning", &airConditioningFaults_, detail::airConditioningDtcs(), &airConditioning_,
-           &airConditioning_, comm::EBitTarget::kAirConditioning},
+           comm::EBitTarget::kAirConditioning},
       }},
       // Execution order. The dispatcher runs first in every cycle (SW_CANRX_014), then the diagnostic server,
       // so a clear takes effect in the same cycle; then the health monitor and the reporting managers (the
@@ -177,8 +179,8 @@ bool CCentralVehicleComputer::addFaultSources() {
 
 bool CCentralVehicleComputer::addFaultSource(const SFaultSource& source) {
     const auto faultsReader = source.faults->reader();
-    return diagnostics_.addClearable(*source.clearable) && vehicle_.addUnit(faultsReader) &&
-           dashboard_.addUnit(faultsReader, source.dtcs) && dtcRecorder_.addUnit(faultsReader, source.dtcs) &&
+    return vehicle_.addUnit(faultsReader) && dashboard_.addUnit(faultsReader, source.dtcs) &&
+           dtcRecorder_.addUnit(faultsReader, source.dtcs) &&
            (source.bitTarget == comm::EBitTarget::kNone || initiatedBit_.addUnit(source.bitTarget, faultsReader));
 }
 

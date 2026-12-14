@@ -8,12 +8,25 @@ namespace cvc::managers {
 
 using faults::EFaultSeverity;
 
-CHealthMonitor::CHealthMonitor(core::IClock& clock, const IHealthCounters& counters,
-                               shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
-    : clock_(clock), counters_(counters), faultsWriter_(std::move(faultsWriter)) {}
+CHealthMonitor::CHealthMonitor(
+    core::IClock& clock, const IHealthCounters& counters,
+    shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+    shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept
+    : clock_(clock),
+      counters_(counters),
+      faultsWriter_(std::move(faultsWriter)),
+      clearRequestsReader_(std::move(clearRequestsReader)) {}
 
 bool CHealthMonitor::init() noexcept {
-    clearFaults();
+    initialized_ = false;
+    if (!clearRequestsReader_.isConnected()) {
+        return false;
+    }
+    shared_buffer::SClearFaultsRequest request{};
+    while (clearRequestsReader_.tryTake(request)) {
+        // Requests from before this init(): every fault becomes inactive anyway.
+    }
+    resetFaults();
     windowStart_ = clock_.now();
     overrunsAtWindowStart_ = counters_.overruns();
     lossesAtWindowStart_ = counters_.receiveLosses();
@@ -23,7 +36,7 @@ bool CHealthMonitor::init() noexcept {
     return true;
 }
 
-void CHealthMonitor::clearFaults() noexcept {
+void CHealthMonitor::resetFaults() noexcept {
     for (std::size_t i = 0U; i < debouncers_.size(); ++i) {
         debouncers_[i].reset(kFaultSeverities[i] == EFaultSeverity::kCritical);
     }
@@ -31,6 +44,13 @@ void CHealthMonitor::clearFaults() noexcept {
 
 void CHealthMonitor::step() noexcept {
     assert(initialized_ && "step() called before init() (ADR 0020)");
+
+    // A clear requested by a diagnostic tool takes effect before this cycle's faults are updated (SW_HLT_006).
+    shared_buffer::SClearFaultsRequest request{};
+    while (clearRequestsReader_.tryTake(request)) {
+        resetFaults();
+    }
+
     const core::TTimePoint now = clock_.now();
     updateWindow(now);
 

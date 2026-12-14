@@ -13,6 +13,7 @@
 #include "faults/fault_severity.hpp"
 #include "managers/brakes_manager.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
@@ -68,7 +69,8 @@ protected:
     CCanRxDispatcher dispatcher_{rxQueue_};
     CStatusEntry<SBrakeUnitStatus> status_;
     CStatusEntry<SUnitFaults> faults_;
-    CBrakesManager manager_{clock_, dispatcher_, status_.writer(), faults_.writer()};
+    cvc::shared_buffer::TClearFaultsRequests clearRequests_;
+    CBrakesManager manager_{clock_, dispatcher_, status_.writer(), faults_.writer(), clearRequests_.reader()};
     CE2eSender sender_{SBrakeStatus::kId};
     float vehicleSpeedKmh_ = 0.0F;  // Sent in every BRAKE_STATUS.
 };

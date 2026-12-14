@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <utility>
 
 namespace cvc::diagnostics {
 
@@ -25,18 +26,16 @@ core::TDuration separationTime(std::uint8_t value) noexcept {
 
 }  // namespace
 
-CDiagnosticServer::CDiagnosticServer(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::ICanBus& bus,
-                                     comm::CInterfaceStatus& interfaceStatus, CDtcStore& store) noexcept
-    : clock_(clock), dispatcher_(dispatcher), bus_(bus), interfaceStatus_(interfaceStatus), store_(store) {}
-
-bool CDiagnosticServer::addClearable(faults::IFaultClearable& clearable) noexcept {
-    if (started_ || clearableCount_ == kMaxClearables) {
-        return false;
-    }
-    clearables_[clearableCount_] = &clearable;
-    ++clearableCount_;
-    return true;
-}
+CDiagnosticServer::CDiagnosticServer(
+    core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::ICanBus& bus,
+    comm::CInterfaceStatus& interfaceStatus, CDtcStore& store,
+    shared_buffer::CEventWriter<shared_buffer::SClearFaultsRequest> clearRequestsWriter) noexcept
+    : clock_(clock),
+      dispatcher_(dispatcher),
+      bus_(bus),
+      interfaceStatus_(interfaceStatus),
+      store_(store),
+      clearRequestsWriter_(std::move(clearRequestsWriter)) {}
 
 bool CDiagnosticServer::setInitiatedBit(IInitiatedBit& initiatedBit) noexcept {
     if (started_) {
@@ -121,10 +120,9 @@ void CDiagnosticServer::handleRequest(const comm::SCanFrame& frame, core::TTimeP
         return;
     }
     if (service == kServiceClearDtcs) {
+        // The server runs before every component that owns faults, so they clear them in this cycle.
         store_.clear();
-        for (std::size_t i = 0U; i < clearableCount_; ++i) {
-            clearables_[i]->clearFaults();
-        }
+        clearRequestsWriter_.publish(shared_buffer::SClearFaultsRequest{});
         response_[0] = static_cast<std::uint8_t>(kServiceClearDtcs + kPositiveResponseOffset);
         startResponse(1U, now);
         return;

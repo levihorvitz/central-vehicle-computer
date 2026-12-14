@@ -14,6 +14,7 @@
 #include "faults/fault_severity.hpp"
 #include "managers/doors_manager.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/door_unit_status.hpp"
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
@@ -86,7 +87,9 @@ protected:
     CStatusWriter<SBrakeUnitStatus> brakeUnitWriter_ = brakeUnit_.writer();
     CStatusEntry<SDoorUnitStatus> status_;
     CStatusEntry<SUnitFaults> faults_;
-    CDoorsManager manager_{clock_, dispatcher_, brakeUnit_.reader(), status_.writer(), faults_.writer()};
+    cvc::shared_buffer::TClearFaultsRequests clearRequests_;
+    CDoorsManager manager_{clock_,           dispatcher_,      brakeUnit_.reader(),
+                           status_.writer(), faults_.writer(), clearRequests_.reader()};
     CE2eSender sender_{SDoorStatus::kId};
 };
 

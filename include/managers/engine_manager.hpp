@@ -8,7 +8,9 @@
 #include "core/clock.hpp"
 #include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/engine_unit_status.hpp"
+#include "shared_buffer/event_reader.hpp"
 #include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
 
@@ -29,7 +31,8 @@ public:
 
     CEngineManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
                    shared_buffer::CStatusWriter<shared_buffer::SEngineUnitStatus> statusWriter,
-                   shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept;
+                   shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+                   shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept;
 
     CEngineManager(const CEngineManager&) = delete;
     CEngineManager& operator=(const CEngineManager&) = delete;

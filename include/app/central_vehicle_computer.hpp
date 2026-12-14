@@ -22,7 +22,6 @@
 #include "diagnostics/initiated_bit_runner.hpp"
 #include "diagnostics/system_wall_clock.hpp"
 #include "diagnostics/unit_dtcs.hpp"
-#include "faults/fault_clearable.hpp"
 #include "managers/air_conditioning_manager.hpp"
 #include "managers/battery_manager.hpp"
 #include "managers/brakes_manager.hpp"
@@ -36,6 +35,7 @@
 #include "managers/vehicle_state_manager.hpp"
 #include "shared_buffer/battery_unit_status.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/door_unit_status.hpp"
 #include "shared_buffer/engine_unit_status.hpp"
 #include "shared_buffer/status_entry.hpp"
@@ -75,7 +75,6 @@ private:
         const char* name = "";
         shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>* faults = nullptr;
         diagnostics::SUnitDtcs dtcs{};
-        faults::IFaultClearable* clearable = nullptr;
         const managers::CManagerBase* manager = nullptr;       // nullptr: not a vehicle unit (the health monitor).
         comm::EBitTarget bitTarget = comm::EBitTarget::kNone;  // kNone: no initiated self-test.
     };
@@ -118,6 +117,7 @@ private:
     comm::CInterfaceStatus interfaceStatus_{};
     comm::CCanRxThread rxThread_;
     comm::CCanRxDispatcher dispatcher_;
+    shared_buffer::TClearFaultsRequests clearFaultsRequests_{};
 
     shared_buffer::CStatusEntry<shared_buffer::SEngineUnitStatus> engineUnit_{};
     shared_buffer::CStatusEntry<shared_buffer::SUnitFaults> engineFaults_{};

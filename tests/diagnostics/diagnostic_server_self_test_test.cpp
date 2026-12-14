@@ -19,6 +19,7 @@
 #include "diagnostics/initiated_bit.hpp"
 #include "fakes/fake_can_bus.hpp"
 #include "fakes/fake_clock.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 
 using cvc::comm::CCanRxDispatcher;
 using cvc::comm::CInterfaceStatus;
@@ -107,7 +108,8 @@ protected:
     CCanRxDispatcher dispatcher_{rxQueue_};
     CDtcStore store_;
     CFakeInitiatedBit initiatedBit_;
-    CDiagnosticServer server_{clock_, dispatcher_, bus_, interfaceStatus_, store_};
+    cvc::shared_buffer::TClearFaultsRequests clearRequests_;
+    CDiagnosticServer server_{clock_, dispatcher_, bus_, interfaceStatus_, store_, clearRequests_.writer()};
 };
 
 }  // namespace
@@ -211,7 +213,8 @@ TEST(CDiagnosticServerWithoutSelfTestTest, DoesNotSupportService31) {
     TCanRxQueue rxQueue;
     CCanRxDispatcher dispatcher{rxQueue};
     CDtcStore store;
-    CDiagnosticServer server{clock, dispatcher, bus, interfaceStatus, store};
+    cvc::shared_buffer::TClearFaultsRequests clearRequests;
+    CDiagnosticServer server{clock, dispatcher, bus, interfaceStatus, store, clearRequests.writer()};
     ASSERT_TRUE(server.init());
     SReceivedFrame received;
     received.frame.id = CDiagnosticServer::kRequestId;

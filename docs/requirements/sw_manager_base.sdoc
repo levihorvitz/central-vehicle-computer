@@ -201,7 +201,7 @@ UID: SW_MGR_012
 STATUS: Approved
 TAGS: manager_base
 TITLE: Clearing faults
-STATEMENT: When asked to clear its faults, the manager base shall make every fault of its manager inactive, latched Critical faults included, and keep the power-on BIT result.
+STATEMENT: For every clear request it takes, at the start of its cycle, the manager base shall make every fault of its manager inactive, latched Critical faults included, and keep the power-on BIT result.
 RATIONALE: A diagnostic tool clears faults after a repair (SYS_DIAG_002, SYS_FAULT_005, SW_DIAG_007). The power-on self-test is not repeated, so its result stays. A condition still present confirms its fault again.
 VERIFICATION: Test
 RELATIONS:

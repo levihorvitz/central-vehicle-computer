@@ -10,7 +10,9 @@
 #include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/door_unit_status.hpp"
+#include "shared_buffer/event_reader.hpp"
 #include "shared_buffer/status_reader.hpp"
 #include "shared_buffer/status_writer.hpp"
 #include "shared_buffer/unit_faults.hpp"
@@ -30,7 +32,8 @@ public:
     CDoorsManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
                   shared_buffer::CStatusReader<shared_buffer::SBrakeUnitStatus> brakeUnitReader,
                   shared_buffer::CStatusWriter<shared_buffer::SDoorUnitStatus> statusWriter,
-                  shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept;
+                  shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+                  shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept;
 
     CDoorsManager(const CDoorsManager&) = delete;
     CDoorsManager& operator=(const CDoorsManager&) = delete;

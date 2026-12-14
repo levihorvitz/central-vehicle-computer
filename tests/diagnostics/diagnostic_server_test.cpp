@@ -16,7 +16,8 @@
 #include "diagnostics/dtc_store.hpp"
 #include "fakes/fake_can_bus.hpp"
 #include "fakes/fake_clock.hpp"
-#include "faults/fault_clearable.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
+#include "shared_buffer/event_reader.hpp"
 #include "support/allocation_counter.hpp"
 
 using namespace std::chrono_literals;
@@ -30,24 +31,19 @@ using cvc::comm::TCanRxQueue;
 using cvc::diagnostics::CDiagnosticServer;
 using cvc::diagnostics::CDtcStore;
 using cvc::diagnostics::makeDtc;
-using cvc::faults::IFaultClearable;
+using cvc::shared_buffer::CEventReader;
+using cvc::shared_buffer::SClearFaultsRequest;
+using cvc::shared_buffer::TClearFaultsRequests;
 using cvc::test::allocationCount;
 using cvc::test::CFakeCanBus;
 using cvc::test::CFakeClock;
 
 namespace {
 
-class CFakeClearable final : public IFaultClearable {
-public:
-    int clears = 0;
-    void clearFaults() noexcept override { ++clears; }
-};
-
 class CDiagnosticServerTest : public ::testing::Test {
 protected:
     void SetUp() override {
         ASSERT_EQ(bus_.open(CFakeCanBus::kInterfaceName, EBusMode::kSimulation), EOpenResult::kOpened);
-        ASSERT_TRUE(server_.addClearable(clearable_));
         ASSERT_TRUE(server_.init());
     }
 
@@ -92,8 +88,9 @@ protected:
     TCanRxQueue rxQueue_;
     CCanRxDispatcher dispatcher_{rxQueue_};
     CDtcStore store_;
-    CFakeClearable clearable_;
-    CDiagnosticServer server_{clock_, dispatcher_, bus_, interfaceStatus_, store_};
+    TClearFaultsRequests clearRequests_;
+    CEventReader<SClearFaultsRequest> clearRequestsReader_ = clearRequests_.reader();
+    CDiagnosticServer server_{clock_, dispatcher_, bus_, interfaceStatus_, store_, clearRequests_.writer()};
 };
 
 }  // namespace
@@ -237,7 +234,9 @@ TEST_F(CDiagnosticServerTest, ClearRemovesTheDtcsAndClearsEveryFault) {
     runCycle();
 
     EXPECT_EQ(store_.snapshot().count, 0U);
-    EXPECT_EQ(clearable_.clears, 1);
+    SClearFaultsRequest request;
+    EXPECT_TRUE(clearRequestsReader_.tryTake(request));  // One clear request, published for every fault owner.
+    EXPECT_FALSE(clearRequestsReader_.tryTake(request));
     const std::vector<SCanFrame> frames = sentFrames();
     ASSERT_EQ(frames.size(), 1U);
     EXPECT_EQ(frames[0].data[0], 0x01);

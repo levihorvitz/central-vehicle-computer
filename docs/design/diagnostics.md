@@ -18,7 +18,7 @@ Requirements: `docs/requirements/sw_diagnostics.sdoc`, `SW_MGR_012`, `SW_HLT_006
 | `include/diagnostics/diagnostic_server.hpp` | `CDiagnosticServer`: services 03, 04 and 31 on `0x7E5`/`0x7ED` |
 | `include/diagnostics/initiated_bit.hpp`, `initiated_bit_runner.hpp` | `IInitiatedBit`; `CInitiatedBitRunner`, which runs a unit's self-test through BIT_REQUEST (ADR 0016) |
 | `include/diagnostics/diagnostic_client.hpp` | `CDiagnosticClient`, the tester side, for `diagnostic_tool` |
-| `include/faults/fault_clearable.hpp` | `IFaultClearable`, implemented by `CManagerBase` and `CHealthMonitor` |
+| `include/shared_buffer/clear_faults_request.hpp` | `SClearFaultsRequest`, `TClearFaultsRequests`: the event entry of clear requests (ADR 0022) |
 | `apps/diagnostic_tool/main.cpp` | `diagnostic_tool read|clear [interface]`, `diagnostic_tool selftest <unit> [interface]` |
 
 Sources in `src/diagnostics/`, library `cvc_diagnostics`, namespace `cvc::diagnostics`.
@@ -34,7 +34,8 @@ flowchart LR
     TOOL["diagnostic_tool"] -- "0x7E5: 03 / 04" --> SRV[CDiagnosticServer]
     SRV -- "0x7ED: 43 ... / 44" --> TOOL
     SRV -- "read, clear()" --> STORE
-    SRV -- "clearFaults()" --> MGR
+    SRV -- "publish(SClearFaultsRequest)" --> CLR[("TClearFaultsRequests<br/>event entry")]
+    CLR -- "tryTake(), in each step()" --> MGR
 ```
 
 ## Cycle order
@@ -65,7 +66,7 @@ The server is an ISO-TP state machine with three states: idle, waiting for flow 
 | Request (single frame on `0x7E5`) | Response on `0x7ED` |
 | --- | --- |
 | `01 03` | `43 <n> <DTC 1 high> <DTC 1 low> ...`; single frame up to 2 DTCs, else first frame + consecutive frames (`SW_DIAG_006`, `SW_DIAG_008`) |
-| `01 04` | clears the store, calls `clearFaults()` on every component added with `addClearable()`, answers `44` (`SW_DIAG_007`) |
+| `01 04` | clears the store, publishes one `SClearFaultsRequest`, answers `44` (`SW_DIAG_007`) |
 | `04 31 01 02 0n` | starts the self-test of unit n of BitTarget (1 engine to 6 air conditioning), answers `7F 31 78` at once, then `71 01 02 0n <status>` when it ends: `00` passed, `01` failed, `02` no response (`SW_DIAG_011`) |
 | `31` refused | `7F 31 13` wrong length, `7F 31 12` sub-function not `01`, `7F 31 31` no such unit, `7F 31 21` a self-test is running (`SW_DIAG_012`) |
 | other service | `7F <service> 11` (`SW_DIAG_009`) |
@@ -104,7 +105,9 @@ sequenceDiagram
 
 ## Clearing faults
 
-`clearFaults()` resets every `CFaultDebouncer` of the component, latched Critical faults included (`SW_MGR_012`, `SW_HLT_006`); the self-test status is kept. A condition still present confirms its fault again after 60 ms, and its DTC is stored again.
+The server publishes a clear request to an event entry (ADR 0022) and knows nothing of the components that own faults. Each of them, the six unit managers and the health monitor, holds a reader of the entry and takes the requests at the start of its `step()`. The server runs right after the dispatcher, before all of them, so they clear in the same cycle as the request.
+
+For each request taken, the component resets every `CFaultDebouncer` of its own, latched Critical faults included (`SW_MGR_012`, `SW_HLT_006`); the self-test status is kept. A condition still present confirms its fault again after 60 ms, and its DTC is stored again. Two requests before one cycle clear once; neither is kept for a later cycle.
 
 ## Requirement coverage
 
@@ -116,7 +119,7 @@ sequenceDiagram
 | `SW_DIAG_004` Persistence | `CDtcFile::save()`, `load()`, `CDtcWriter`, `CDtcRecorder::step()` |
 | `SW_DIAG_005` Damaged storage | `CDtcFile::parse()`, `ELoadResult::kCorrupted`, `app::CCentralVehicleComputer` |
 | `SW_DIAG_006` Reading DTCs | `CDiagnosticServer::handleRequest()` |
-| `SW_DIAG_007` Clearing DTCs | `CDiagnosticServer::handleRequest()`, `IFaultClearable` |
+| `SW_DIAG_007` Clearing DTCs | `CDiagnosticServer::handleRequest()`, `TClearFaultsRequests` |
 | `SW_DIAG_008` Long responses | `CDiagnosticServer::startResponse()`, `handleFlowControl()`, `sendConsecutiveFrames()` |
 | `SW_DIAG_009` Unsupported request | `CDiagnosticServer::handleRequest()` |
 | `SW_DIAG_010` No waiting in the cycle | `CDtcWriter::offer()`, `CDiagnosticServer::sendConsecutiveFrames()` |
@@ -129,5 +132,5 @@ sequenceDiagram
 | `SW_IBIT_004` Sending without allocation | `comm::CMessageSender`, `failedSends()` |
 | `SW_IBIT_005` Units | `CInitiatedBitRunner::addUnit()` |
 | `SW_MGR_013` Self-test status published | `CManagerBase::step()` |
-| `SW_MGR_012` Clearing faults | `CManagerBase::clearFaults()` |
-| `SW_HLT_006` Clearing faults | `CHealthMonitor::clearFaults()` |
+| `SW_MGR_012` Clearing faults | `CManagerBase::step()`, `resetFaults()` |
+| `SW_HLT_006` Clearing faults | `CHealthMonitor::step()`, `resetFaults()` |

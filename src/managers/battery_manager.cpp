@@ -8,11 +8,13 @@ namespace cvc::managers {
 
 using shared_buffer::SBatteryUnitStatus;
 
-CBatteryManager::CBatteryManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                                 shared_buffer::CStatusWriter<SBatteryUnitStatus> statusWriter,
-                                 shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
-    : CManagerBase(clock, dispatcher, comm::SBatteryStatus::kId, std::move(faultsWriter), kSilenceSeverity,
-                   kFaultSeverities),
+CBatteryManager::CBatteryManager(
+    core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
+    shared_buffer::CStatusWriter<SBatteryUnitStatus> statusWriter,
+    shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+    shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept
+    : CManagerBase(clock, dispatcher, comm::SBatteryStatus::kId, std::move(faultsWriter),
+                   std::move(clearRequestsReader), kSilenceSeverity, kFaultSeverities),
       statusWriter_(std::move(statusWriter)) {}
 
 bool CBatteryManager::onInit() noexcept {

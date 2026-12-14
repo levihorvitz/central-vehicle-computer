@@ -18,12 +18,14 @@ std::uint8_t openDoors(const comm::SDoorStatus& message) noexcept {
 
 }  // namespace
 
-CDoorsManager::CDoorsManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
-                             shared_buffer::CStatusReader<shared_buffer::SBrakeUnitStatus> brakeUnitReader,
-                             shared_buffer::CStatusWriter<SDoorUnitStatus> statusWriter,
-                             shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter) noexcept
-    : CManagerBase(clock, dispatcher, comm::SDoorStatus::kId, std::move(faultsWriter), kSilenceSeverity,
-                   kFaultSeverities),
+CDoorsManager::CDoorsManager(
+    core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
+    shared_buffer::CStatusReader<shared_buffer::SBrakeUnitStatus> brakeUnitReader,
+    shared_buffer::CStatusWriter<SDoorUnitStatus> statusWriter,
+    shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
+    shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader) noexcept
+    : CManagerBase(clock, dispatcher, comm::SDoorStatus::kId, std::move(faultsWriter), std::move(clearRequestsReader),
+                   kSilenceSeverity, kFaultSeverities),
       brakeUnitReader_(brakeUnitReader),
       statusWriter_(std::move(statusWriter)) {}
 

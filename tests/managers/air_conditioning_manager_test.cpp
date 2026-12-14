@@ -16,6 +16,7 @@
 #include "faults/fault_severity.hpp"
 #include "managers/air_conditioning_manager.hpp"
 #include "shared_buffer/battery_unit_status.hpp"
+#include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/engine_unit_status.hpp"
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
@@ -117,9 +118,10 @@ protected:
     CStatusEntry<SBatteryUnitStatus> batteryUnit_;
     CStatusWriter<SBatteryUnitStatus> batteryUnitWriter_ = batteryUnit_.writer();
     CStatusEntry<SUnitFaults> faults_;
+    cvc::shared_buffer::TClearFaultsRequests clearRequests_;
     CAirConditioningManager manager_{
-        clock_, dispatcher_,      vehicleState_.reader(), engineUnit_.reader(), batteryUnit_.reader(),
-        bus_,   interfaceStatus_, faults_.writer()};
+        clock_, dispatcher_,      vehicleState_.reader(), engineUnit_.reader(),   batteryUnit_.reader(),
+        bus_,   interfaceStatus_, faults_.writer(),       clearRequests_.reader()};
     CE2eSender unit_{SAcStatus::kId};
     CE2eReceiver commandReceiver_{SAcCommand::kId};
 };
