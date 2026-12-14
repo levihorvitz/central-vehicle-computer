@@ -1,6 +1,6 @@
 # 0023. Fault severities come from a configuration file loaded at start-up
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 
 ## Context
