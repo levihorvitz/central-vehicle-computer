@@ -17,9 +17,22 @@ CHealthMonitor::CHealthMonitor(
       faultsWriter_(std::move(faultsWriter)),
       clearRequestsReader_(std::move(clearRequestsReader)) {}
 
+bool CHealthMonitor::setFaultSeverities(const faults::SUnitFaultSeverities& severities) noexcept {
+    if (initialized_) {
+        return false;
+    }
+    severities_ = severities;
+    severitiesSet_ = true;
+    return true;
+}
+
+void CHealthMonitor::reportInvalidConfiguration() noexcept {
+    invalidConfiguration_ = true;
+}
+
 bool CHealthMonitor::init() noexcept {
     initialized_ = false;
-    if (!clearRequestsReader_.isConnected()) {
+    if (!severitiesSet_ || !clearRequestsReader_.isConnected()) {
         return false;
     }
     shared_buffer::SClearFaultsRequest request{};
@@ -38,7 +51,7 @@ bool CHealthMonitor::init() noexcept {
 
 void CHealthMonitor::resetFaults() noexcept {
     for (std::size_t i = 0U; i < debouncers_.size(); ++i) {
-        debouncers_[i].reset(kFaultSeverities[i] == EFaultSeverity::kCritical);
+        debouncers_[i].reset(severities_.faults[i] == EFaultSeverity::kCritical);
     }
 }
 
@@ -54,8 +67,8 @@ void CHealthMonitor::step() noexcept {
     const core::TTimePoint now = clock_.now();
     updateWindow(now);
 
-    const std::array<bool, kFaultSeverities.size()> conditions{counters_.interfaceLost(), overrunCondition_,
-                                                               lossCondition_};
+    const std::array<bool, kFaultCount> conditions{counters_.interfaceLost(), overrunCondition_, lossCondition_,
+                                                   invalidConfiguration_};
     shared_buffer::SUnitFaults published;
     published.powerOnBitPassed = true;  // The central computer has no power-on BIT of its own yet.
     for (std::size_t i = 0U; i < debouncers_.size(); ++i) {
@@ -64,7 +77,7 @@ void CHealthMonitor::step() noexcept {
             continue;
         }
         published.activeFaults |= std::uint32_t{1U} << i;
-        shared_buffer::addActiveSeverity(published, kFaultSeverities[i]);
+        shared_buffer::addActiveSeverity(published, severities_.faults[i]);
     }
     faultsWriter_.publish(published);
 }

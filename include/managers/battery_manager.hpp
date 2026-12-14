@@ -1,13 +1,11 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 
 #include "comm/can_frame.hpp"
 #include "comm/can_rx_dispatcher.hpp"
 #include "comm/message_codec.hpp"
 #include "core/clock.hpp"
-#include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/battery_unit_status.hpp"
 #include "shared_buffer/clear_faults_request.hpp"
@@ -21,14 +19,13 @@ namespace cvc::managers {
 // faults.
 class CBatteryManager final : public CManagerBase {
 public:
-    // The fault table: fault i is bit i of SUnitFaults::activeFaults, with severity kFaultSeverities[i].
+    // The fault table: fault i is bit i of SUnitFaults::activeFaults. The severities come from the fault
+    // configuration (ADR 0023), through setFaultSeverities().
     static constexpr std::size_t kVoltageLow = 0U;   // [SW_BAT_003]
     static constexpr std::size_t kVoltageHigh = 1U;  // [SW_BAT_004]
-    static constexpr std::array<faults::EFaultSeverity, 2U> kFaultSeverities{faults::EFaultSeverity::kWarning,
-                                                                             faults::EFaultSeverity::kDegraded};
-    static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kWarning;  // [SW_BAT_002]
-    static constexpr float kVoltageLowV = 11.8F;                                                  // [SW_BAT_003]
-    static constexpr float kVoltageHighV = 15.0F;                                                 // [SW_BAT_004]
+    static constexpr std::size_t kFaultCount = 2U;
+    static constexpr float kVoltageLowV = 11.8F;   // [SW_BAT_003]
+    static constexpr float kVoltageHighV = 15.0F;  // [SW_BAT_004]
 
     CBatteryManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
                     shared_buffer::CStatusWriter<shared_buffer::SBatteryUnitStatus> statusWriter,

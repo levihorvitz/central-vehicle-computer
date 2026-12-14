@@ -1,5 +1,7 @@
 #include "diagnostics/dtc_file.hpp"
 
+#include "diagnostics/checksummed_text.hpp"
+
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -13,8 +15,6 @@ namespace cvc::diagnostics {
 namespace {
 
 constexpr const char* kHeader = "CVC-DTC 1\n";
-constexpr const char* kEndMarker = "END ";
-constexpr std::size_t kCrcHexDigits = 8U;
 
 [[nodiscard]]
 bool copyPath(const char* source, const char* suffix, std::array<char, 256>& target) noexcept {
@@ -68,17 +68,6 @@ bool expect(const char*& text, const char* end, char character) noexcept {
 
 }  // namespace
 
-std::uint32_t crc32(const char* data, std::size_t length) noexcept {
-    std::uint32_t crc = 0xFFFFFFFFU;
-    for (std::size_t i = 0U; i < length; ++i) {
-        crc ^= static_cast<std::uint8_t>(data[i]);
-        for (int bit = 0; bit < 8; ++bit) {
-            crc = (crc & 1U) != 0U ? (crc >> 1U) ^ 0xEDB88320U : crc >> 1U;
-        }
-    }
-    return crc ^ 0xFFFFFFFFU;
-}
-
 CDtcFile::CDtcFile(const char* path) noexcept {
     if (!copyPath(path, "", path_) || !copyPath(path, ".tmp", tempPath_) || !copyPath(path, "", directory_)) {
         path_[0] = '\0';
@@ -122,11 +111,7 @@ std::size_t CDtcFile::format(const SDtcSnapshot& snapshot, char* buffer, std::si
             return 0U;
         }
     }
-    const std::uint32_t crc = crc32(buffer, length);
-    if (!append(std::snprintf(buffer + length, capacity - length, "%s%08" PRIx32 "\n", kEndMarker, crc))) {
-        return 0U;
-    }
-    return length;
+    return appendEndLine(buffer, length, capacity);
 }
 
 bool CDtcFile::parse(const char* text, std::size_t length, SDtcSnapshot& snapshot) noexcept {
@@ -136,31 +121,11 @@ bool CDtcFile::parse(const char* text, std::size_t length, SDtcSnapshot& snapsho
     }
 
     // The last line is "END <crc>\n"; the CRC covers everything before it.
-    const std::size_t endLineLength = std::strlen(kEndMarker) + kCrcHexDigits + 1U;
-    if (length < headerLength + endLineLength) {
+    std::size_t contentLength = 0U;
+    if (!verifyEndLine(text, length, contentLength) || contentLength < headerLength) {
         return false;
     }
-    const std::size_t contentLength = length - endLineLength;
     const char* const endLine = text + contentLength;
-    if (std::memcmp(endLine, kEndMarker, std::strlen(kEndMarker)) != 0 || text[length - 1U] != '\n') {
-        return false;
-    }
-    std::uint32_t storedCrc = 0U;
-    for (std::size_t i = 0U; i < kCrcHexDigits; ++i) {
-        const char digit = endLine[std::strlen(kEndMarker) + i];
-        std::uint32_t value = 0U;
-        if (digit >= '0' && digit <= '9') {
-            value = static_cast<std::uint32_t>(digit - '0');
-        } else if (digit >= 'a' && digit <= 'f') {
-            value = static_cast<std::uint32_t>(digit - 'a' + 10);
-        } else {
-            return false;
-        }
-        storedCrc = (storedCrc << 4U) | value;
-    }
-    if (crc32(text, contentLength) != storedCrc) {
-        return false;
-    }
 
     SDtcSnapshot result;
     const char* cursor = text + headerLength;
@@ -224,30 +189,15 @@ ELoadResult CDtcFile::load(SDtcSnapshot& snapshot) const noexcept {
     if (!isValid()) {
         return ELoadResult::kCorrupted;
     }
-    const int fd = ::open(path_.data(), O_RDONLY | O_CLOEXEC);
-    if (fd < 0) {
-        return errno == ENOENT ? ELoadResult::kNoFile : ELoadResult::kCorrupted;
-    }
-    std::array<char, kMaxFileSize + 1U> text{};
+    std::array<char, kMaxFileSize> text{};
     std::size_t length = 0U;
-    bool readError = false;
-    while (length < text.size()) {
-        const ssize_t got = ::read(fd, text.data() + length, text.size() - length);
-        if (got < 0) {
-            if (errno == EINTR) {
-                continue;
-            }
-            readError = true;
+    switch (readSmallFile(path_.data(), text.data(), text.size(), length)) {
+        case EReadResult::kRead:
             break;
-        }
-        if (got == 0) {
-            break;
-        }
-        length += static_cast<std::size_t>(got);
-    }
-    ::close(fd);
-    if (readError || length > kMaxFileSize) {
-        return ELoadResult::kCorrupted;
+        case EReadResult::kNoFile:
+            return ELoadResult::kNoFile;
+        case EReadResult::kFailed:
+            return ELoadResult::kCorrupted;
     }
     return parse(text.data(), length, snapshot) ? ELoadResult::kLoaded : ELoadResult::kCorrupted;
 }

@@ -1,13 +1,11 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 
 #include "comm/can_frame.hpp"
 #include "comm/can_rx_dispatcher.hpp"
 #include "comm/message_codec.hpp"
 #include "core/clock.hpp"
-#include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/brake_unit_status.hpp"
 #include "shared_buffer/clear_faults_request.hpp"
@@ -23,11 +21,11 @@ namespace cvc::managers {
 // Runs after the brakes manager in the cycle, for the vehicle speed of the same cycle.
 class CDoorsManager final : public CManagerBase {
 public:
-    // The fault table: fault i is bit i of SUnitFaults::activeFaults, with severity kFaultSeverities[i].
+    // The fault table: fault i is bit i of SUnitFaults::activeFaults. The severities come from the fault
+    // configuration (ADR 0023), through setFaultSeverities().
     static constexpr std::size_t kDoorOpenWhileMoving = 0U;  // [SW_DOR_003]
-    static constexpr std::array<faults::EFaultSeverity, 1U> kFaultSeverities{faults::EFaultSeverity::kWarning};
-    static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kWarning;  // [SW_DOR_002]
-    static constexpr float kMovingSpeedKmh = 5.0F;                                                // [SW_DOR_003]
+    static constexpr std::size_t kFaultCount = 1U;
+    static constexpr float kMovingSpeedKmh = 5.0F;  // [SW_DOR_003]
 
     CDoorsManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
                   shared_buffer::CStatusReader<shared_buffer::SBrakeUnitStatus> brakeUnitReader,

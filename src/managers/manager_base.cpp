@@ -18,7 +18,6 @@ constexpr std::uint8_t kProtectedFrameDlc = static_cast<std::uint8_t>(comm::kCrc
 CManagerBase::CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatcher, comm::TMessageId statusId,
                            shared_buffer::CStatusWriter<shared_buffer::SUnitFaults> faultsWriter,
                            shared_buffer::CEventReader<shared_buffer::SClearFaultsRequest> clearRequestsReader,
-                           faults::EFaultSeverity silenceSeverity, const faults::EFaultSeverity* unitFaultSeverities,
                            std::size_t unitFaultCount) noexcept
     : clock_(clock),
       dispatcher_(dispatcher),
@@ -26,16 +25,22 @@ CManagerBase::CManagerBase(core::IClock& clock, comm::CCanRxDispatcher& dispatch
       e2e_(statusId),
       faultsWriter_(std::move(faultsWriter)),
       clearRequestsReader_(std::move(clearRequestsReader)),
-      silenceSeverity_(silenceSeverity),
       unitFaultCount_(unitFaultCount) {
-    for (std::size_t i = 0U; i < unitFaultCount; ++i) {
-        unitFaultSeverities_[i] = unitFaultSeverities[i];
+    assert(unitFaultCount <= kMaxUnitFaults && "a manager has at most kMaxUnitFaults unit-specific faults");
+}
+
+bool CManagerBase::setFaultSeverities(const faults::SUnitFaultSeverities& severities) noexcept {
+    if (initialized_) {
+        return false;
     }
+    severities_ = severities;
+    severitiesSet_ = true;
+    return true;
 }
 
 bool CManagerBase::init() noexcept {
     initialized_ = false;
-    if (!clearRequestsReader_.isConnected()) {
+    if (!severitiesSet_ || !clearRequestsReader_.isConnected()) {
         return false;
     }
     if (!registered_) {
@@ -113,10 +118,10 @@ std::uint64_t CManagerBase::lostMessages() const noexcept {
 // A Critical fault latches until the manager is initialised again or its faults are cleared
 // (SW_FLT_004, SW_MGR_007, SW_MGR_012).
 void CManagerBase::resetFaults() noexcept {
-    silenceFault_.reset(silenceSeverity_ == faults::EFaultSeverity::kCritical);
-    selfTestFault_.reset(silenceSeverity_ == faults::EFaultSeverity::kCritical);
+    silenceFault_.reset(severities_.silence == faults::EFaultSeverity::kCritical);
+    selfTestFault_.reset(severities_.selfTest == faults::EFaultSeverity::kCritical);
     for (std::size_t i = 0U; i < unitFaultCount_; ++i) {
-        unitFaults_[i].reset(unitFaultSeverities_[i] == faults::EFaultSeverity::kCritical);
+        unitFaults_[i].reset(severities_.faults[i] == faults::EFaultSeverity::kCritical);
     }
 }
 
@@ -138,7 +143,7 @@ void CManagerBase::updateFaults() noexcept {
     silenceFault_.update(unitSilent_, now);
     if (silenceFault_.isActive()) {
         published.silenceFaultActive = true;
-        addActive(silenceSeverity_);
+        addActive(severities_.silence);
     }
 
     // A reporting unit whose self-test failed, or that has not passed it by the end of the start-up time.
@@ -149,7 +154,7 @@ void CManagerBase::updateFaults() noexcept {
     selfTestFault_.update(selfTestCondition, now);
     if (selfTestFault_.isActive()) {
         published.selfTestFaultActive = true;
-        addActive(silenceSeverity_);
+        addActive(severities_.selfTest);
     }
     published.powerOnBitPassed = powerOnBitPassed_;
     if (hasAcceptedMessage_) {
@@ -159,7 +164,7 @@ void CManagerBase::updateFaults() noexcept {
         unitFaults_[i].update(isFaultConditionPresent(i), now);
         if (unitFaults_[i].isActive()) {
             published.activeFaults |= std::uint32_t{1U} << i;
-            addActive(unitFaultSeverities_[i]);
+            addActive(severities_.faults[i]);
         }
     }
     faultsWriter_.publish(published);

@@ -88,6 +88,7 @@ target_include_directories(cvc_managers PUBLIC include)
 target_link_libraries(cvc_managers PUBLIC cvc_comm cvc_core cvc_faults cvc_shared_buffer)
 
 add_library(cvc_diagnostics
+    src/diagnostics/checksummed_text.cpp
     src/diagnostics/diagnostic_client.cpp
     src/diagnostics/diagnostic_server.cpp
     src/diagnostics/dtc.cpp
@@ -96,6 +97,7 @@ add_library(cvc_diagnostics
     src/diagnostics/dtc_recorder.cpp
     src/diagnostics/dtc_store.cpp
     src/diagnostics/dtc_writer.cpp
+    src/diagnostics/fault_configuration.cpp
     src/diagnostics/system_wall_clock.cpp
 )
 target_include_directories(cvc_diagnostics PUBLIC include)
@@ -164,6 +166,7 @@ add_subdirectory(apps)
 # The release package (ADR 0019): the programs in bin/ and the README, as a .tar.gz.
 # Built by the release workflow with: cpack --config build/CPackConfig.cmake
 install(FILES README.md DESTINATION share/doc/${PROJECT_NAME})
+install(FILES config/faults.cfg DESTINATION share/${PROJECT_NAME})
 set(CPACK_GENERATOR TGZ)
 set(CPACK_PACKAGE_FILE_NAME ${PROJECT_NAME}-${PROJECT_VERSION}-linux-${CMAKE_SYSTEM_PROCESSOR})
 include(CPack)

@@ -53,8 +53,4 @@ private:
     TPath directory_{};  // The directory of path_, synced after the rename.
 };
 
-// CRC-32 (IEEE 802.3: polynomial 0x04C11DB7, reflected, initial value and final XOR 0xFFFFFFFF).
-[[nodiscard]]
-std::uint32_t crc32(const char* data, std::size_t length) noexcept;
-
 }  // namespace cvc::diagnostics

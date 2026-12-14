@@ -44,7 +44,7 @@ Only on the logic thread; no allocation in a cycle (`SW_ENG_002`). It holds refe
 | --- | --- |
 | `SW_ENG_001` Engine unit status | `CEngineManager::onCycle()`, `toEngineState()` |
 | `SW_ENG_002` No allocation | `CEngineManager` |
-| `SW_ENG_003` Silent engine unit | `kSilenceSeverity` |
+| `SW_ENG_003` Silent engine unit | `app::kFaultDefinitions` (U0100) |
 | `SW_ENG_004` Engine fault reported | `isFaultConditionPresent()`, `kEngineFaultReported` |
 | `SW_ENG_005` Coolant temperature high | `isFaultConditionPresent()`, `kCoolantTempHigh`, `kCoolantTempHighDegC` |
 | `SW_ENG_006` Engine self-test | `onMessage()`, `toBitStatus()` |

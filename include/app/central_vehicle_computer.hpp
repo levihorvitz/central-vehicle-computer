@@ -19,6 +19,7 @@
 #include "diagnostics/dtc_recorder.hpp"
 #include "diagnostics/dtc_store.hpp"
 #include "diagnostics/dtc_writer.hpp"
+#include "diagnostics/fault_configuration.hpp"
 #include "diagnostics/initiated_bit_runner.hpp"
 #include "diagnostics/system_wall_clock.hpp"
 #include "diagnostics/unit_dtcs.hpp"
@@ -49,10 +50,12 @@ namespace cvc::app {
 // chooses the clock, the bus and the arguments, and calls run().
 class CCentralVehicleComputer final {
 public:
-    // interfaceName and dtcFilePath must outlive the object (the program passes argv or constants).
-    // liveness, if given, is notified at the end of every cycle (the software-in-the-loop test uses it).
+    // interfaceName, dtcFilePath and faultConfigurationPath must outlive the object (the program passes argv or
+    // constants). liveness, if given, is notified at the end of every cycle (the software-in-the-loop test uses
+    // it).
     CCentralVehicleComputer(core::IClock& clock, comm::ICanBus& bus, std::string_view interfaceName,
-                            const char* dtcFilePath, core::ILivenessListener* liveness = nullptr) noexcept;
+                            const char* dtcFilePath, const char* faultConfigurationPath,
+                            core::ILivenessListener* liveness = nullptr) noexcept;
 
     CCentralVehicleComputer(const CCentralVehicleComputer&) = delete;
     CCentralVehicleComputer& operator=(const CCentralVehicleComputer&) = delete;
@@ -75,7 +78,7 @@ private:
         const char* name = "";
         shared_buffer::CStatusEntry<shared_buffer::SUnitFaults>* faults = nullptr;
         diagnostics::SUnitDtcs dtcs{};
-        const managers::CManagerBase* manager = nullptr;       // nullptr: not a vehicle unit (the health monitor).
+        managers::CManagerBase* manager = nullptr;             // nullptr: not a vehicle unit (the health monitor).
         comm::EBitTarget bitTarget = comm::EBitTarget::kNone;  // kNone: no initiated self-test.
     };
 
@@ -92,6 +95,9 @@ private:
     [[nodiscard]]
     bool startUp();
     void loadStoredDtcs();
+    void loadFaultConfiguration();
+    [[nodiscard]]
+    bool setFaultSeverities();
     [[nodiscard]]
     bool addFaultSources();
     [[nodiscard]]
@@ -112,6 +118,8 @@ private:
     comm::ICanBus& bus_;
     const std::string_view interfaceName_;
     const char* const dtcFilePath_;
+    const char* const faultConfigurationPath_;
+    diagnostics::CFaultConfiguration faultConfiguration_;
 
     comm::TCanRxQueue rxQueue_{};
     comm::CInterfaceStatus interfaceStatus_{};

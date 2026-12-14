@@ -14,6 +14,7 @@ using diagnostics::TDtcCode;
 inline constexpr TDtcCode kCanBusLost = makeDtc('U', 0x0001U);
 inline constexpr TDtcCode kRepeatedOverruns = makeDtc('P', 0x0606U);
 inline constexpr TDtcCode kReceivedFramesLost = makeDtc('U', 0x1001U);
+inline constexpr TDtcCode kInvalidConfiguration = makeDtc('P', 0x0602U);
 
 inline constexpr TDtcCode kEngineSilent = makeDtc('U', 0x0100U);
 inline constexpr TDtcCode kEngineFaultReported = makeDtc('P', 0x1001U);
@@ -49,10 +50,11 @@ struct SDescription {
     const char* text;
 };
 
-inline constexpr std::array<SDescription, 26> kDescriptions{{
+inline constexpr std::array<SDescription, 27> kDescriptions{{
     {kCanBusLost, "High speed CAN communication bus (interface lost)"},
     {kRepeatedOverruns, "Control module processor (repeated cycle overruns)"},
     {kReceivedFramesLost, "Received CAN frames lost"},
+    {kInvalidConfiguration, "Control module programming error (fault configuration rejected)"},
     {kEngineSilent, "Lost communication with engine control module"},
     {kEngineFaultReported, "Engine unit reports a fault"},
     {kEngineSelfTestFailed, "Engine unit self-test failed"},

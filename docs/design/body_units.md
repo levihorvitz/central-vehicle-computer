@@ -33,17 +33,17 @@ The air conditioning manager allows the compressor only in Normal, with the engi
 | Requirement | Where |
 | --- | --- |
 | `SW_BAT_001` Battery status | `CBatteryManager::onCycle()` |
-| `SW_BAT_002` Battery unit silent | `CBatteryManager::kSilenceSeverity` |
+| `SW_BAT_002` Battery unit silent | `app::kFaultDefinitions` (U1101) |
 | `SW_BAT_003` Voltage low | `CBatteryManager::isFaultConditionPresent()` |
 | `SW_BAT_004` Voltage high | `CBatteryManager::isFaultConditionPresent()` |
 | `SW_BAT_005` Self-test | `CBatteryManager::onMessage()` |
 | `SW_DOR_001` Door status | `CDoorsManager::onCycle()` |
-| `SW_DOR_002` Door unit silent | `CDoorsManager::kSilenceSeverity` |
+| `SW_DOR_002` Door unit silent | `app::kFaultDefinitions` (U1102) |
 | `SW_DOR_003` Door open while moving | `CDoorsManager::isFaultConditionPresent()` |
 | `SW_DOR_004` Self-test | `CDoorsManager::onMessage()` |
 | `SW_AC_001` Compressor allowed | `CAirConditioningManager::compressorAllowed()` |
 | `SW_AC_002` AC_COMMAND every cycle | `CAirConditioningManager::onCycle()`, `comm::CMessageSender` |
-| `SW_AC_003` A/C unit silent | `CAirConditioningManager::kSilenceSeverity` |
+| `SW_AC_003` A/C unit silent | `app::kFaultDefinitions` (U0164) |
 | `SW_AC_004` Compressor not allowed | `CAirConditioningManager::isFaultConditionPresent()` |
 | `SW_AC_005` Self-test | `CAirConditioningManager::onMessage()` |
 | `SW_BRK_007` Vehicle speed | `CBrakesManager::onCycle()` |

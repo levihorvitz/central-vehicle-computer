@@ -23,6 +23,7 @@
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "simulation/simulated_brakes_unit.hpp"
+#include "support/fault_severities.hpp"
 
 using namespace std::chrono_literals;
 using cvc::comm::CCanRxDispatcher;
@@ -115,6 +116,9 @@ protected:
     CStatusEntry<SUnitFaults> brakeFaults_;
     cvc::shared_buffer::TClearFaultsRequests clearRequests_;
     CBrakesManager brakes_{clock_, dispatcher_, brakeUnit_.writer(), brakeFaults_.writer(), clearRequests_.reader()};
+    const bool severitiesSet_ = brakes_.setFaultSeverities(
+        cvc::test::unitSeverities(cvc::faults::EFaultSeverity::kCritical, cvc::faults::EFaultSeverity::kCritical,
+                                  {cvc::faults::EFaultSeverity::kDegraded, cvc::faults::EFaultSeverity::kWarning}));
     CInitiatedBitRunner runner_{clock_, centralBus_, interfaceStatus_};
     CDtcStore store_;
     CDiagnosticServer server_{clock_, dispatcher_, centralBus_, interfaceStatus_, store_, clearRequests_.writer()};

@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <unistd.h>
 
+#include "diagnostics/checksummed_text.hpp"
 #include "diagnostics/dtc.hpp"
 #include "diagnostics/dtc_file.hpp"
 #include "diagnostics/dtc_store.hpp"

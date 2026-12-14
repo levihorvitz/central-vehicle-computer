@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -11,7 +10,6 @@
 #include "comm/message_codec.hpp"
 #include "comm/message_sender.hpp"
 #include "core/clock.hpp"
-#include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/battery_unit_status.hpp"
 #include "shared_buffer/clear_faults_request.hpp"
@@ -29,11 +27,11 @@ namespace cvc::managers {
 // manager in the cycle, for the vehicle state of the same cycle.
 class CAirConditioningManager final : public CManagerBase {
 public:
-    // The fault table: fault i is bit i of SUnitFaults::activeFaults, with severity kFaultSeverities[i].
+    // The fault table: fault i is bit i of SUnitFaults::activeFaults. The severities come from the fault
+    // configuration (ADR 0023), through setFaultSeverities().
     static constexpr std::size_t kCompressorNotAllowed = 0U;  // [SW_AC_004]
-    static constexpr std::array<faults::EFaultSeverity, 1U> kFaultSeverities{faults::EFaultSeverity::kWarning};
-    static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kWarning;  // [SW_AC_003]
-    static constexpr float kMinBatteryVoltageV = 12.0F;                                           // [SW_AC_001]
+    static constexpr std::size_t kFaultCount = 1U;
+    static constexpr float kMinBatteryVoltageV = 12.0F;  // [SW_AC_001]
 
     CAirConditioningManager(
         core::IClock& clock, comm::CCanRxDispatcher& dispatcher,

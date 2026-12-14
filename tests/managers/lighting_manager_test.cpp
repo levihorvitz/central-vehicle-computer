@@ -22,6 +22,7 @@
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
+#include "support/fault_severities.hpp"
 
 using namespace std::chrono_literals;
 using cvc::comm::CCanRxDispatcher;
@@ -114,6 +115,9 @@ protected:
     cvc::shared_buffer::TClearFaultsRequests clearRequests_;
     CLightingManager manager_{clock_,           dispatcher_,      brakeUnit_.reader(),    bus_,
                               interfaceStatus_, faults_.writer(), clearRequests_.reader()};
+    const bool severitiesSet_ = manager_.setFaultSeverities(
+        cvc::test::unitSeverities(cvc::faults::EFaultSeverity::kDegraded, cvc::faults::EFaultSeverity::kDegraded,
+                                  {cvc::faults::EFaultSeverity::kDegraded, cvc::faults::EFaultSeverity::kDegraded}));
     CE2eSender lightingUnit_{SLightStatus::kId};
 };
 
@@ -218,6 +222,12 @@ TEST(CBrakeLightsChainTest, BrakeStatusReachesTheCommandInTheSameCycle) {
     CStatusEntry<SUnitFaults> lightingFaults;
     CLightingManager lighting(clock, dispatcher, brakeUnit.reader(), bus, interfaceStatus, lightingFaults.writer(),
                               clearRequests.reader());
+    ASSERT_TRUE(brakes.setFaultSeverities(
+        cvc::test::unitSeverities(cvc::faults::EFaultSeverity::kCritical, cvc::faults::EFaultSeverity::kCritical,
+                                  {cvc::faults::EFaultSeverity::kDegraded, cvc::faults::EFaultSeverity::kWarning})));
+    ASSERT_TRUE(lighting.setFaultSeverities(
+        cvc::test::unitSeverities(cvc::faults::EFaultSeverity::kDegraded, cvc::faults::EFaultSeverity::kDegraded,
+                                  {cvc::faults::EFaultSeverity::kDegraded, cvc::faults::EFaultSeverity::kDegraded})));
     ASSERT_TRUE(brakes.init());
     ASSERT_TRUE(lighting.init());
 

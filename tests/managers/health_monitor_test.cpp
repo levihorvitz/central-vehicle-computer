@@ -12,6 +12,7 @@
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
+#include "support/fault_severities.hpp"
 
 using namespace std::chrono_literals;
 using cvc::faults::EFaultSeverity;
@@ -54,6 +55,10 @@ protected:
     cvc::shared_buffer::CEventWriter<cvc::shared_buffer::SClearFaultsRequest> clearRequestsWriter_ =
         clearRequests_.writer();
     CHealthMonitor monitor_{clock_, counters_, faults_.writer(), clearRequests_.reader()};
+    const bool severitiesSet_ = monitor_.setFaultSeverities(
+        cvc::test::unitSeverities(cvc::faults::EFaultSeverity::kInfo, cvc::faults::EFaultSeverity::kInfo,
+                                  {cvc::faults::EFaultSeverity::kCritical, cvc::faults::EFaultSeverity::kDegraded,
+                                   cvc::faults::EFaultSeverity::kWarning, cvc::faults::EFaultSeverity::kWarning}));
 };
 
 }  // namespace
@@ -146,8 +151,35 @@ TEST(CHealthMonitorStartUpTest, InitFailsWithoutAConnectedClearRequestsReader) {
     CStatusEntry<SUnitFaults> faults;
     CHealthMonitor monitor{clock, counters, faults.writer(),
                            cvc::shared_buffer::CEventReader<cvc::shared_buffer::SClearFaultsRequest>{}};
+    ASSERT_TRUE(monitor.setFaultSeverities(cvc::faults::SUnitFaultSeverities{}));
 
     EXPECT_FALSE(monitor.init());
+}
+
+// ADR 0020, ADR 0023: a monitor is initialised only once its fault severities are set.
+TEST(CHealthMonitorStartUpTest, InitFailsWithoutFaultSeverities) {
+    CFakeClock clock;
+    CFakeHealthCounters counters;
+    CStatusEntry<SUnitFaults> faults;
+    cvc::shared_buffer::TClearFaultsRequests clearRequests;
+    CHealthMonitor monitor{clock, counters, faults.writer(), clearRequests.reader()};
+
+    EXPECT_FALSE(monitor.init());
+}
+
+// SW_HLT_007
+TEST_F(CHealthMonitorTest, ARejectedConfigurationIsAWarningFaultForTheRun) {
+    monitor_.reportInvalidConfiguration();
+    runFor(40ms);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);  // Not confirmed yet.
+
+    runFor(40ms);
+
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CHealthMonitor::kInvalidConfiguration);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);
+    clearRequestsWriter_.publish(cvc::shared_buffer::SClearFaultsRequest{});
+    runFor(100ms);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CHealthMonitor::kInvalidConfiguration);  // Still true.
 }
 
 // SW_HLT_006

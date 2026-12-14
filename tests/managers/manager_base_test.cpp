@@ -20,6 +20,7 @@
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
+#include "support/fault_severities.hpp"
 
 using namespace std::chrono_literals;
 using cvc::comm::CCanRxDispatcher;
@@ -44,20 +45,22 @@ namespace {
 constexpr TMessageId kStatusId = 0x100U;
 constexpr std::size_t kMaxRecorded = 16U;
 
+// Severities of the fake: fault 0 Warning, fault 1 Degraded; the silence and self-test faults Critical.
+const cvc::faults::SUnitFaultSeverities kSeverities = cvc::test::unitSeverities(
+    EFaultSeverity::kCritical, EFaultSeverity::kCritical, {EFaultSeverity::kWarning, EFaultSeverity::kDegraded});
+
 // Records what the base passes to the unit-specific hooks, in order.
 class CFakeManager final : public CManagerBase {
 public:
     enum class ECall : std::uint8_t { kMessage, kCycle };
 
-    // Fault table of the fake: fault 0 Warning, fault 1 Degraded; the silence fault is Critical.
-    static constexpr std::array<EFaultSeverity, 2U> kFaultSeverities{EFaultSeverity::kWarning,
-                                                                     EFaultSeverity::kDegraded};
+    static constexpr std::size_t kFaultCount = 2U;
 
     CFakeManager(cvc::core::IClock& clock, CCanRxDispatcher& dispatcher, TMessageId statusId,
                  CStatusWriter<SUnitFaults> faultsWriter,
                  cvc::shared_buffer::CEventReader<cvc::shared_buffer::SClearFaultsRequest> clearRequestsReader)
         : CManagerBase(clock, dispatcher, statusId, std::move(faultsWriter), std::move(clearRequestsReader),
-                       EFaultSeverity::kCritical, kFaultSeverities) {}
+                       kFaultCount) {}
 
     std::array<bool, 2U> faultConditions{};
     EBitStatus bitToReport = EBitStatus::kPassed;  // Reported with every message.
@@ -139,6 +142,7 @@ protected:
     cvc::shared_buffer::CEventWriter<cvc::shared_buffer::SClearFaultsRequest> clearRequestsWriter_ =
         clearRequests_.writer();
     CFakeManager manager_{clock_, dispatcher_, kStatusId, faults_.writer(), clearRequests_.reader()};
+    const bool severitiesSet_ = manager_.setFaultSeverities(kSeverities);
     CE2eSender sender_{kStatusId};
 };
 
@@ -169,9 +173,27 @@ TEST_F(CManagerBaseTest, InitFailsWithoutAConnectedClearRequestsReader) {
     CStatusEntry<SUnitFaults> faults;
     CFakeManager manager{clock_, dispatcher_, kStatusId, faults.writer(),
                          cvc::shared_buffer::CEventReader<cvc::shared_buffer::SClearFaultsRequest>{}};
+    ASSERT_TRUE(manager.setFaultSeverities(kSeverities));
 
     EXPECT_FALSE(manager.init());
     EXPECT_EQ(manager.initCalls, 0U);
+}
+
+// SW_MGR_002 ADR 0023: a manager is initialised only once its fault severities are set.
+TEST_F(CManagerBaseTest, InitFailsWithoutFaultSeverities) {
+    CStatusEntry<SUnitFaults> faults;
+    cvc::shared_buffer::TClearFaultsRequests clearRequests;
+    CFakeManager manager{clock_, dispatcher_, kStatusId, faults.writer(), clearRequests.reader()};
+
+    EXPECT_FALSE(manager.init());
+    EXPECT_EQ(manager.initCalls, 0U);
+}
+
+// ADR 0023: the severities are set once, before the manager runs.
+TEST_F(CManagerBaseTest, FaultSeveritiesCannotChangeOnceInitialised) {
+    ASSERT_TRUE(manager_.init());
+
+    EXPECT_FALSE(manager_.setFaultSeverities(kSeverities));
 }
 
 // SW_MGR_002
@@ -587,7 +609,9 @@ TEST_F(CManagerBaseTest, PublishesTheSelfTestStatusOfTheLastMessage) {
 }
 
 // SW_MGR_011
-TEST_F(CManagerBaseTest, AFailedPowerOnBitIsAFaultWithTheSeverityOfTheSilenceFault) {
+TEST_F(CManagerBaseTest, AFailedPowerOnBitIsAFaultWithTheSelfTestSeverity) {
+    ASSERT_TRUE(manager_.setFaultSeverities(cvc::test::unitSeverities(
+        EFaultSeverity::kCritical, EFaultSeverity::kWarning, {EFaultSeverity::kWarning, EFaultSeverity::kDegraded})));
     ASSERT_TRUE(manager_.init());
     manager_.bitToReport = EBitStatus::kFailed;
 
@@ -598,7 +622,7 @@ TEST_F(CManagerBaseTest, AFailedPowerOnBitIsAFaultWithTheSeverityOfTheSilenceFau
     }
 
     EXPECT_TRUE(faults_.reader().value().selfTestFaultActive);
-    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kCritical);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kWarning);  // Not the silence severity.
 }
 
 // SW_MGR_011

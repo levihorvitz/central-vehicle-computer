@@ -153,7 +153,7 @@ UID: SW_MGR_009
 STATUS: Approved
 TAGS: manager_base
 TITLE: Unit faults
-STATEMENT: Each manager shall have a fault whose condition is that its unit is silent (SW_MGR_005), and up to 8 faults particular to its unit, each with the severity stated by that manager. In each cycle, the manager base shall check the condition of every fault of its manager with the fault handling (SW_FLT_002, SW_FLT_003, SW_FLT_004).
+STATEMENT: Each manager shall have a fault whose condition is that its unit is silent (SW_MGR_005), and up to 8 faults particular to its unit, each with the severity the fault configuration gives it (SW_CFG_001). In each cycle, the manager base shall check the condition of every fault of its manager with the fault handling (SW_FLT_002, SW_FLT_003, SW_FLT_004).
 RATIONALE: Every unit can fall silent, so the base owns that fault; how serious it is depends on the unit. A fixed maximum keeps the fault table in fixed memory (ADR 0005); 8 is more than any unit in the ICD needs.
 VERIFICATION: Test
 RELATIONS:
@@ -187,7 +187,7 @@ UID: SW_MGR_011
 STATUS: Approved
 TAGS: manager_base
 TITLE: Self-test
-STATEMENT: The manager base shall keep the self-test status that its manager passes on from each accepted status message (Running, Passed or Failed), of the power-on or of an initiated self-test, and shall have a fault, with the severity of the unit-silent fault, whose condition is that the unit is not silent and either its last status is Failed, or it has not reported Passed since initialisation and at least 1 s has passed since initialisation.
+STATEMENT: The manager base shall keep the self-test status that its manager passes on from each accepted status message (Running, Passed or Failed), of the power-on or of an initiated self-test, and shall have a self-test fault, with its own configured severity (SW_CFG_001), whose condition is that the unit is not silent and either its last status is Failed, or it has not reported Passed since initialisation and at least 1 s has passed since initialisation.
 RATIONALE: Every unit must pass its power-on self-test before normal operation (SYS_BOOT_001); the unit reports the result in its status message (ADR 0012). 1 s is the start-up time a unit has for its first message (SW_MGR_005), so a unit that starts late is not a fault for a slow self-test. A failed self-test leaves the unit as unusable as a silent one, so the fault has the same severity, whether the self-test ran at power-on or on request (ADR 0016). While the unit is silent, the silence fault stands for it.
 VERIFICATION: Test
 RELATIONS:

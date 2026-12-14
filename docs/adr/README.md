@@ -34,6 +34,7 @@ Each file in this folder records one significant design decision: the context, t
 | [0020](0020-task-initialization.md) | Every task has init(), called by its owner from one table of tasks; power-on BIT inside the cycle | Accepted |
 | [0021](0021-status-entry-reader-writer.md) | Status entries are accessed through a writer and readers | Accepted |
 | [0022](0022-event-entries-and-clear-requests.md) | Event entries with a fixed number of readers; a fault clear is an event | Accepted |
+| [0023](0023-fault-configuration-file.md) | Fault severities come from a configuration file loaded at start-up | Proposed |
 
 ## Template
 

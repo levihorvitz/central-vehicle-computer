@@ -1,12 +1,10 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 
 #include "comm/can_rx_dispatcher.hpp"
 #include "comm/message_codec.hpp"
 #include "core/clock.hpp"
-#include "faults/fault_severity.hpp"
 #include "managers/manager_base.hpp"
 #include "shared_buffer/clear_faults_request.hpp"
 #include "shared_buffer/engine_unit_status.hpp"
@@ -20,14 +18,13 @@ namespace cvc::managers {
 // engine's faults.
 class CEngineManager final : public CManagerBase {
 public:
-    // The fault table: fault i is bit i of SUnitFaults::activeFaults, with severity kFaultSeverities[i].
+    // The fault table: fault i is bit i of SUnitFaults::activeFaults. The severities come from the fault
+    // configuration (ADR 0023), through setFaultSeverities().
     static constexpr std::size_t kEngineFaultReported = 0U;  // [SW_ENG_004]
     static constexpr std::size_t kCoolantTempHigh = 1U;      // [SW_ENG_005]
     static constexpr std::size_t kImplausibleSpeed = 2U;     // [SW_ENG_007]
-    static constexpr std::array<faults::EFaultSeverity, 3U> kFaultSeverities{
-        faults::EFaultSeverity::kCritical, faults::EFaultSeverity::kDegraded, faults::EFaultSeverity::kWarning};
-    static constexpr faults::EFaultSeverity kSilenceSeverity = faults::EFaultSeverity::kCritical;  // [SW_ENG_003]
-    static constexpr float kCoolantTempHighDegC = 110.0F;                                          // [SW_ENG_005]
+    static constexpr std::size_t kFaultCount = 3U;
+    static constexpr float kCoolantTempHighDegC = 110.0F;  // [SW_ENG_005]
 
     CEngineManager(core::IClock& clock, comm::CCanRxDispatcher& dispatcher,
                    shared_buffer::CStatusWriter<shared_buffer::SEngineUnitStatus> statusWriter,

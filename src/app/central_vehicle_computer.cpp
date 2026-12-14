@@ -6,8 +6,11 @@
 #include <cstdio>
 
 #include "app/detail/unit_fault_dtcs.hpp"
+#include "app/dtc_assignments.hpp"
+#include "app/fault_table.hpp"
 #include "app/system_config.hpp"
 #include "faults/fault_severity.hpp"
+#include "faults/unit_fault_severities.hpp"
 
 namespace cvc::app {
 
@@ -15,6 +18,27 @@ namespace {
 
 using shared_buffer::EVehicleState;
 using shared_buffer::SUnitFaults;
+
+// The severity of each fault of one source, by its DTC, from the fault configuration (ADR 0023).
+faults::SUnitFaultSeverities severitiesOf(const diagnostics::SUnitDtcs& dtcs,
+                                          const diagnostics::CFaultConfiguration& configuration) {
+    const auto severityOf = [&configuration](diagnostics::TDtcCode dtc) {
+        if (dtc == diagnostics::kNoDtc) {
+            return faults::EFaultSeverity::kInfo;  // No such fault: never active.
+        }
+        if (dtc == dtc::kInvalidConfiguration) {
+            return kInvalidConfigurationSeverity;
+        }
+        return configuration.severityOf(dtc).value_or(faults::EFaultSeverity::kCritical);
+    };
+    faults::SUnitFaultSeverities severities;
+    severities.silence = severityOf(dtcs.silence);
+    severities.selfTest = severityOf(dtcs.selfTest);
+    for (std::size_t i = 0U; i < severities.faults.size(); ++i) {
+        severities.faults[i] = severityOf(dtcs.faults[i]);
+    }
+    return severities;
+}
 
 unsigned long long toUll(std::uint64_t value) {
     return static_cast<unsigned long long>(value);
@@ -67,11 +91,14 @@ void printFaults(const char* unit, const SUnitFaults& faults) {
 // 1. Construct: constructors only store their dependencies (ADR 0020).
 CCentralVehicleComputer::CCentralVehicleComputer(core::IClock& clock, comm::ICanBus& bus,
                                                  std::string_view interfaceName, const char* dtcFilePath,
+                                                 const char* faultConfigurationPath,
                                                  core::ILivenessListener* liveness) noexcept
     : clock_(clock),
       bus_(bus),
       interfaceName_(interfaceName),
       dtcFilePath_(dtcFilePath),
+      faultConfigurationPath_(faultConfigurationPath),
+      faultConfiguration_(kFaultDefinitions),
       rxThread_(bus_, rxQueue_, interfaceStatus_),
       dispatcher_(rxQueue_),
       engine_(clock_, dispatcher_, engineUnit_.writer(), engineFaults_.writer(), clearFaultsRequests_.reader()),
@@ -145,7 +172,8 @@ void CCentralVehicleComputer::requestStop() noexcept {
 
 bool CCentralVehicleComputer::startUp() {
     loadStoredDtcs();
-    return addFaultSources() && initTasks() && registerTasks() && startCommunication();
+    loadFaultConfiguration();
+    return setFaultSeverities() && addFaultSources() && initTasks() && registerTasks() && startCommunication();
 }
 
 // 2. Load the stored DTCs (SW_DIAG_004); a missing or damaged file means none are stored (SW_DIAG_005).
@@ -162,6 +190,44 @@ void CCentralVehicleComputer::loadStoredDtcs() {
             std::fprintf(stderr, "warning: %s is damaged; starting without stored DTCs\n", dtcFilePath_);
             break;
     }
+}
+
+//    Load the fault configuration (SW_CFG_003). Without a file the defaults are used; a rejected file also
+//    leaves the defaults, and the health monitor reports it (SW_CFG_002, SW_HLT_007).
+void CCentralVehicleComputer::loadFaultConfiguration() {
+    switch (faultConfiguration_.load(faultConfigurationPath_)) {
+        case diagnostics::EConfigurationResult::kLoaded:
+            std::printf("Loaded the fault configuration from %s\n", faultConfigurationPath_);
+            break;
+        case diagnostics::EConfigurationResult::kNoFile:
+            std::printf("No fault configuration at %s; using the default severities\n", faultConfigurationPath_);
+            break;
+        case diagnostics::EConfigurationResult::kInvalid:
+            if (faultConfiguration_.errorLine() != 0U) {
+                std::fprintf(stderr, "warning: %s rejected at line %zu: %s; using the default severities\n",
+                             faultConfigurationPath_, faultConfiguration_.errorLine(),
+                             diagnostics::describe(faultConfiguration_.error()));
+            } else {
+                std::fprintf(stderr, "warning: %s rejected: %s; using the default severities\n",
+                             faultConfigurationPath_, diagnostics::describe(faultConfiguration_.error()));
+            }
+            health_.reportInvalidConfiguration();
+            break;
+    }
+}
+
+//    Give every fault source the severities of its faults (ADR 0023).
+bool CCentralVehicleComputer::setFaultSeverities() {
+    for (const SFaultSource& source : faultSources_) {
+        const faults::SUnitFaultSeverities severities = severitiesOf(source.dtcs, faultConfiguration_);
+        const bool set = source.manager != nullptr ? source.manager->setFaultSeverities(severities)
+                                                   : health_.setFaultSeverities(severities);
+        if (!set) {
+            std::fprintf(stderr, "failed to set the fault severities of %s\n", source.name);
+            return false;
+        }
+    }
+    return true;
 }
 
 //    Add the fault entries to every component that reads them.

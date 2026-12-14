@@ -17,6 +17,7 @@
 #include "shared_buffer/status_entry.hpp"
 #include "shared_buffer/unit_faults.hpp"
 #include "support/allocation_counter.hpp"
+#include "support/fault_severities.hpp"
 
 using namespace std::chrono_literals;
 using cvc::comm::CCanRxDispatcher;
@@ -96,6 +97,10 @@ protected:
     CStatusEntry<SUnitFaults> faults_;
     cvc::shared_buffer::TClearFaultsRequests clearRequests_;
     CEngineManager manager_{clock_, dispatcher_, status_.writer(), faults_.writer(), clearRequests_.reader()};
+    const bool severitiesSet_ = manager_.setFaultSeverities(
+        cvc::test::unitSeverities(cvc::faults::EFaultSeverity::kCritical, cvc::faults::EFaultSeverity::kCritical,
+                                  {cvc::faults::EFaultSeverity::kCritical, cvc::faults::EFaultSeverity::kDegraded,
+                                   cvc::faults::EFaultSeverity::kWarning}));
     CE2eSender sender_{SEngineStatus::kId};
 };
 
