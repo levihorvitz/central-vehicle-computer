@@ -1,0 +1,113 @@
+[DOCUMENT]
+TITLE: Tool Requirements - Fault Table Generator
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: TEXT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: False
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATUS
+    TYPE: SingleChoice(Draft, Reviewed, Approved)
+    REQUIRED: True
+  - TITLE: TAGS
+    TYPE: Tag
+    REQUIRED: False
+  - TITLE: TITLE
+    TYPE: String
+    REQUIRED: True
+  - TITLE: STATEMENT
+    TYPE: String
+    REQUIRED: True
+  - TITLE: RATIONALE
+    TYPE: String
+    REQUIRED: False
+  - TITLE: VERIFICATION
+    TYPE: MultipleChoice(Test, Demonstration, Inspection, Analysis)
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+  - TYPE: File
+
+[TEXT]
+STATEMENT: >>>
+This document states the requirements of the fault table generator: the development tool that
+generates the DTC assignments, the fault table and the default fault configuration file of the central
+computer from config/faults.xml (ADR 0024). The generator runs on a developer's machine and in CI.
+It is not part of the central computer and is not built or run on the target.
+
+All requirements in this document are tagged "derived": they come from ADR 0024 rather than from a
+system requirement.
+<<<
+
+[REQUIREMENT]
+UID: TOOL_FAULTGEN_001
+STATUS: Approved
+TAGS: generator, derived
+TITLE: Input
+STATEMENT: The generator shall read the faults from config/faults.xml with the Python standard library only.
+RATIONALE: One source for every fault (ADR 0024). The standard library needs nothing installed, so the generator runs wherever Python 3 does.
+VERIFICATION: Inspection
+
+[REQUIREMENT]
+UID: TOOL_FAULTGEN_002
+STATUS: Approved
+TAGS: generator, derived
+TITLE: Output
+STATEMENT: The generator shall write include/app/dtc_assignments.hpp, include/app/fault_table.hpp and config/faults.cfg. Each C++ file shall start with a comment naming the XML file it was generated from and saying that it must not be edited by hand; the configuration file shall name it in a comment.
+RATIONALE: The generated files are committed. The comment stops a reader from fixing a generated file instead of the XML.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_FAULTGEN_003
+STATUS: Approved
+TAGS: generator, derived
+TITLE: Contents
+STATEMENT: For every fault, in the order of the XML file, the generator shall emit its DTC constant and description; for every configurable fault, its default and minimum severity in the fault table and its default severity in the configuration file, with the file's CRC; and for every fault that is not configurable, a constant holding its severity.
+RATIONALE: This is the interface the central computer uses (SW_DIAG_001, SW_CFG_001, SW_CFG_005, SW_HLT_007).
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_FAULTGEN_004
+STATUS: Approved
+TAGS: generator, derived
+TITLE: Checks
+STATEMENT: The generator shall stop with an error naming the fault for XML that is not well-formed or not of version 1, an id or a DTC used twice, an id that is not a C++ constant name, a DTC, severity or requirement that is malformed, a default severity below the minimum, a missing or quoted description, no configurable fault or more than 32, or an output line longer than 120 characters.
+RATIONALE: Each of these would give code that does not build, a file the central computer rejects (SW_CFG_002), or a fault table it cannot hold (CFaultConfiguration::kMaxFaults).
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_FAULTGEN_005
+STATUS: Approved
+TAGS: generator, derived
+TITLE: Reproducible output
+STATEMENT: Given the same XML file, the generator shall produce byte-identical output on every run.
+RATIONALE: So the CI check (TOOL_FAULTGEN_006) fails only on a real difference.
+VERIFICATION: Test
+
+[REQUIREMENT]
+UID: TOOL_FAULTGEN_006
+STATUS: Approved
+TAGS: generator, derived
+TITLE: CI check
+STATEMENT: CI shall run the generator and fail when its output differs from the committed files.
+RATIONALE: The committed files and the XML cannot drift apart.
+VERIFICATION: Inspection
+
+[REQUIREMENT]
+UID: TOOL_FAULTGEN_007
+STATUS: Approved
+TAGS: generator, derived
+TITLE: Errors
+STATEMENT: When the generator stops with an error, it shall exit with a non-zero status and shall not write or change any output file.
+RATIONALE: A failed run must not leave the three files out of step with each other.
+VERIFICATION: Test
