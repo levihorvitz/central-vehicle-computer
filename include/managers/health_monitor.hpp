@@ -28,7 +28,8 @@ public:
     static constexpr std::size_t kOverruns = 1U;              // [SW_HLT_002]
     static constexpr std::size_t kReceiveLosses = 2U;         // [SW_HLT_003]
     static constexpr std::size_t kInvalidConfiguration = 3U;  // [SW_HLT_007]
-    static constexpr std::size_t kFaultCount = 4U;
+    static constexpr std::size_t kBusOff = 4U;                // [SW_HLT_008]
+    static constexpr std::size_t kFaultCount = 5U;
     static constexpr std::uint64_t kMaxOverrunsPerWindow = 4U;           // [SW_HLT_002] 5 or more overruns are a fault.
     static constexpr core::TDuration kWindow = std::chrono::seconds(1);  // [SW_HLT_002] [SW_HLT_003]
 
@@ -57,7 +58,7 @@ public:
     [[nodiscard]]
     bool init() noexcept override;
 
-    // [SW_HLT_001] [SW_HLT_002] [SW_HLT_003] [SW_HLT_004] [SW_HLT_005] [SW_HLT_006] [SW_HLT_007]
+    // [SW_HLT_001] [SW_HLT_002] [SW_HLT_003] [SW_HLT_004] [SW_HLT_005] [SW_HLT_006] [SW_HLT_007] [SW_HLT_008]
     void step() noexcept override;
 
 private:

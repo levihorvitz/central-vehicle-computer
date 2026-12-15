@@ -79,12 +79,15 @@ mkdir -p drives && ./build/apps/drive_logger vcan0 none drives
 ./build/apps/diagnostic_tool vehicle-dtcs vcan0  # the simulated ECU's P0420 and P0171
 ```
 
-In the car: a CAN HAT on the Pi, wired to the OBD-II port (CAN high on pin 6, CAN low on pin 14). The bit rate of the diagnostic CAN is usually 500 kbit/s (ISO 15765-4 allows 250 or 500); check it on the car:
+In the car: a CAN HAT on the Pi, wired to the OBD-II port (CAN high on pin 6, CAN low on pin 14). The bit rate of the diagnostic CAN is usually 500 kbit/s (ISO 15765-4 allows 250 or 500); check it first listen-only, so the adapter transmits nothing ([development setup](../development-setup.md#a-real-can-adapter)):
 
 ```bash
-sudo ip link set can0 up type can bitrate 500000
+scripts/setup_can.sh --listen-only    # candump can0: clean frames, or a quiet bus
+scripts/setup_can.sh                  # normal mode, no automatic restart after a bus-off
 ./build/apps/drive_logger can0 /dev/serial0 drives 9600
 ```
+
+If the adapter goes bus-off, the bus refuses the requests (`kBusOff`, counted as failed sends), the values become unknown after 1 s, and the summary at shutdown gives the number of bus-offs. The adapter stays off until it is restarted by hand ([ADR 0025](../adr/0025-can-bus-off.md)).
 
 Then install the service (`deploy/drive_logger.service`).
 

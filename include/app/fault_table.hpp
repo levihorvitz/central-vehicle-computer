@@ -12,7 +12,7 @@
 // the requirements of each manager state.
 namespace cvc::app {
 
-inline constexpr std::array<diagnostics::SFaultDefinition, 26> kFaultDefinitions{{
+inline constexpr std::array<diagnostics::SFaultDefinition, 27> kFaultDefinitions{{
     // Central computer.
     // U0001 High speed CAN communication bus (interface lost). SW_HLT_001
     {dtc::kCanBusLost, faults::EFaultSeverity::kCritical, faults::EFaultSeverity::kInfo},
@@ -20,6 +20,8 @@ inline constexpr std::array<diagnostics::SFaultDefinition, 26> kFaultDefinitions
     {dtc::kRepeatedOverruns, faults::EFaultSeverity::kDegraded, faults::EFaultSeverity::kInfo},
     // U1001 Received CAN frames lost. SW_HLT_003
     {dtc::kReceivedFramesLost, faults::EFaultSeverity::kWarning, faults::EFaultSeverity::kInfo},
+    // U0073 Control module communication bus off. SW_HLT_008
+    {dtc::kCanBusOff, faults::EFaultSeverity::kCritical, faults::EFaultSeverity::kInfo},
     // Engine.
     // U0100 Lost communication with engine control module. SW_ENG_003
     {dtc::kEngineSilent, faults::EFaultSeverity::kCritical, faults::EFaultSeverity::kCritical},

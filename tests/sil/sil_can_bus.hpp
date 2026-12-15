@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -38,9 +39,18 @@ public:
     comm::EReceiveResult receive(comm::SReceivedFrame& received, core::TDuration timeout) override;
     [[nodiscard]]
     std::uint64_t droppedFrames() const noexcept override;
+    [[nodiscard]]
+    bool isBusOff() const noexcept override;
+    [[nodiscard]]
+    std::uint64_t busOffCount() const noexcept override;
 
     // Puts a frame on the bus for the computer, timestamped now. Call from the thread that owns the clock.
+    // While the computer's controller is bus-off it hears nothing, so the frame is lost.
     void deliver(const comm::SCanFrame& frame);
+
+    // The computer's CAN controller goes bus-off, then is restarted (SW_CAN_019, SW_CAN_021).
+    void enterBusOff();
+    void restartAfterBusOff();
 
     // Takes the oldest frame the computer sent; returns false if there is none.
     [[nodiscard]]
@@ -60,6 +70,8 @@ private:
     std::deque<comm::SCanFrame> transmitted_;
     std::uint64_t receiveCalls_ = 0U;          // Calls of receive() so far.
     std::uint64_t callOfLastTakenFrame_ = 0U;  // The receive() call that took the last frame.
+    std::atomic<bool> busOff_{false};
+    std::atomic<std::uint64_t> busOffs_{0U};
 };
 
 }  // namespace cvc::sil

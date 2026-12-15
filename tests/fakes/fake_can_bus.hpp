@@ -36,11 +36,21 @@ public:
     comm::EReceiveResult receive(comm::SReceivedFrame& received, core::TDuration timeout) override;
     [[nodiscard]]
     std::uint64_t droppedFrames() const noexcept override;
+    [[nodiscard]]
+    bool isBusOff() const noexcept override;
+    [[nodiscard]]
+    std::uint64_t busOffCount() const noexcept override;
 
+    // Like a peer on vcan0: a frame is delivered even while the bus is bus-off, and receiving it ends the
+    // bus-off, as on the socket (SW_CAN_021).
     void deliver(const comm::SCanFrame& frame);
     [[nodiscard]]
     bool takeTransmitted(comm::SCanFrame& frame);
     void loseInterface();
+    // The controller goes bus-off, or is restarted: what the kernel reports to the socket with an error frame.
+    // Unlike the socket, the fake changes its state at once, not when receive() reaches the error frame.
+    void enterBusOff();
+    void restartAfterBusOff();
 
 private:
     template <std::size_t Capacity>
@@ -87,6 +97,8 @@ private:
     mutable std::mutex mutex_;
     bool open_ = false;
     bool interfaceLost_ = false;
+    std::atomic<bool> busOff_{false};
+    std::atomic<std::uint64_t> busOffs_{0U};
     comm::EBusMode mode_ = comm::EBusMode::kSimulation;
     CFrameRing<kReceiveCapacity> received_;
     CFrameRing<kTransmitCapacity> transmitted_;

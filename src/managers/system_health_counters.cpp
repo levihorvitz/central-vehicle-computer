@@ -19,4 +19,8 @@ bool CSystemHealthCounters::interfaceLost() const noexcept {
     return interfaceStatus_.get() == comm::EInterfaceStatus::kLost;
 }
 
+bool CSystemHealthCounters::busOff() const noexcept {
+    return bus_.isBusOff();
+}
+
 }  // namespace cvc::managers

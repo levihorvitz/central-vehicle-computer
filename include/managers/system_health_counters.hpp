@@ -11,7 +11,7 @@
 namespace cvc::managers {
 
 // The health counters of the running system: scheduler overruns, frames lost by the bus and the receive
-// thread, and the interface status. Read on the logic thread, inside the cycle.
+// thread, the interface status and the bus-off state. Read on the logic thread, inside the cycle.
 class CSystemHealthCounters final : public IHealthCounters {
 public:
     CSystemHealthCounters(const core::CCyclicScheduler& scheduler, const comm::ICanBus& bus,
@@ -32,6 +32,9 @@ public:
 
     [[nodiscard]]
     bool interfaceLost() const noexcept override;
+
+    [[nodiscard]]
+    bool busOff() const noexcept override;
 
 private:
     const core::CCyclicScheduler& scheduler_;

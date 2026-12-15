@@ -147,3 +147,17 @@ RELATIONS:
   VALUE: SYS_FAULT_001
 - TYPE: Parent
   VALUE: SYS_FAULT_004
+
+[REQUIREMENT]
+UID: SW_HLT_008
+STATUS: Approved
+TAGS: health_monitor
+TITLE: CAN bus-off
+STATEMENT: The health monitor shall have a fault of severity Critical, with the DTC U0073, whose condition is that the bus component reports bus-off (SW_CAN_019).
+RATIONALE: During bus-off the central computer hears no unit and cannot command the brake lights, as when the interface is lost (SW_HLT_001), but the interface is still there and the controller can be restarted. U0073 is the SAE code for a control module communication bus off. A Critical fault stays active after the restart (SW_FLT_004): a bus that went off once has a cause to be found. A bus-off shorter than the confirmation time is not a fault (SW_FLT_002); it is still counted (SW_CAN_022).
+VERIFICATION: Test
+RELATIONS:
+- TYPE: Parent
+  VALUE: SYS_FAULT_001
+- TYPE: Parent
+  VALUE: SYS_STATE_003

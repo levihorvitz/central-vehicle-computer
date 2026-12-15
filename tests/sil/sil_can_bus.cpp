@@ -29,6 +29,9 @@ ESendResult CSilCanBus::send(const comm::SCanFrame& frame) {
     if (!open_) {
         return ESendResult::kNotOpen;
     }
+    if (busOff_.load()) {
+        return ESendResult::kBusOff;
+    }
     transmitted_.push_back(frame);
     return ESendResult::kAccepted;
 }
@@ -57,7 +60,28 @@ std::uint64_t CSilCanBus::droppedFrames() const noexcept {
     return 0U;
 }
 
+bool CSilCanBus::isBusOff() const noexcept {
+    return busOff_.load();
+}
+
+std::uint64_t CSilCanBus::busOffCount() const noexcept {
+    return busOffs_.load();
+}
+
+void CSilCanBus::enterBusOff() {
+    if (!busOff_.exchange(true)) {
+        busOffs_.fetch_add(1U);
+    }
+}
+
+void CSilCanBus::restartAfterBusOff() {
+    busOff_.store(false);
+}
+
 void CSilCanBus::deliver(const comm::SCanFrame& frame) {
+    if (busOff_.load()) {
+        return;
+    }
     {
         const std::lock_guard<std::mutex> lock(mutex_);
         received_.push_back(comm::SReceivedFrame{frame, clock_.now()});

@@ -1,4 +1,6 @@
 #include <linux/can.h>
+#include <linux/can/error.h>
+#include <linux/can/raw.h>
 #include <net/if.h>
 #include <poll.h>
 #include <sys/socket.h>
@@ -21,6 +23,10 @@ namespace {
 constexpr std::uint32_t kObdFunctionalRequestId = 0x7DFU;
 constexpr std::uint32_t kObdFirstPhysicalRequestId = 0x7E0U;
 constexpr std::uint32_t kObdLastPhysicalRequestId = 0x7E7U;
+
+// The error frames the bus asks the kernel for: the controller went bus-off, was restarted, or changed its
+// error state (SW_CAN_019, SW_CAN_021). Other error frames are not delivered to the socket.
+constexpr can_err_mask_t kErrorFrameMask = CAN_ERR_BUSOFF | CAN_ERR_RESTARTED | CAN_ERR_CRTL;
 
 using TSteadyClock = std::chrono::steady_clock;
 
@@ -118,10 +124,18 @@ EOpenResult CSocketCanBus::open(std::string_view interfaceName, EBusMode mode) {
         return fail();
     }
 
+    // [SW_CAN_019] The kernel delivers error frames only to a socket that asks for them.
+    if (::setsockopt(fd, SOL_CAN_RAW, CAN_RAW_ERR_FILTER, &kErrorFrameMask,
+                     static_cast<socklen_t>(sizeof(kErrorFrameMask))) != 0) {
+        return fail();
+    }
+
     fd_ = fd;
     mode_ = mode;
     dropped_.store(0U);
     interfaceLost_.store(false, std::memory_order_relaxed);
+    busOff_.store(false, std::memory_order_relaxed);
+    busOffs_.store(0U, std::memory_order_relaxed);
     return EOpenResult::kOpened;
 }
 
@@ -149,6 +163,11 @@ ESendResult CSocketCanBus::send(const SCanFrame& frame) {
 
     if (mode_ == EBusMode::kRealVehicle && !isObdRequestId(frame.id)) {
         return ESendResult::kNotPermitted;
+    }
+
+    // [SW_CAN_020] The kernel would queue or drop the frame, depending on the driver, and may report success.
+    if (busOff_.load(std::memory_order_relaxed)) {
+        return ESendResult::kBusOff;
     }
 
     can_frame kernelFrame{};
@@ -227,7 +246,7 @@ EReceiveResult CSocketCanBus::receive(SReceivedFrame& received, core::TDuration 
             dropped_.store(droppedCount);
         }
 
-        if (!isStandardDataFrame(kernelFrame)) {
+        if (!handleReadFrame(kernelFrame)) {
             continue;
         }
 
@@ -239,6 +258,45 @@ EReceiveResult CSocketCanBus::receive(SReceivedFrame& received, core::TDuration 
 
 std::uint64_t CSocketCanBus::droppedFrames() const noexcept {
     return dropped_.load();
+}
+
+bool CSocketCanBus::isBusOff() const noexcept {
+    return busOff_.load(std::memory_order_relaxed);
+}
+
+std::uint64_t CSocketCanBus::busOffCount() const noexcept {
+    return busOffs_.load(std::memory_order_relaxed);
+}
+
+bool CSocketCanBus::handleReadFrame(const can_frame& kernelFrame) noexcept {
+    if ((kernelFrame.can_id & CAN_ERR_FLAG) != 0U) {
+        handleErrorFrame(kernelFrame.can_id, kernelFrame.data[1]);
+        return false;
+    }
+
+    // [SW_CAN_021] A controller that receives frames takes part on the bus again.
+    leaveBusOff();
+
+    return isStandardDataFrame(kernelFrame);
+}
+
+// The kernel sends CAN_ERR_BUSOFF when the controller goes bus-off; CAN_ERR_RESTARTED when it restarts it,
+// automatically (restart-ms) or by hand (ip link set <interface> type can restart); and CAN_ERR_CRTL with
+// CAN_ERR_CRTL_ACTIVE in data[1] when the controller is back to error active, as a controller that
+// recovers by itself reports it.
+void CSocketCanBus::handleErrorFrame(std::uint32_t canId, std::uint8_t controllerStatus) noexcept {
+    if ((canId & CAN_ERR_BUSOFF) != 0U) {
+        // [SW_CAN_019] [SW_CAN_022] One bus-off is counted once, however many frames report it.
+        if (!busOff_.exchange(true, std::memory_order_relaxed)) {
+            busOffs_.fetch_add(1U, std::memory_order_relaxed);
+        }
+        return;
+    }
+    const bool restarted = (canId & CAN_ERR_RESTARTED) != 0U;
+    const bool errorActive = (canId & CAN_ERR_CRTL) != 0U && (controllerStatus & CAN_ERR_CRTL_ACTIVE) != 0U;
+    if (restarted || errorActive) {
+        leaveBusOff();  // [SW_CAN_021]
+    }
 }
 
 }  // namespace cvc::comm

@@ -25,6 +25,11 @@ public:
     virtual void deliver(const comm::SCanFrame& frame) = 0;
     [[nodiscard]]
     virtual bool takeTransmitted(comm::SCanFrame& frame) = 0;
+
+    // The controller goes bus-off, or is restarted. On the socket this is the kernel's error frame, which the
+    // bus reads in its next receive().
+    virtual void enterBusOff() = 0;
+    virtual void restartAfterBusOff() = 0;
 };
 
 using TCanBusHarnessFactory = std::unique_ptr<ICanBusHarness> (*)();
