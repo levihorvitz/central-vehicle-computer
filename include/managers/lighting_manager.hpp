@@ -66,8 +66,7 @@ private:
 
     shared_buffer::CStatusReader<shared_buffer::SBrakeUnitStatus> brakeUnitReader_;
     comm::CMessageSender<comm::SLightCommand> commandSender_;
-    comm::SLightStatus latest_{};
-    bool hasMessage_ = false;
+    comm::SLightStatus lastMessage_{};
     bool lastRequested_ = true;  // The brake lights request of the last LIGHT_COMMAND built.
 };
 

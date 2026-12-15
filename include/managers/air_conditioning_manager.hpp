@@ -72,8 +72,7 @@ private:
     shared_buffer::CStatusReader<shared_buffer::SEngineUnitStatus> engineUnitReader_;
     shared_buffer::CStatusReader<shared_buffer::SBatteryUnitStatus> batteryUnitReader_;
     comm::CMessageSender<comm::SAcCommand> commandSender_;
-    comm::SAcStatus latest_{};
-    bool hasMessage_ = false;
+    comm::SAcStatus lastMessage_{};
     bool lastAllowed_ = false;  // Sent in this cycle; the fault condition compares with it.
 };
 

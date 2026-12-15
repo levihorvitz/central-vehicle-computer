@@ -55,9 +55,8 @@ private:
 
     shared_buffer::CStatusReader<shared_buffer::SBrakeUnitStatus> brakeUnitReader_;
     shared_buffer::CStatusWriter<shared_buffer::SDoorUnitStatus> statusWriter_;
-    shared_buffer::SDoorUnitStatus current_{};  // Published in this cycle; the fault conditions read it.
-    comm::SDoorStatus latest_{};
-    bool hasMessage_ = false;
+    shared_buffer::SDoorUnitStatus unitStatus_{};  // Published in this cycle; the fault conditions read it.
+    comm::SDoorStatus lastMessage_{};
 };
 
 }  // namespace cvc::managers

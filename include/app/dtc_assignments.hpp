@@ -45,7 +45,7 @@ inline constexpr TDtcCode kBatteryVoltageLow = makeDtc('P', 0x0562U);
 inline constexpr TDtcCode kBatteryVoltageHigh = makeDtc('P', 0x0563U);
 
 // Doors.
-inline constexpr TDtcCode kDoorsSilent = makeDtc('U', 0x1102U);
+inline constexpr TDtcCode kDoorsSilent = makeDtc('U', 0x0199U);
 inline constexpr TDtcCode kDoorsSelfTestFailed = makeDtc('B', 0x1101U);
 inline constexpr TDtcCode kDoorOpenWhileMoving = makeDtc('B', 0x1102U);
 
@@ -82,7 +82,7 @@ inline constexpr std::array<SDescription, 28> kDescriptions{{
     {kBatterySelfTestFailed, "Battery unit self-test failed"},
     {kBatteryVoltageLow, "System voltage low"},
     {kBatteryVoltageHigh, "System voltage high"},
-    {kDoorsSilent, "Lost communication with door module"},
+    {kDoorsSilent, "Lost communication with door control module A"},
     {kDoorsSelfTestFailed, "Door unit self-test failed"},
     {kDoorOpenWhileMoving, "Door open while the vehicle is moving"},
     {kAirConditioningSilent, "Lost communication with HVAC control module"},

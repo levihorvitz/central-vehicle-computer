@@ -30,16 +30,14 @@ std::uint64_t CAirConditioningManager::failedSends() const noexcept {
 
 bool CAirConditioningManager::onInit() noexcept {
     commandSender_.reset();
-    latest_ = comm::SAcStatus{};
-    hasMessage_ = false;
+    lastMessage_ = comm::SAcStatus{};
     lastAllowed_ = false;
     return true;
 }
 
 void CAirConditioningManager::onMessage(const comm::TPayload& payload) noexcept {
-    comm::decode(payload, latest_);
-    hasMessage_ = true;
-    reportBitStatus(toBitStatus(latest_.acBitStatus));
+    comm::decode(payload, lastMessage_);
+    reportBitStatus(toBitStatus(lastMessage_.acBitStatus));
 }
 
 void CAirConditioningManager::onCycle() noexcept {
@@ -68,8 +66,8 @@ bool CAirConditioningManager::compressorAllowed() const noexcept {
 // Only a message from a unit that is reporting counts: a silent unit is the silence fault instead (SW_AC_003).
 // The unit applies a command one or two cycles after it is sent, shorter than the 60 ms confirmation.
 bool CAirConditioningManager::isFaultConditionPresent(std::size_t fault) const noexcept {
-    const bool reporting = hasMessage_ && !isUnitSilent();
-    return fault == kCompressorNotAllowed && reporting && latest_.compressorOn && !lastAllowed_;
+    const bool reporting = hasAcceptedMessage() && !isUnitSilent();
+    return fault == kCompressorNotAllowed && reporting && lastMessage_.compressorOn && !lastAllowed_;
 }
 
 }  // namespace cvc::managers

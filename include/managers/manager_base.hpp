@@ -81,6 +81,13 @@ protected:
         return clock_;
     }
 
+    // Whether a status message was accepted since init(): one that passed the DLC and E2E checks and was
+    // passed to onMessage().
+    [[nodiscard]]
+    bool hasAcceptedMessage() const noexcept {
+        return hasAcceptedMessage_;
+    }
+
     // Passes the self-test status carried by an accepted status message, of the power-on or of an initiated
     // self-test (ADR 0012, ADR 0016); call from onMessage().
     // [SW_MGR_011]

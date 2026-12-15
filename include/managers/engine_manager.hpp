@@ -52,9 +52,8 @@ private:
     bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 
     shared_buffer::CStatusWriter<shared_buffer::SEngineUnitStatus> statusWriter_;
-    shared_buffer::SEngineUnitStatus current_{};  // Published in this cycle; the fault conditions read it.
-    comm::SEngineStatus latest_{};
-    bool hasMessage_ = false;
+    shared_buffer::SEngineUnitStatus unitStatus_{};  // Published in this cycle; the fault conditions read it.
+    comm::SEngineStatus lastMessage_{};
 };
 
 }  // namespace cvc::managers

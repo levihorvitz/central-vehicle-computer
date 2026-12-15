@@ -18,37 +18,35 @@ CBatteryManager::CBatteryManager(
       statusWriter_(std::move(statusWriter)) {}
 
 bool CBatteryManager::onInit() noexcept {
-    current_ = SBatteryUnitStatus{};
-    latest_ = comm::SBatteryStatus{};
-    hasMessage_ = false;
+    unitStatus_ = SBatteryUnitStatus{};
+    lastMessage_ = comm::SBatteryStatus{};
     return true;
 }
 
 void CBatteryManager::onMessage(const comm::TPayload& payload) noexcept {
-    comm::decode(payload, latest_);
-    hasMessage_ = true;
-    reportBitStatus(toBitStatus(latest_.batteryBitStatus));
+    comm::decode(payload, lastMessage_);
+    reportBitStatus(toBitStatus(lastMessage_.batteryBitStatus));
 }
 
 void CBatteryManager::onCycle() noexcept {
-    current_ = SBatteryUnitStatus{};
-    current_.unitSilent = isUnitSilent();
-    if (hasMessage_ && !current_.unitSilent) {
-        current_.voltageV = latest_.batteryVoltageV;
+    unitStatus_ = SBatteryUnitStatus{};
+    unitStatus_.unitSilent = isUnitSilent();
+    if (hasAcceptedMessage() && !unitStatus_.unitSilent) {
+        unitStatus_.voltageV = lastMessage_.batteryVoltageV;
     }
-    statusWriter_.publish(current_);
+    statusWriter_.publish(unitStatus_);
 }
 
 // An unknown voltage is never a fault condition: a silent unit is the silence fault instead (SW_BAT_002).
 bool CBatteryManager::isFaultConditionPresent(std::size_t fault) const noexcept {
-    if (!current_.voltageV.has_value()) {
+    if (!unitStatus_.voltageV.has_value()) {
         return false;
     }
     switch (fault) {
         case kVoltageLow:
-            return *current_.voltageV < kVoltageLowV;
+            return *unitStatus_.voltageV < kVoltageLowV;
         case kVoltageHigh:
-            return *current_.voltageV > kVoltageHighV;
+            return *unitStatus_.voltageV > kVoltageHighV;
         default:
             return false;
     }

@@ -20,42 +20,40 @@ CBrakesManager::CBrakesManager(
       statusWriter_(std::move(statusWriter)) {}
 
 bool CBrakesManager::onInit() noexcept {
-    latest_ = comm::SBrakeStatus{};
-    hasMessage_ = false;
+    lastMessage_ = comm::SBrakeStatus{};
     return true;
 }
 
 void CBrakesManager::onMessage(const comm::TPayload& payload) noexcept {
-    comm::decode(payload, latest_);
-    hasMessage_ = true;
-    reportBitStatus(toBitStatus(latest_.brakeBitStatus));
+    comm::decode(payload, lastMessage_);
+    reportBitStatus(toBitStatus(lastMessage_.brakeBitStatus));
 }
 
 void CBrakesManager::onCycle() noexcept {
     SBrakeUnitStatus status;
     status.unitSilent = isUnitSilent();
-    if (!hasMessage_ || status.unitSilent) {
+    if (!hasAcceptedMessage() || status.unitSilent) {
         status.pedal = EBrakePedal::kUnknown;
     } else {
-        status.pedal = latest_.brakePedalPressed ? EBrakePedal::kPressed : EBrakePedal::kReleased;
-        status.vehicleSpeedKmh = latest_.vehicleSpeedKmh;
+        status.pedal = lastMessage_.brakePedalPressed ? EBrakePedal::kPressed : EBrakePedal::kReleased;
+        status.vehicleSpeedKmh = lastMessage_.vehicleSpeedKmh;
     }
     statusWriter_.publish(status);
 }
 
 // Only a message from a unit that is reporting counts: a silent unit is the silence fault instead (SW_BRK_003).
 bool CBrakesManager::isFaultConditionPresent(std::size_t fault) const noexcept {
-    const bool reporting = hasMessage_ && !isUnitSilent();
+    const bool reporting = hasAcceptedMessage() && !isUnitSilent();
     switch (fault) {
         case kAbsFault:
-            return reporting && latest_.absFault;
+            return reporting && lastMessage_.absFault;
         case kImplausiblePressure: {
-            if (!reporting || !latest_.brakePressureBar.has_value()) {
+            if (!reporting || !lastMessage_.brakePressureBar.has_value()) {
                 return false;
             }
-            const float pressureBar = *latest_.brakePressureBar;
-            return latest_.brakePedalPressed ? pressureBar < kPressedMinPressureBar
-                                             : pressureBar > kReleasedMaxPressureBar;
+            const float pressureBar = *lastMessage_.brakePressureBar;
+            return lastMessage_.brakePedalPressed ? pressureBar < kPressedMinPressureBar
+                                                  : pressureBar > kReleasedMaxPressureBar;
         }
         default:
             return false;

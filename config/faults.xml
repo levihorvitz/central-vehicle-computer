@@ -42,7 +42,7 @@
     <fault id="kBatteryVoltageHigh" dtc="P0563" severity="Degraded" requirement="SW_BAT_004">System voltage high</fault>
   </unit>
   <unit name="Doors">
-    <fault id="kDoorsSilent" dtc="U1102" severity="Warning" requirement="SW_DOR_002">Lost communication with door module</fault>
+    <fault id="kDoorsSilent" dtc="U0199" severity="Warning" requirement="SW_DOR_002">Lost communication with door control module A</fault>
     <fault id="kDoorsSelfTestFailed" dtc="B1101" severity="Warning" requirement="SW_MGR_011">Door unit self-test failed</fault>
     <fault id="kDoorOpenWhileMoving" dtc="B1102" severity="Warning" requirement="SW_DOR_003">Door open while the vehicle is moving</fault>
   </unit>

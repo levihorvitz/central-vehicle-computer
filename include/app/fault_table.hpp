@@ -61,7 +61,7 @@ inline constexpr std::array<diagnostics::SFaultDefinition, 27> kFaultDefinitions
     // P0563 System voltage high. SW_BAT_004
     {dtc::kBatteryVoltageHigh, faults::EFaultSeverity::kDegraded, faults::EFaultSeverity::kInfo},
     // Doors.
-    // U1102 Lost communication with door module. SW_DOR_002
+    // U0199 Lost communication with door control module A. SW_DOR_002
     {dtc::kDoorsSilent, faults::EFaultSeverity::kWarning, faults::EFaultSeverity::kInfo},
     // B1101 Door unit self-test failed. SW_MGR_011
     {dtc::kDoorsSelfTestFailed, faults::EFaultSeverity::kWarning, faults::EFaultSeverity::kInfo},

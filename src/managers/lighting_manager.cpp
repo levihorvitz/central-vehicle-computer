@@ -28,16 +28,14 @@ std::uint64_t CLightingManager::failedSends() const noexcept {
 
 bool CLightingManager::onInit() noexcept {
     commandSender_.reset();
-    latest_ = comm::SLightStatus{};
-    hasMessage_ = false;
+    lastMessage_ = comm::SLightStatus{};
     lastRequested_ = true;
     return true;
 }
 
 void CLightingManager::onMessage(const comm::TPayload& payload) noexcept {
-    comm::decode(payload, latest_);
-    hasMessage_ = true;
-    reportBitStatus(toBitStatus(latest_.lightBitStatus));
+    comm::decode(payload, lastMessage_);
+    reportBitStatus(toBitStatus(lastMessage_.lightBitStatus));
 }
 
 void CLightingManager::onCycle() noexcept {
@@ -58,13 +56,13 @@ void CLightingManager::sendCommand(bool brakeLightsOn) noexcept {
 
 // Only a message from a unit that is reporting counts: a silent unit is the silence fault instead (SW_LGT_006).
 bool CLightingManager::isFaultConditionPresent(std::size_t fault) const noexcept {
-    const bool reporting = hasMessage_ && !isUnitSilent();
+    const bool reporting = hasAcceptedMessage() && !isUnitSilent();
     switch (fault) {
         case kBrakeLightBulbFault:
-            return reporting && latest_.brakeLightBulbFault;
+            return reporting && lastMessage_.brakeLightBulbFault;
         // The unit applies a command one or two cycles after it is sent, shorter than the 60 ms confirmation.
         case kCommandNotFollowed:
-            return reporting && latest_.brakeLightsOn != lastRequested_;
+            return reporting && lastMessage_.brakeLightsOn != lastRequested_;
         default:
             return false;
     }
