@@ -273,10 +273,7 @@ bool CSocketCanBus::handleReadFrame(const can_frame& kernelFrame) noexcept {
         handleErrorFrame(kernelFrame.can_id, kernelFrame.data[1]);
         return false;
     }
-
-    // [SW_CAN_021] A controller that receives frames takes part on the bus again.
-    leaveBusOff();
-
+    // [SW_CAN_021] A received frame does not end a bus-off: some controllers keep receiving while bus-off.
     return isStandardDataFrame(kernelFrame);
 }
 
@@ -295,7 +292,7 @@ void CSocketCanBus::handleErrorFrame(std::uint32_t canId, std::uint8_t controlle
     const bool restarted = (canId & CAN_ERR_RESTARTED) != 0U;
     const bool errorActive = (canId & CAN_ERR_CRTL) != 0U && (controllerStatus & CAN_ERR_CRTL_ACTIVE) != 0U;
     if (restarted || errorActive) {
-        leaveBusOff();  // [SW_CAN_021]
+        busOff_.store(false, std::memory_order_relaxed);  // [SW_CAN_021]
     }
 }
 

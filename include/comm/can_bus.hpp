@@ -59,8 +59,8 @@ public:
     [[nodiscard]]
     virtual std::uint64_t droppedFrames() const noexcept = 0;
 
-    // Whether the CAN controller is bus-off: it takes no part on the bus until it is restarted. Learned by
-    // receive(), from the controller's error frames and the frames it receives. [SW_CAN_019] [SW_CAN_021]
+    // Whether the CAN controller is bus-off: it sends nothing until it is restarted. Learned by receive(), from
+    // the controller's error frames. [SW_CAN_019] [SW_CAN_021]
     [[nodiscard]]
     virtual bool isBusOff() const noexcept = 0;
 

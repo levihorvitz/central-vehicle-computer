@@ -41,8 +41,8 @@ public:
     [[nodiscard]]
     std::uint64_t busOffCount() const noexcept override;
 
-    // Like a peer on vcan0: a frame is delivered even while the bus is bus-off, and receiving it ends the
-    // bus-off, as on the socket (SW_CAN_021).
+    // Like a peer on vcan0: a frame is delivered even while the bus is bus-off, and receiving it does not end
+    // the bus-off, as on the socket (SW_CAN_021).
     void deliver(const comm::SCanFrame& frame);
     [[nodiscard]]
     bool takeTransmitted(comm::SCanFrame& frame);

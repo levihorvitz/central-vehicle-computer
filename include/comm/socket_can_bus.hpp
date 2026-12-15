@@ -45,8 +45,6 @@ private:
     // Follows the controller's state from an error frame of the kernel (SW_CAN_019, SW_CAN_021).
     void handleErrorFrame(std::uint32_t canId, std::uint8_t controllerStatus) noexcept;
 
-    void leaveBusOff() noexcept { busOff_.store(false, std::memory_order_relaxed); }
-
     template <typename TResult>
     [[nodiscard]]
     TResult latchInterfaceLost() noexcept {

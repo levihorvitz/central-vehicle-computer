@@ -308,8 +308,9 @@ TEST_P(CCanBusContractTest, SendsAgainAfterTheControllerIsRestarted) {
     EXPECT_TRUE(sameFrame(transmitted, frame));
 }
 
-// SW_CAN_021
-TEST_P(CCanBusContractTest, AReceivedFrameEndsTheBusOff) {
+// SW_CAN_021. Some controllers keep receiving while bus-off: a received frame is delivered, and the bus stays
+// bus-off until the controller reports its restart.
+TEST_P(CCanBusContractTest, AReceivedFrameDoesNotEndTheBusOff) {
     ASSERT_TRUE(openBus());
     harness_->enterBusOff();
     readErrorFrames(bus());
@@ -319,7 +320,8 @@ TEST_P(CCanBusContractTest, AReceivedFrameEndsTheBusOff) {
     ASSERT_EQ(bus().receive(received, kFrameTimeout), EReceiveResult::kReceived);
 
     EXPECT_EQ(received.frame.id, 0x321U);
-    EXPECT_FALSE(bus().isBusOff());
+    EXPECT_TRUE(bus().isBusOff());
+    EXPECT_EQ(bus().send(makeFrame(0x100U)), ESendResult::kBusOff);
 }
 
 // SW_CAN_022
