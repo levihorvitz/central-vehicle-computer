@@ -127,7 +127,6 @@ bool CFakeCanBus::popReceived(comm::SReceivedFrame& received) {
     if (!received_.pop(received.frame)) {
         return false;
     }
-    busOff_.store(false);
     received.timestamp = clock_.now();
     return true;
 }

@@ -67,7 +67,7 @@ Everything right of the queue runs on the logic thread, inside the cycle. Only `
 | `CAN_ERR_BUSOFF` | true | +1, unless already bus-off (`SW_CAN_022`) |
 | `CAN_ERR_RESTARTED` (after `restart-ms`, or `ip link set <interface> type can restart`) | false | |
 | `CAN_ERR_CRTL` with `CAN_ERR_CRTL_ACTIVE` in `data[1]` (a controller that recovers by itself) | false | |
-| Any other frame received | false: a bus-off controller receives nothing (`SW_CAN_021`) | |
+| A data frame received | unchanged: some controllers keep receiving while bus-off (`SW_CAN_021`) | |
 
 Both are atomics, written on the receive thread and read on the logic thread: by `send()`, which returns `kBusOff` without calling the kernel, and by the health monitor through `CSystemHealthCounters::busOff()` (`SW_HLT_008`). `open()` starts with no bus-off and a count of 0.
 
@@ -179,7 +179,7 @@ Nothing in this layer allocates after initialisation (ADR 0005): `CSocketCanBus`
 | `SW_CAN_018` Interface lost is latched | `interfaceLost_` |
 | `SW_CAN_019` Bus-off reported | `CAN_RAW_ERR_FILTER` in `open()`, `handleErrorFrame()`, `isBusOff()` |
 | `SW_CAN_020` No send while bus-off | `send()`, `kBusOff` |
-| `SW_CAN_021` Recovery from bus-off | `handleErrorFrame()`, `leaveBusOff()` in `receive()` |
+| `SW_CAN_021` Recovery from bus-off | `handleErrorFrame()` |
 | `SW_CAN_022` Bus-off count | `busOffs_`, `busOffCount()` |
 
 ### Receive path (`sw_can_rx.sdoc`)

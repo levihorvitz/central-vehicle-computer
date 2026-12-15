@@ -267,8 +267,8 @@ UID: SW_CAN_021
 STATUS: Approved
 TAGS: can_bus, derived
 TITLE: Recovery from bus-off
-STATEMENT: The bus component shall stop reporting bus-off when the CAN controller reports that it was restarted or that it is error active again, or when a frame is received.
-RATIONALE: Derived. The kernel restarts the controller, automatically or by hand (ADR 0025), and reports the restart; a controller that recovers by itself reports that it is error active again. A controller that is bus-off receives nothing, so a received frame shows that it takes part on the bus again, even if its driver reported neither.
+STATEMENT: The bus component shall stop reporting bus-off when the CAN controller reports that it was restarted or that it is error active again, and only then. A received frame shall not end a bus-off.
+RATIONALE: Derived. The kernel restarts the controller, automatically or by hand (ADR 0025), and reports the restart; a controller that recovers by itself reports that it is error active again. Some controllers keep receiving while bus-off, so a received frame does not show that the controller can send again.
 VERIFICATION: Test
 
 [REQUIREMENT]
