@@ -53,6 +53,9 @@ public:
         return bus_.takeTransmitted(frame);
     }
 
+    void enterBusOff() override { bus_.enterBusOff(); }
+    void restartAfterBusOff() override { bus_.restartAfterBusOff(); }
+
 private:
     CFakeClock clock_;
     CFakeCanBus bus_;

@@ -16,6 +16,8 @@ comm::EOpenResult CFakeCanBus::open(std::string_view interfaceName, comm::EBusMo
     mode_ = mode;
     received_.clear();
     dropped_.store(0U);
+    busOff_.store(false);
+    busOffs_.store(0U);
     return comm::EOpenResult::kOpened;
 }
 
@@ -38,6 +40,9 @@ comm::ESendResult CFakeCanBus::send(const comm::SCanFrame& frame) {
     }
     if (mode_ == comm::EBusMode::kRealVehicle && !isObdRequestId(frame.id)) {
         return comm::ESendResult::kNotPermitted;
+    }
+    if (busOff_.load()) {
+        return comm::ESendResult::kBusOff;
     }
     if (!transmitted_.push(frame)) {
         return comm::ESendResult::kBufferFull;
@@ -78,6 +83,14 @@ std::uint64_t CFakeCanBus::droppedFrames() const noexcept {
     return dropped_.load();
 }
 
+bool CFakeCanBus::isBusOff() const noexcept {
+    return busOff_.load();
+}
+
+std::uint64_t CFakeCanBus::busOffCount() const noexcept {
+    return busOffs_.load();
+}
+
 void CFakeCanBus::deliver(const comm::SCanFrame& frame) {
     const std::lock_guard<std::mutex> lock(mutex_);
     if (!open_ || interfaceLost_) {
@@ -98,10 +111,23 @@ void CFakeCanBus::loseInterface() {
     interfaceLost_ = true;
 }
 
+void CFakeCanBus::enterBusOff() {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (open_ && !busOff_.exchange(true)) {
+        busOffs_.fetch_add(1U);
+    }
+}
+
+void CFakeCanBus::restartAfterBusOff() {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    busOff_.store(false);
+}
+
 bool CFakeCanBus::popReceived(comm::SReceivedFrame& received) {
     if (!received_.pop(received.frame)) {
         return false;
     }
+    busOff_.store(false);
     received.timestamp = clock_.now();
     return true;
 }

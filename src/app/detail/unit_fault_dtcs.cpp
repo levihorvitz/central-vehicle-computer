@@ -52,7 +52,8 @@ SUnitDtcs healthDtcs() noexcept {
                     {{CHealthMonitor::kInterfaceLost, dtc::kCanBusLost},
                      {CHealthMonitor::kOverruns, dtc::kRepeatedOverruns},
                      {CHealthMonitor::kReceiveLosses, dtc::kReceivedFramesLost},
-                     {CHealthMonitor::kInvalidConfiguration, dtc::kInvalidConfiguration}});
+                     {CHealthMonitor::kInvalidConfiguration, dtc::kInvalidConfiguration},
+                     {CHealthMonitor::kBusOff, dtc::kCanBusOff}});
 }
 
 SUnitDtcs engineDtcs() noexcept {

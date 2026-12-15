@@ -10,7 +10,7 @@ Every manager has a fault table. The manager base checks each fault once per cyc
 | --- | --- | --- |
 | Power-on BIT (`SYS_BOOT_001`) | Each unit tests itself when it starts and reports Running, Passed or Failed in its status message (ADR 0012); the manager base turns the result into a fault (`SW_MGR_011`) | self-test failed, or not passed within 1 s |
 | Continuous BIT of the units | Every cycle: E2E and silence in the manager base, the unit's own fault flags, plausibility between signals, and actuator feedback | silence, reported faults, implausible values, command not followed |
-| Continuous BIT of the central computer | The [health monitor](health_monitor.md) | interface lost, repeated overruns, received frames lost |
+| Continuous BIT of the central computer | The [health monitor](health_monitor.md) | interface lost, bus-off, repeated overruns, received frames lost |
 | Initiated BIT (`SYS_DIAG_003`) | A diagnostic tool asks with UDS service 31; `CInitiatedBitRunner` names the unit in BIT_REQUEST, the unit runs the same self-test and reports it in the same signal (ADR 0016, [diagnostics design](diagnostics.md)) | the same self-test fault |
 
 The dashboard lamp test of `SYS_BOOT_001` comes with the dashboard warning lamps.

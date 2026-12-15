@@ -17,7 +17,7 @@ The test thread calls `CCentralVehicleComputer::run()`, so the test thread is th
 `CSilVehicle` is the scheduler's liveness listener (`core::ILivenessListener`), so it is called at the end of every cycle, on the logic thread. In each call it:
 
 1. carries the frames the computer sent to every unit, and records `VEHICLE_STATE` and `DASHBOARD_STATUS` with the time they were sent;
-2. calls the test's scenario, which may change a unit (press the pedal, stop a unit sending, overheat the engine);
+2. calls the test's scenario, which may change a unit (press the pedal, stop a unit sending, overheat the engine) or the computer's bus (bus-off and restart);
 3. steps the six simulated units (`CSimulatedEngineUnit` and the others, each on its own `CFakeCanBus`), records when the lighting unit turns its brake lights on or off, and carries the frames the units sent to the computer;
 4. waits until the computer's receive thread has queued those frames, so they are dispatched in the next cycle;
 5. asks the computer to stop after the number of cycles the test asked for.
@@ -28,6 +28,7 @@ The computer's receive thread is a real thread, so its bus is used from two thre
 
 - `receive()` waits in real time on a condition variable and never reads the clock.
 - `deliver()` timestamps a frame with the fake clock when it is delivered, on the logic thread, as the socket timestamps a frame when it arrives. The managers' silence detection uses these timestamps.
+- `enterBusOff()` and `restartAfterBusOff()` play the computer's CAN controller: while bus-off, `send()` returns `kBusOff` and delivered frames are lost.
 - `waitUntilReceived()` returns once every delivered frame has been taken and the receive thread has called `receive()` again. The thread pushes a frame into the receive queue before it calls `receive()` again, so the frame is in the queue. The wait is limited to 5 s of real time; if it runs out, the test fails.
 
 `CFakeCanBus` cannot be used here: its `receive()` waits by calling `sleepUntil()` on the clock, which would move the fake clock from the receive thread.
@@ -42,6 +43,7 @@ Each test asserts the budgets of the system requirements it names, in whole mill
 | Brake lights follow the pedal | `SYS_LIGHT_001`, `SYS_LIGHT_002` | 20 ms on, 20 ms off (budget 40 ms) |
 | Silent brake unit: Safe, brake lights on, red lamp, DTC U0121 stored | `SYS_MON_002`, `SYS_FAULT_002`, `SYS_STATE_003`, `SYS_STATE_005`, `SYS_DISP_003`, `SYS_FAULT_004` | Safe 140 ms after the last message (budget 100 + 60 + 40 ms) |
 | Engine coolant over 110 °C: Limited, amber lamp, DTC P0217 stored | `SYS_FAULT_002`, `SYS_STATE_002`, `SYS_DISP_002`, `SYS_FAULT_004` | Limited 80 ms after the unit sent it (budget 20 + 60 + 40 ms) |
+| Computer's CAN controller bus-off for 200 ms, then restarted: Safe, red lamp, DTC U0073 stored | `SYS_FAULT_002`, `SYS_STATE_003`, `SYS_STATE_005`, `SYS_DISP_003`, `SYS_FAULT_004`, `SYS_FAULT_005` | Safe is first sent after the restart: nothing leaves during the bus-off ([ADR 0025](../adr/0025-can-bus-off.md)) |
 
 A reaction time counts from the cycle in which a unit sent the frame to the cycle in which the computer sent its answer, or in which the lighting unit acted on it. It does not include the time on the bus or of the lamps themselves.
 

@@ -50,6 +50,7 @@ public:
             case ESendResult::kInvalidFrame:
             case ESendResult::kNotPermitted:
             case ESendResult::kBufferFull:
+            case ESendResult::kBusOff:
                 break;
         }
         ++failedSends_;

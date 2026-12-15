@@ -68,7 +68,7 @@ void CHealthMonitor::step() noexcept {
     updateWindow(now);
 
     const std::array<bool, kFaultCount> conditions{counters_.interfaceLost(), overrunCondition_, lossCondition_,
-                                                   invalidConfiguration_};
+                                                   invalidConfiguration_, counters_.busOff()};
     shared_buffer::SUnitFaults published;
     published.powerOnBitPassed = true;  // The central computer has no power-on BIT of its own yet.
     for (std::size_t i = 0U; i < debouncers_.size(); ++i) {

@@ -333,7 +333,9 @@ void CCentralVehicleComputer::printSummary(bool dtcsSaved) const {
     std::printf("Stored DTCs: %zu (%llu not stored, store full); file %s %s, %llu failed writes\n",
                 dtcStore_.snapshot().count, toUll(dtcStore_.notStored()), dtcFilePath_,
                 dtcsSaved ? "saved" : "NOT saved", toUll(dtcWriter_.failedWrites()));
-    std::printf("CAN interface: %s\n", interfaceStatus_.get() == comm::EInterfaceStatus::kLost ? "lost" : "available");
+    std::printf("CAN interface: %s; %llu bus-offs%s\n",
+                interfaceStatus_.get() == comm::EInterfaceStatus::kLost ? "lost" : "available",
+                toUll(bus_.busOffCount()), bus_.isBusOff() ? ", bus-off now" : "");
 }
 
 }  // namespace cvc::app

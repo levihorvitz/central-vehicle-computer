@@ -49,17 +49,29 @@ Everything right of the queue runs on the logic thread, inside the cycle. Only `
 | --- | --- |
 | `open(name, mode)` | `kOpened`, `kAlreadyOpen` (state unchanged), or `kFailed` (empty or too long name, no such interface, socket error). The mode is fixed until `close()` (`SW_CAN_003`) |
 | `close()` | Closes the socket; does nothing if not open (`SW_CAN_005`) |
-| `send(frame)` | `kAccepted`, `kNotOpen`, `kInvalidFrame`, `kNotPermitted`, `kBufferFull` or `kInterfaceLost` |
+| `send(frame)` | `kAccepted`, `kNotOpen`, `kInvalidFrame`, `kNotPermitted`, `kBufferFull`, `kInterfaceLost` or `kBusOff` |
 | `receive(frame, timeout)` | `kReceived`, `kTimeout`, `kNotOpen` or `kInterfaceLost` |
 | `droppedFrames()` | Frames the kernel dropped because the socket's receive buffer was full (`SW_CAN_013`) |
+| `isBusOff()`, `busOffCount()` | Whether the controller is bus-off now, and how many times it went bus-off since `open()` (`SW_CAN_019`, `SW_CAN_022`) |
 
-**Send** checks, in this order: open, interface not lost, identifier at most `0x7FF` and DLC at most 8 (`SW_CAN_007`), and in real-vehicle mode an OBD-II request identifier, `0x7DF` or `0x7E0` to `0x7E7` (`SW_CAN_009`). It then calls `::send()` with `MSG_DONTWAIT`, so it never waits (`SW_CAN_016`): `EAGAIN` or `ENOBUFS` give `kBufferFull`, any other error gives `kInterfaceLost`. `kAccepted` means the kernel took the frame, not that it was acknowledged on the bus (`SW_CAN_006`).
+**Send** checks, in this order: open, interface not lost, identifier at most `0x7FF` and DLC at most 8 (`SW_CAN_007`), in real-vehicle mode an OBD-II request identifier, `0x7DF` or `0x7E0` to `0x7E7` (`SW_CAN_009`), and not bus-off (`SW_CAN_020`). It then calls `::send()` with `MSG_DONTWAIT`, so it never waits (`SW_CAN_016`): `EAGAIN` or `ENOBUFS` give `kBufferFull`, any other error gives `kInterfaceLost`. `kAccepted` means the kernel took the frame, not that it was acknowledged on the bus (`SW_CAN_006`).
 
 **Receive** waits with `::poll()` up to the timeout (`SW_CAN_008`), then reads one frame with `::recvmsg()`. It skips extended, remote and error frames (`SW_CAN_002`, `SW_CAN_011`) and keeps waiting until the deadline, so a skipped frame never ends the call early. Each delivered frame is stamped with `IClock::now()` at the time it was read (`SW_CAN_012`), the same clock the scheduler uses. With `SO_RXQ_OVFL` enabled, once the kernel has dropped frames for the socket it attaches its running drop count to received frames, and the bus keeps the latest value.
 
 **Lost interface.** A `poll()` error, `POLLERR`, `POLLHUP` or `POLLNVAL`, or a failed read or send other than the cases above, sets an atomic flag. From then on every send and receive returns `kInterfaceLost` at once, until `close()` (`SW_CAN_017`, `SW_CAN_018`). The flag is needed because SocketCAN reports the error once: whichever thread sees it first consumes it.
 
-`CSocketCanBus` does not configure the interface (bitrate, up or down); the operating system does that.
+**Bus-off** ([ADR 0025](../adr/0025-can-bus-off.md)). `open()` asks the kernel for the controller's error frames with `CAN_RAW_ERR_FILTER`: `CAN_ERR_BUSOFF`, `CAN_ERR_RESTARTED` and `CAN_ERR_CRTL`. `receive()` reads them like any frame and never delivers them (`SW_CAN_011`); `handleErrorFrame()` follows the controller with them:
+
+| The kernel reports | `isBusOff()` | `busOffCount()` |
+| --- | --- | --- |
+| `CAN_ERR_BUSOFF` | true | +1, unless already bus-off (`SW_CAN_022`) |
+| `CAN_ERR_RESTARTED` (after `restart-ms`, or `ip link set <interface> type can restart`) | false | |
+| `CAN_ERR_CRTL` with `CAN_ERR_CRTL_ACTIVE` in `data[1]` (a controller that recovers by itself) | false | |
+| Any other frame received | false: a bus-off controller receives nothing (`SW_CAN_021`) | |
+
+Both are atomics, written on the receive thread and read on the logic thread: by `send()`, which returns `kBusOff` without calling the kernel, and by the health monitor through `CSystemHealthCounters::busOff()` (`SW_HLT_008`). `open()` starts with no bus-off and a count of 0.
+
+`CSocketCanBus` does not configure the interface (bit rate, up or down, automatic restart after bus-off); the operating system does that, with `scripts/setup_can.sh` for a real adapter.
 
 ## Receive thread and queue
 
@@ -124,7 +136,7 @@ There is no transmit queue and no transmit thread. The manager that owns a messa
 
 1. Fill the message struct and call `encode()`.
 2. Call `protect()` on its `CE2eSender`.
-3. Call `ICanBus::send()`. On `kInterfaceLost`, call `CInterfaceStatus::markLost()`. Count any failure; there is no retry, because the next cycle sends again.
+3. Call `ICanBus::send()`. On `kInterfaceLost`, call `CInterfaceStatus::markLost()`. Count any failure, `kBusOff` included; there is no retry, because the next cycle sends again.
 
 `CLightingManager::sendCommand()` is the first example. In real-vehicle mode the bus rejects every identifier the units use, so these sends return `kNotPermitted` and are counted: on the car the computer only listens, apart from OBD-II requests (`SYS_SAFE_001`).
 
@@ -136,7 +148,7 @@ There is no transmit queue and no transmit thread. The manager that owns a messa
 | `ICanBus::send()` | Logic thread only |
 | `ICanBus::open()`, `close()` | `app::CCentralVehicleComputer`, before the receive thread starts and after it stops (`SW_CAN_015`) |
 | `CCanRxThread::start()`, `stop()` | `app::CCentralVehicleComputer` |
-| `CCanRxThread::discardedFrames()`, `ICanBus::droppedFrames()`, `CInterfaceStatus` | Any thread (atomics) |
+| `CCanRxThread::discardedFrames()`, `ICanBus::droppedFrames()`, `ICanBus::isBusOff()`, `ICanBus::busOffCount()`, `CInterfaceStatus` | Any thread (atomics) |
 | `CCanRxDispatcher`, `CE2eSender`, `CE2eReceiver`, codec | Logic thread only; plain members, no locks |
 
 Nothing in this layer allocates after initialisation (ADR 0005): `CSocketCanBus` uses fixed buffers on the stack (`SW_CAN_014`); the queues and dispatcher tables are `std::array` members (`SW_CANRX_007`, `SW_CANRX_019`); E2E and the codec work on the caller's payload (`SW_E2E_010`, `SW_CODEC_007`). Only `CCanRxThread::start()` allocates, when it creates the thread at start-up. Tests check this with `tests/support/allocation_counter.hpp`.
@@ -165,6 +177,10 @@ Nothing in this layer allocates after initialisation (ADR 0005): `CSocketCanBus`
 | `SW_CAN_016` Send does not block | `MSG_DONTWAIT`, `kBufferFull` |
 | `SW_CAN_017` Interface lost while open | `latchInterfaceLost()` |
 | `SW_CAN_018` Interface lost is latched | `interfaceLost_` |
+| `SW_CAN_019` Bus-off reported | `CAN_RAW_ERR_FILTER` in `open()`, `handleErrorFrame()`, `isBusOff()` |
+| `SW_CAN_020` No send while bus-off | `send()`, `kBusOff` |
+| `SW_CAN_021` Recovery from bus-off | `handleErrorFrame()`, `leaveBusOff()` in `receive()` |
+| `SW_CAN_022` Bus-off count | `busOffs_`, `busOffCount()` |
 
 ### Receive path (`sw_can_rx.sdoc`)
 

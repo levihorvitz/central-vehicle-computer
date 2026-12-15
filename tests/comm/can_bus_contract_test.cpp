@@ -255,6 +255,102 @@ TEST_P(CCanBusContractTest, DroppedCountIsZeroAfterOpen) {
     EXPECT_EQ(bus().droppedFrames(), 0U);
 }
 
+// --- Bus-off ---
+
+namespace {
+
+// Lets the bus read what the harness reported: the socket learns about a bus-off or a restart from an error
+// frame, which receive() reads but never delivers.
+void readErrorFrames(comm::ICanBus& bus) {
+    SReceivedFrame received;
+    EXPECT_EQ(bus.receive(received, kFrameTimeout), EReceiveResult::kTimeout);
+}
+
+}  // namespace
+
+// SW_CAN_019, SW_CAN_020
+TEST_P(CCanBusContractTest, ReportsBusOffAndSendsNothingWhileBusOff) {
+    ASSERT_TRUE(openBus());
+    EXPECT_FALSE(bus().isBusOff());
+
+    harness_->enterBusOff();
+    readErrorFrames(bus());
+
+    EXPECT_TRUE(bus().isBusOff());
+    EXPECT_EQ(bus().send(makeFrame(0x100U)), ESendResult::kBusOff);
+    EXPECT_TRUE(nothingTransmitted());
+}
+
+// SW_CAN_009, SW_CAN_020. The transmit restriction is checked first, as before the bus-off.
+TEST_P(CCanBusContractTest, RealVehicleRestrictionStillAppliesWhileBusOff) {
+    ASSERT_TRUE(openBus(EBusMode::kRealVehicle));
+    harness_->enterBusOff();
+    readErrorFrames(bus());
+
+    EXPECT_EQ(bus().send(makeFrame(0x100U)), ESendResult::kNotPermitted);
+    EXPECT_EQ(bus().send(makeFrame(0x7DFU)), ESendResult::kBusOff);
+}
+
+// SW_CAN_021
+TEST_P(CCanBusContractTest, SendsAgainAfterTheControllerIsRestarted) {
+    ASSERT_TRUE(openBus());
+    harness_->enterBusOff();
+    readErrorFrames(bus());
+
+    harness_->restartAfterBusOff();
+    readErrorFrames(bus());
+
+    EXPECT_FALSE(bus().isBusOff());
+    const SCanFrame frame = makeFrame(0x100U);
+    EXPECT_EQ(bus().send(frame), ESendResult::kAccepted);
+    SCanFrame transmitted;
+    ASSERT_TRUE(harness_->takeTransmitted(transmitted));
+    EXPECT_TRUE(sameFrame(transmitted, frame));
+}
+
+// SW_CAN_021
+TEST_P(CCanBusContractTest, AReceivedFrameEndsTheBusOff) {
+    ASSERT_TRUE(openBus());
+    harness_->enterBusOff();
+    readErrorFrames(bus());
+
+    harness_->deliver(makeFrame(0x321U));
+    SReceivedFrame received;
+    ASSERT_EQ(bus().receive(received, kFrameTimeout), EReceiveResult::kReceived);
+
+    EXPECT_EQ(received.frame.id, 0x321U);
+    EXPECT_FALSE(bus().isBusOff());
+}
+
+// SW_CAN_022
+TEST_P(CCanBusContractTest, CountsEachBusOffOnce) {
+    ASSERT_TRUE(openBus());
+    EXPECT_EQ(bus().busOffCount(), 0U);
+
+    harness_->enterBusOff();
+    harness_->enterBusOff();  // The same bus-off, reported twice.
+    readErrorFrames(bus());
+    EXPECT_EQ(bus().busOffCount(), 1U);
+
+    harness_->restartAfterBusOff();
+    harness_->enterBusOff();
+    readErrorFrames(bus());
+    EXPECT_EQ(bus().busOffCount(), 2U);
+}
+
+// SW_CAN_022
+TEST_P(CCanBusContractTest, OpenStartsWithoutBusOff) {
+    ASSERT_TRUE(openBus());
+    harness_->enterBusOff();
+    readErrorFrames(bus());
+    bus().close();
+
+    ASSERT_TRUE(openBus());
+
+    EXPECT_FALSE(bus().isBusOff());
+    EXPECT_EQ(bus().busOffCount(), 0U);
+}
+
 // --- Resources and threads ---
 
 // SW_CAN_014

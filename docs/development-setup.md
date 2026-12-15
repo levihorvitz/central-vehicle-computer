@@ -116,6 +116,17 @@ Check it with two terminals: run `candump vcan0` in the first and `cansend vcan0
 
 `vcan0` disappears on every restart. If `modprobe vcan` fails, the kernel has no virtual CAN module; the unit tests do not need it, so continue and raise it with the team.
 
+### A real CAN adapter
+
+A USB-CAN adapter appears as `can0`. Set its bit rate, and whether the kernel restarts it after a bus-off, with `scripts/setup_can.sh` ([ADR 0025](adr/0025-can-bus-off.md)). The first time on a bus, connect listen-only: the adapter then transmits nothing at all, not even acknowledgements or error frames, and `candump can0` shows whether the bit rate is right:
+
+```bash
+scripts/setup_can.sh --listen-only    # can0 at 500 kbit/s; candump can0 must show clean frames
+scripts/setup_can.sh                  # then normal mode; no automatic restart after a bus-off
+```
+
+Some cars keep the OBD-II port's bus quiet until a tester sends a request; then listen-only shows nothing, which does not mean the bit rate is wrong. In listen-only mode run only `candump`, not the drive logger: depending on the kernel and the driver, frames sent in that mode may be dropped without an error. After a bus-off, `ip -details link show can0` shows the state, and `sudo ip link set can0 type can restart` restarts the controller once the cause is fixed. On a bench with real units, `--restart-ms 100` restarts it automatically.
+
 ## 9. VS Code
 
 1. Install VS Code on **Windows**, and its **WSL** extension (Microsoft).
@@ -150,6 +161,7 @@ If you use Claude Code, read `CLAUDE.md` first: it never commits, pushes or open
 | Watch the bus on the terminal dashboard | `./build/apps/terminal_dashboard` |
 | Open the web dashboard | `./build/apps/web_dashboard`, then `http://localhost:8080/`; from a phone see [the dashboard design](design/dashboard.md) |
 | Read or clear the central computer's DTCs | `./build/apps/diagnostic_tool read`, `./build/apps/diagnostic_tool clear` |
+| Set up a real CAN adapter (bit rate, listen-only, restart after bus-off) | `scripts/setup_can.sh --help` |
 | Run the car stage at the desk | `./build/apps/simulated_obd_ecu`, then `./build/apps/drive_logger vcan0 none drives` ([design](design/drive_logger.md)) |
 | Read the car's fault codes | `./build/apps/diagnostic_tool vehicle-dtcs` (`can0`; or `vcan0` with the simulated ECU) |
 | Run a unit's self-test | `./build/apps/diagnostic_tool selftest engine` (or `brakes`, `lighting`, `battery`, `doors`, `aircon`) |

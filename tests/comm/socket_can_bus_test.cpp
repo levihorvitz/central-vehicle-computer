@@ -1,4 +1,5 @@
 #include <linux/can.h>
+#include <linux/can/error.h>
 #include <net/if.h>
 #include <poll.h>
 #include <sys/socket.h>
@@ -52,6 +53,15 @@ can_frame toKernelFrame(const SCanFrame& frame) {
         kernelFrame.data[i] = frame.data[i];
     }
     return kernelFrame;
+}
+
+// An error frame as the kernel sends it for a controller: the error class in the identifier, details in data.
+can_frame errorFrame(std::uint32_t errorClass, std::uint8_t controllerStatus = 0U) {
+    can_frame frame{};
+    frame.can_id = CAN_ERR_FLAG | errorClass;
+    frame.len = CAN_ERR_DLC;
+    frame.data[1] = controllerStatus;
+    return frame;
 }
 
 SCanFrame fromKernelFrame(const can_frame& kernelFrame) {
@@ -144,6 +154,10 @@ public:
         return true;
     }
 
+    // On vcan0 the peer plays the kernel: the error frames reach the bus like those of a real controller.
+    void enterBusOff() override { peer_.send(errorFrame(CAN_ERR_BUSOFF)); }
+    void restartAfterBusOff() override { peer_.send(errorFrame(CAN_ERR_RESTARTED)); }
+
 private:
     CFakeClock clock_;
     CSocketCanBus bus_;
@@ -193,11 +207,9 @@ TEST_F(CSocketCanBusTest, DoesNotDeliverRemoteFrames) {
     EXPECT_EQ(received.frame.id, 0x102U);
 }
 
-// SW_CAN_011
+// SW_CAN_011. The bus asks the kernel for controller error frames (SW_CAN_019), and still never delivers them.
 TEST_F(CSocketCanBusTest, DoesNotDeliverErrorFrames) {
-    can_frame error = toKernelFrame(makeFrame(0x000U));
-    error.can_id = CAN_ERR_FLAG;
-    peer_.send(error);
+    peer_.send(errorFrame(CAN_ERR_CRTL, CAN_ERR_CRTL_RX_WARNING));
     peer_.send(toKernelFrame(makeFrame(0x103U)));
 
     SReceivedFrame received;
@@ -254,6 +266,30 @@ TEST_F(CSocketCanBusTest, CountsFramesDroppedByAFullReceiveBuffer) {
     ASSERT_EQ(bus_.receive(received, kFrameTimeout), EReceiveResult::kReceived);
     EXPECT_EQ(received.frame.id, 0x106U);
     EXPECT_TRUE(bus_.droppedFrames() > 0U);
+}
+
+// SW_CAN_021. A controller that recovers from bus-off by itself reports that it is error active again.
+TEST_F(CSocketCanBusTest, LeavesBusOffWhenTheControllerIsErrorActiveAgain) {
+    peer_.send(errorFrame(CAN_ERR_BUSOFF));
+    SReceivedFrame received;
+    ASSERT_EQ(bus_.receive(received, kFrameTimeout), EReceiveResult::kTimeout);
+    ASSERT_TRUE(bus_.isBusOff());
+
+    peer_.send(errorFrame(CAN_ERR_CRTL, CAN_ERR_CRTL_ACTIVE));
+    ASSERT_EQ(bus_.receive(received, kFrameTimeout), EReceiveResult::kTimeout);
+
+    EXPECT_FALSE(bus_.isBusOff());
+}
+
+// SW_CAN_021. Warnings of the error counters are not a recovery.
+TEST_F(CSocketCanBusTest, StaysBusOffOnOtherControllerErrorFrames) {
+    peer_.send(errorFrame(CAN_ERR_BUSOFF));
+    peer_.send(errorFrame(CAN_ERR_CRTL, CAN_ERR_CRTL_RX_WARNING | CAN_ERR_CRTL_TX_PASSIVE));
+
+    SReceivedFrame received;
+    ASSERT_EQ(bus_.receive(received, kFrameTimeout), EReceiveResult::kTimeout);
+
+    EXPECT_TRUE(bus_.isBusOff());
 }
 
 // SW_CAN_017. Manual: bring vcan0 down while this test waits, e.g.

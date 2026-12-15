@@ -30,10 +30,12 @@ public:
     std::uint64_t overrunCount = 0U;
     std::uint64_t lossCount = 0U;
     bool lost = false;
+    bool off = false;
 
     std::uint64_t overruns() const noexcept override { return overrunCount; }
     std::uint64_t receiveLosses() const noexcept override { return lossCount; }
     bool interfaceLost() const noexcept override { return lost; }
+    bool busOff() const noexcept override { return off; }
 };
 
 class CHealthMonitorTest : public ::testing::Test {
@@ -58,7 +60,8 @@ protected:
     const bool severitiesSet_ = monitor_.setFaultSeverities(
         cvc::test::unitSeverities(cvc::faults::EFaultSeverity::kInfo, cvc::faults::EFaultSeverity::kInfo,
                                   {cvc::faults::EFaultSeverity::kCritical, cvc::faults::EFaultSeverity::kDegraded,
-                                   cvc::faults::EFaultSeverity::kWarning, cvc::faults::EFaultSeverity::kWarning}));
+                                   cvc::faults::EFaultSeverity::kWarning, cvc::faults::EFaultSeverity::kWarning,
+                                   cvc::faults::EFaultSeverity::kCritical}));
 };
 
 }  // namespace
@@ -80,6 +83,40 @@ TEST_F(CHealthMonitorTest, ALostInterfaceIsACriticalFault) {
 
     EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CHealthMonitor::kInterfaceLost);
     EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kCritical);
+}
+
+// SW_HLT_008
+TEST_F(CHealthMonitorTest, ABusOffIsACriticalFaultConfirmedAfter60ms) {
+    counters_.off = true;
+    runFor(40ms);
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);  // Not confirmed yet.
+
+    runFor(40ms);
+
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CHealthMonitor::kBusOff);
+    EXPECT_EQ(faults_.reader().value().highestSeverity, EFaultSeverity::kCritical);
+}
+
+// SW_HLT_008, SW_FLT_004: the controller restarted, but a Critical fault stays until a clear or a restart.
+TEST_F(CHealthMonitorTest, TheBusOffFaultStaysAfterTheControllerRestarts) {
+    counters_.off = true;
+    runFor(100ms);
+    counters_.off = false;
+
+    runFor(2s);
+
+    EXPECT_EQ(faults_.reader().value().activeFaults, 1U << CHealthMonitor::kBusOff);
+}
+
+// SW_HLT_008: shorter than the confirmation time, a bus-off is not a fault (SYS_FAULT_002).
+TEST_F(CHealthMonitorTest, ABusOffShorterThan60msIsNotAFault) {
+    counters_.off = true;
+    runFor(20ms);
+    counters_.off = false;
+
+    runFor(200ms);
+
+    EXPECT_EQ(faults_.reader().value().activeFaults, 0U);
 }
 
 // SW_HLT_002

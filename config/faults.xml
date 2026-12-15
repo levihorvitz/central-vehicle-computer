@@ -14,6 +14,7 @@
     <fault id="kRepeatedOverruns" dtc="P0606" severity="Degraded" requirement="SW_HLT_002">Control module processor (repeated cycle overruns)</fault>
     <fault id="kReceivedFramesLost" dtc="U1001" severity="Warning" requirement="SW_HLT_003">Received CAN frames lost</fault>
     <fault id="kInvalidConfiguration" dtc="P0602" severity="Warning" configurable="false" requirement="SW_HLT_007">Control module programming error (fault configuration rejected)</fault>
+    <fault id="kCanBusOff" dtc="U0073" severity="Critical" requirement="SW_HLT_008">Control module communication bus off</fault>
   </unit>
   <unit name="Engine">
     <fault id="kEngineSilent" dtc="U0100" severity="Critical" minimum="Critical" requirement="SW_ENG_003">Lost communication with engine control module</fault>

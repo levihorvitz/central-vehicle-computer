@@ -139,10 +139,10 @@ int main(int argc, char** argv) {
 
     std::printf(
         "Drives: %u; OBD requests %llu, timeouts %llu, not supported %llu, failed sends %llu; GPS fixes "
-        "%llu, bad sentences %llu%s; lost records %llu, failed writes %llu\n",
+        "%llu, bad sentences %llu%s; lost records %llu, failed writes %llu; CAN bus-offs %llu\n",
         driveLogger.drives(), toUll(obd.requestsSent()), toUll(obd.timeouts()), toUll(obd.negativeResponses()),
         toUll(obd.failedSends()), toUll(gpsReceiver.validFixes()), toUll(gpsReceiver.badSentences()),
         gpsReceiver.portFailed() ? ", GPS port failed" : "", toUll(driveLogger.lostRecords()),
-        toUll(writer.failedWrites()));
+        toUll(writer.failedWrites()), toUll(bus.busOffCount()));
     return EXIT_SUCCESS;
 }

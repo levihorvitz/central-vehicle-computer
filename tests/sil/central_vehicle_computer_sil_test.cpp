@@ -215,6 +215,31 @@ TEST_F(CCentralVehicleComputerSilTest, AnOverheatedEnginePutsTheVehicleInLimited
     EXPECT_TRUE(contains(storedDtcs(), app::dtc::kCoolantTempHigh));
 }
 
+// A bus-off of the computer's CAN controller is a Critical fault. While bus-off the computer hears and sends
+// nothing; once the controller is restarted it sends again: the vehicle is Safe, the red lamp shows, and the
+// DTC is stored. The fault stays after the restart, as every Critical fault does.
+// SYS_FAULT_002 SYS_STATE_003 SYS_STATE_005 SYS_DISP_003 SYS_FAULT_004 SYS_FAULT_005
+TEST_F(CCentralVehicleComputerSilTest, ABusOffPutsTheVehicleInSafeAndItSendsAgainAfterTheRestart) {
+    constexpr std::size_t kBusOffCycles = 10U;  // 200 ms.
+    TTimePoint restartedAt{};
+    run(kNormalByCycle + kBusOffCycles + 25U, [&](std::size_t cycle) {
+        if (cycle == kNormalByCycle) {
+            bus_.enterBusOff();
+        } else if (cycle == kNormalByCycle + kBusOffCycles) {
+            restartedAt = clock_.now();
+            bus_.restartAfterBusOff();
+        }
+    });
+
+    EXPECT_EQ(bus_.busOffCount(), 1U);
+    // Safe was entered during the bus-off, but the units learn it only from the first message after it.
+    EXPECT_GE(msSince(restartedAt, vehicle_.enteredAt(EVehicleState::kSafe)), 0);
+    EXPECT_EQ(vehicle_.vehicleState(), EVehicleState::kSafe);
+    ASSERT_TRUE(vehicle_.dashboard().has_value());
+    EXPECT_TRUE(vehicle_.dashboard()->redLamp);
+    EXPECT_TRUE(contains(storedDtcs(), app::dtc::kCanBusOff));
+}
+
 // The configured severity is used: with the coolant fault configured Critical instead of Degraded, an
 // overheated engine puts the vehicle in Safe and lights the red lamp.
 // SYS_FAULT_001 SYS_STATE_003 SYS_DISP_003
