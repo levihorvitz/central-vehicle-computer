@@ -52,8 +52,7 @@ private:
     bool isFaultConditionPresent(std::size_t fault) const noexcept override;
 
     shared_buffer::CStatusWriter<shared_buffer::SBrakeUnitStatus> statusWriter_;
-    comm::SBrakeStatus latest_{};
-    bool hasMessage_ = false;
+    comm::SBrakeStatus lastMessage_{};
 };
 
 }  // namespace cvc::managers

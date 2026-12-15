@@ -30,34 +30,32 @@ CDoorsManager::CDoorsManager(
       statusWriter_(std::move(statusWriter)) {}
 
 bool CDoorsManager::onInit() noexcept {
-    current_ = SDoorUnitStatus{};
-    latest_ = comm::SDoorStatus{};
-    hasMessage_ = false;
+    unitStatus_ = SDoorUnitStatus{};
+    lastMessage_ = comm::SDoorStatus{};
     return true;
 }
 
 void CDoorsManager::onMessage(const comm::TPayload& payload) noexcept {
-    comm::decode(payload, latest_);
-    hasMessage_ = true;
-    reportBitStatus(toBitStatus(latest_.doorBitStatus));
+    comm::decode(payload, lastMessage_);
+    reportBitStatus(toBitStatus(lastMessage_.doorBitStatus));
 }
 
 void CDoorsManager::onCycle() noexcept {
-    current_ = SDoorUnitStatus{};
-    current_.unitSilent = isUnitSilent();
-    if (hasMessage_ && !current_.unitSilent) {
-        current_.openDoors = openDoors(latest_);
+    unitStatus_ = SDoorUnitStatus{};
+    unitStatus_.unitSilent = isUnitSilent();
+    if (hasAcceptedMessage() && !unitStatus_.unitSilent) {
+        unitStatus_.openDoors = openDoors(lastMessage_);
     }
-    statusWriter_.publish(current_);
+    statusWriter_.publish(unitStatus_);
 }
 
 // Unknown doors or an unknown speed are not a fault condition: the silence faults of the two units cover them.
 bool CDoorsManager::isFaultConditionPresent(std::size_t fault) const noexcept {
-    if (fault != kDoorOpenWhileMoving || !current_.openDoors.has_value() || !brakeUnitReader_.hasValue()) {
+    if (fault != kDoorOpenWhileMoving || !unitStatus_.openDoors.has_value() || !brakeUnitReader_.hasValue()) {
         return false;
     }
     const std::optional<float>& speedKmh = brakeUnitReader_.value().vehicleSpeedKmh;
-    return *current_.openDoors != 0U && speedKmh.has_value() && *speedKmh > kMovingSpeedKmh;
+    return *unitStatus_.openDoors != 0U && speedKmh.has_value() && *speedKmh > kMovingSpeedKmh;
 }
 
 }  // namespace cvc::managers

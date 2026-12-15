@@ -42,27 +42,25 @@ CEngineManager::CEngineManager(
       statusWriter_(std::move(statusWriter)) {}
 
 bool CEngineManager::onInit() noexcept {
-    current_ = SEngineUnitStatus{};
-    latest_ = comm::SEngineStatus{};
-    hasMessage_ = false;
+    unitStatus_ = SEngineUnitStatus{};
+    lastMessage_ = comm::SEngineStatus{};
     return true;
 }
 
 void CEngineManager::onMessage(const comm::TPayload& payload) noexcept {
-    comm::decode(payload, latest_);
-    hasMessage_ = true;
-    reportBitStatus(toBitStatus(latest_.engineBitStatus));
+    comm::decode(payload, lastMessage_);
+    reportBitStatus(toBitStatus(lastMessage_.engineBitStatus));
 }
 
 void CEngineManager::onCycle() noexcept {
-    current_ = SEngineUnitStatus{};
-    current_.unitSilent = isUnitSilent();
-    if (hasMessage_ && !current_.unitSilent) {
-        current_.state = toEngineState(latest_.engineState);
-        current_.engineSpeedRpm = latest_.engineSpeedRpm;
-        current_.coolantTempDegC = latest_.coolantTempDegC;
+    unitStatus_ = SEngineUnitStatus{};
+    unitStatus_.unitSilent = isUnitSilent();
+    if (hasAcceptedMessage() && !unitStatus_.unitSilent) {
+        unitStatus_.state = toEngineState(lastMessage_.engineState);
+        unitStatus_.engineSpeedRpm = lastMessage_.engineSpeedRpm;
+        unitStatus_.coolantTempDegC = lastMessage_.coolantTempDegC;
     }
-    statusWriter_.publish(current_);
+    statusWriter_.publish(unitStatus_);
 }
 
 // The conditions use the status published in this cycle, so a value that is unknown is never a fault
@@ -70,16 +68,16 @@ void CEngineManager::onCycle() noexcept {
 bool CEngineManager::isFaultConditionPresent(std::size_t fault) const noexcept {
     switch (fault) {
         case kEngineFaultReported:
-            return current_.state == EEngineState::kFault;
+            return unitStatus_.state == EEngineState::kFault;
         case kCoolantTempHigh:
-            return current_.coolantTempDegC.has_value() && *current_.coolantTempDegC > kCoolantTempHighDegC;
+            return unitStatus_.coolantTempDegC.has_value() && *unitStatus_.coolantTempDegC > kCoolantTempHighDegC;
         case kImplausibleSpeed: {
-            if (!current_.engineSpeedRpm.has_value()) {
+            if (!unitStatus_.engineSpeedRpm.has_value()) {
                 return false;
             }
-            const float speedRpm = *current_.engineSpeedRpm;
-            return (current_.state == EEngineState::kOff && speedRpm > 0.0F) ||
-                   (current_.state == EEngineState::kRunning && speedRpm <= 0.0F);
+            const float speedRpm = *unitStatus_.engineSpeedRpm;
+            return (unitStatus_.state == EEngineState::kOff && speedRpm > 0.0F) ||
+                   (unitStatus_.state == EEngineState::kRunning && speedRpm <= 0.0F);
         }
         default:
             return false;

@@ -25,16 +25,16 @@ All production code is in the namespace `cvc::managers`.
 5. Call `onCycle()` once.
 6. Check every fault of the manager and publish the unit's faults (`SW_MGR_009`, `SW_MGR_010`; [fault handling design](fault_handling.md)).
 
-A derived manager implements three private virtual hooks (non-virtual interface idiom):
+A derived manager implements four private virtual hooks (non-virtual interface idiom):
 
 | Hook | Called | Typical work |
 | --- | --- | --- |
 | `onInit()` | from `init()` | reset unit state; return `false` if it cannot start |
-| `onMessage(payload)` | step 3, once per accepted message | `comm::decode()` into the latest unit status; `reportPowerOnBit()` with the unit's BitStatus |
+| `onMessage(payload)` | step 3, once per accepted message | `comm::decode()` into `lastMessage_`; `reportBitStatus()` with the unit's BitStatus |
 | `onCycle()` | step 5, once per cycle | publish status to the shared buffer, react, send |
 | `isFaultConditionPresent(i)` | step 6, once per fault | whether the condition of fault i of the fault table is present |
 
-Inside `onCycle()` the derived manager reads `isUnitSilent()` and the counts, which are already updated for this cycle.
+Inside `onCycle()` the derived manager reads `isUnitSilent()` and the counts, which are already updated for this cycle. `hasAcceptedMessage()` tells whether `lastMessage_` holds a message at all: a unit's values count only when it is true and the unit is not silent. A manager that publishes a status keeps it in `unitStatus_`, which its fault conditions read.
 
 ## Initialisation
 
